@@ -1,0 +1,74 @@
+// Shared test helpers: a static server for the app folder, a browser page that skips the splash,
+// and a stand-in for GitHub's contents API so sync can be tested without a real account.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('playwright');
+
+const ROOT = path.resolve(__dirname, '..');
+const PORT = 8766;
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
+
+function startServer() {
+  const srv = http.createServer((req, res) => {
+    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (p.endsWith('/')) p += 'index.html';
+    const f = path.join(ROOT, p);
+    if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end('not found'); }
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' });
+    fs.createReadStream(f).pipe(res);
+  });
+  return new Promise(r => srv.listen(PORT, () => r({ url: `http://localhost:${PORT}/index.html`, close: () => new Promise(c => srv.close(c)) })));
+}
+
+let browserP = null;
+const browser = () => browserP || (browserP = chromium.launch());
+async function closeBrowser() { if (browserP) { const b = await browserP; browserP = null; await b.close(); } }
+
+function fakeGitHub() {
+  const files = new Map(); let n = 0;
+  async function route(r) {
+    const req = r.request(), url = new URL(req.url());
+    if (req.headers()['authorization'] !== 'Bearer good') return r.fulfill({ status: 401, contentType: 'application/json', body: '{"message":"Bad credentials"}' });
+    const m = url.pathname.match(/^\/repos\/alissa\/stitch-chart-data(?:\/contents\/(.+))?$/);
+    if (!m) return r.fulfill({ status: 404, body: '{"message":"Not Found"}' });
+    if (!m[1]) return r.fulfill({ status: 200, contentType: 'application/json', body: '{"private":true}' });
+    const p = decodeURIComponent(m[1]), f = files.get(p), method = req.method();
+    if (method === 'GET') {
+      if (!f) return r.fulfill({ status: 404, contentType: 'application/json', body: '{"message":"Not Found"}' });
+      if ((req.headers()['accept'] || '').includes('raw')) return r.fulfill({ status: 200, body: f.text });
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sha: f.sha, content: Buffer.from(f.text).toString('base64') }) });
+    }
+    const body = JSON.parse(req.postData() || '{}');
+    if (method === 'PUT') {
+      if (f && !body.sha) return r.fulfill({ status: 422, body: '{}' });
+      if (f && body.sha !== f.sha) return r.fulfill({ status: 409, body: '{}' });
+      const nf = { text: Buffer.from(body.content, 'base64').toString('utf8'), sha: 'sha' + (++n) }; files.set(p, nf);
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ content: { sha: nf.sha } }) });
+    }
+    if (method === 'DELETE') { if (!f) return r.fulfill({ status: 404, body: '{}' }); files.delete(p); return r.fulfill({ status: 200, body: '{}' }); }
+  }
+  return { files, route };
+}
+
+// opts: viewport, skipHome (go straight to the editor), github (a fakeGitHub())
+async function openApp(opts = {}) {
+  const b = await browser();
+  const ctx = await b.newContext({ viewport: opts.viewport || { width: 1280, height: 800 }, acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] });
+  await ctx.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
+  if (opts.github) await ctx.route('https://api.github.com/**', opts.github.route);
+  if (opts.init) await ctx.addInitScript(opts.init.fn, opts.init.arg);
+  const page = await ctx.newPage();
+  page.errors = [];
+  page.on('pageerror', e => page.errors.push(e.message));
+  await page.goto(`http://localhost:${PORT}/index.html`);
+  await page.waitForTimeout(300);
+  await page.mouse.click(5, 5);                       // skip the splash
+  await page.waitForTimeout(700);
+  if (opts.skipHome !== false) await page.click('#homeMine');
+  page.ctx = ctx;
+  return page;
+}
+const text = async (page, sel) => (await page.textContent(sel)).replace(/\s+/g, ' ').trim();
+
+module.exports = { startServer, openApp, closeBrowser, fakeGitHub, text, ROOT };

@@ -1,7 +1,11 @@
 // Keeps Stitch Chart working offline. Your designs are not stored here;
 // they live in the browser's own storage (and on GitHub if sync is on).
-const CACHE = 'stitch-chart-v1';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
+const CACHE = 'stitch-chart-v4';
+const SHELL = [
+  './', './index.html', './css/app.css', './manifest.webmanifest',
+  './js/core.js', './js/yarns.js', './js/yarn-colours.js', './js/stitch-texture.js', './js/library.js', './js/editor.js', './js/pictures.js', './js/knit.js', './js/backup.js', './js/sync.js', './js/print.js', './js/view3d.js', './js/home.js', './js/main.js',
+  './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'
+];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

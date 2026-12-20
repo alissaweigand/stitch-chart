@@ -6,207 +6,19 @@
 <title>Stitch Chart</title>
 <meta name="description" content="Design pixel charts for knitting, then follow them row by row.">
 <meta name="theme-color" content="#FFFFFF">
+<meta name="color-scheme" content="light">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Stitch Chart">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap">
-<style>
-:root{
-  color-scheme:light;
-  --bg:#E9ECF1; --panel:#FFFFFF; --panel2:#F4F6F9; --ink:#1E2430; --ink2:#5B6475; --line:#D7DCE5;
-  --accent:#3D52A0; --accent-ink:#FFFFFF; --accent-soft:#E4E8F7; --danger:#B4423C;
-  --cell-empty:#FBFBFC; --grid-minor:#C9CFDA; --grid-major:#7F8798;
-  box-sizing:border-box;
-  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
-}
-@media (prefers-color-scheme:dark){
-  :root:not([data-theme="light"]){
-    color-scheme:dark;
-    --bg:#15181E; --panel:#1F232B; --panel2:#272C36; --ink:#E8EBF1; --ink2:#9AA3B5; --line:#343A47;
-    --accent:#8FA1E6; --accent-ink:#13172A; --accent-soft:#2C3350; --danger:#E07A74;
-    --cell-empty:#20242C; --grid-minor:#3C4352; --grid-major:#7C8599;
-  }
-}
-:root[data-theme="dark"]{
-  color-scheme:dark;
-  --bg:#15181E; --panel:#1F232B; --panel2:#272C36; --ink:#E8EBF1; --ink2:#9AA3B5; --line:#343A47;
-  --accent:#8FA1E6; --accent-ink:#13172A; --accent-soft:#2C3350; --danger:#E07A74;
-  --cell-empty:#20242C; --grid-minor:#3C4352; --grid-major:#7C8599;
-}
-*,*::before,*::after{box-sizing:inherit}
-[hidden]{display:none!important}
-html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--ink);font:14px/1.45 Figtree,"Segoe UI",system-ui,-apple-system,sans-serif;overflow:hidden}
-button,input,select{font:inherit;color:inherit}
-button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 10px}
-button:hover{background:var(--panel2)}
-button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-button.quiet{border-color:transparent;background:transparent;padding:4px 6px;color:var(--ink2)}
-button.quiet:hover{background:var(--panel2);color:var(--ink)}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-input[type=number],input[type=text],select{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-width:0;width:100%}
-input[type=range]{width:100%;accent-color:var(--accent)}
-h1{font-size:15px;font-weight:600;margin:0}
-h2{font-size:13px;font-weight:600;margin:0 0 8px;color:var(--ink)}
-
-.app{display:grid;grid-template-columns:240px 1fr 268px;grid-template-rows:48px 1fr;height:100%}
-.top{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line)}
-.top .title{flex:1;display:flex;align-items:center;gap:8px;min-width:0}
-.top .title input{font-weight:600;font-size:15px;border-color:transparent;background:transparent;max-width:360px}
-.top .title input:hover,.top .title input:focus{border-color:var(--line);background:var(--panel)}
-.crumb{color:var(--ink2);white-space:nowrap}
-.menu-btn{display:none}
-
-.library{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
-.library .head{padding:12px;display:flex;gap:6px;border-bottom:1px solid var(--line)}
-.library .head button{flex:1;padding:6px 4px;font-size:13px}
-.tree{overflow:auto;flex:1;padding:8px}
-.folder{margin-bottom:4px}
-.folder>.row{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:8px;color:var(--ink2);font-weight:500}
-.folder>.row:hover{background:var(--panel2)}
-.folder>.row .name{flex:1;cursor:pointer}
-.folder>.row .tw{width:12px;display:inline-block;transition:transform .15s}
-.folder.closed>.row .tw{transform:rotate(-90deg)}
-.folder.closed>.items{display:none}
-.items{padding-left:14px}
-.pat{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;cursor:pointer}
-.pat:hover{background:var(--panel2)}
-.pat.active{background:var(--accent-soft)}
-.pat .thumb{width:22px;height:22px;border:1px solid var(--line);background:var(--cell-empty);image-rendering:pixelated;flex:none}
-.pat .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pat .meta{color:var(--ink2);font-size:12px}
-.rowbtns{display:none;gap:2px}
-.folder>.row:hover .rowbtns,.pat:hover .rowbtns{display:flex}
-.empty{color:var(--ink2);padding:20px 12px;line-height:1.5}
-.libfoot{padding:10px 12px;border-top:1px solid var(--line);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.libfoot button{flex:1}
-.libfoot p{margin:0;width:100%;font-size:12px;color:var(--ink2)}
-.libfoot p:empty{display:none}
-.libfoot button{padding:6px 4px;font-size:13px}
-dialog a{color:var(--accent)}
-.snaprow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
-.snaprow span{flex:1}
-#printArea{display:none}
-@media (max-width:900px){
-  .top{gap:6px;padding:0 8px}
-  .top h1,.top .crumb,#exportBtn{display:none!important}
-  .top .title input{font-size:14px;padding:4px 6px}
-  .top button{padding:6px 9px;font-size:13px;white-space:nowrap}
-}
-@media print{
-  @page{margin:12mm}
-  html,body{height:auto!important;overflow:visible!important;background:#fff!important}
-  body>*:not(#printArea){display:none!important}
-  #printArea{display:block}
-  #printArea img{display:block;max-width:100%;height:auto;break-after:page;page-break-after:always}
-  #printArea img:last-child{break-after:auto;page-break-after:auto}
-}
-
-.work{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column}
-.toolbar{display:flex;align-items:center;gap:6px;padding:8px 12px;flex-wrap:wrap;border-bottom:1px solid var(--line);background:var(--panel)}
-.tools{display:flex;gap:2px;background:var(--panel2);padding:3px;border-radius:10px;border:1px solid var(--line)}
-.tools button{border:none;background:transparent;padding:6px 8px;border-radius:7px;display:flex;align-items:center;gap:6px}
-.tools button.on{background:var(--accent);color:var(--accent-ink)}
-.tools svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.sep{width:1px;height:22px;background:var(--line);margin:0 4px}
-.palette{display:flex;gap:6px;align-items:center}
-.sw{width:30px;height:30px;border-radius:8px;border:2px solid var(--line);cursor:pointer;position:relative;padding:0;background:#888}
-.sw.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--accent)}
-.sw .k{position:absolute;right:-4px;bottom:-4px;background:var(--panel);color:var(--ink2);font-size:10px;line-height:1;padding:2px 3px;border-radius:4px;border:1px solid var(--line)}
-.sw input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
-.hint{color:var(--ink2);font-size:12px;margin-left:auto}
-.stage{flex:1;overflow:auto;position:relative;background:var(--bg)}
-.stage.drag::after{content:"Drop the picture to place it behind the chart";position:absolute;inset:8px;border:2px dashed var(--accent);border-radius:12px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);font-weight:600;pointer-events:none}
-.cvwrap{position:relative;margin:20px;box-shadow:0 1px 2px rgba(0,0,0,.08)}
-.stage canvas{display:block;position:sticky;top:0;left:0;touch-action:none;cursor:crosshair}
-.stage canvas.layer{cursor:default}
-.stage canvas.select{cursor:crosshair}
-.stage canvas.select.over{cursor:move}
-.stage canvas.knit{cursor:pointer}
-.knitruns{display:flex;gap:6px;flex-wrap:wrap;padding:10px 12px;border-top:1px solid var(--line);background:var(--panel);align-items:center}
-.knitruns .lbl{color:var(--ink2);font-size:12px;margin-right:4px}
-.run{display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;user-select:none}
-.run:hover{border-color:var(--accent)}
-.run .chk{width:16px;height:16px;border:1.5px solid var(--grid-major);border-radius:4px;display:inline-grid;place-items:center;font-size:11px;line-height:1;color:var(--accent-ink)}
-.run.done{opacity:.5}
-.run.done b,.run.done span{text-decoration:line-through}
-.run.done .chk{background:var(--accent);border-color:var(--accent)}
-.pvbox{max-height:440px;overflow:auto;margin-top:8px;border:1px solid var(--line);border-radius:8px;background:var(--cell-empty)}
-.pv{display:block}
-.seg button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-.run i{width:16px;height:16px;border-radius:4px;border:1px solid var(--line);display:inline-block}
-.run b{font-weight:600}
-.knitbar strong{font-size:15px;padding:0 6px}
-.face{padding:4px 12px;border-radius:999px;font-weight:600;font-size:13px;border:1.5px solid var(--accent);white-space:nowrap}
-.face.front{background:var(--accent);color:var(--accent-ink)}
-.face.back{background:transparent;color:var(--accent)}
-.warn{color:var(--danger)!important;font-weight:500}
-dialog .toggle{margin:4px 0}
-.imglist{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}
-.imgrow{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:8px;border:1px solid transparent;cursor:pointer}
-.imgrow:hover{background:var(--panel2)}
-.imgrow.on{border-color:var(--accent);background:var(--accent-soft)}
-.imgrow img{width:36px;height:36px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
-.imgrow .nm{flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.imgrow .eye{opacity:.5}
-.imgrow .eye.on{opacity:1}
-.cropdlg{max-width:min(92vw,640px);width:auto}
-.cropwrap{position:relative;display:inline-block;background:var(--panel2);border-radius:8px;overflow:hidden;touch-action:none;user-select:none}
-.cropwrap canvas{display:block;max-width:86vw;max-height:60vh}
-.cropbox{position:absolute;border:2px solid var(--accent);box-shadow:0 0 0 9999px rgba(0,0,0,.45);cursor:move;box-sizing:border-box}
-.cropbox i{position:absolute;width:14px;height:14px;background:var(--accent);border:2px solid var(--panel);border-radius:3px;box-sizing:border-box}
-.cropbox i[data-h=nw]{left:-8px;top:-8px;cursor:nwse-resize}.cropbox i[data-h=ne]{right:-8px;top:-8px;cursor:nesw-resize}
-.cropbox i[data-h=sw]{left:-8px;bottom:-8px;cursor:nesw-resize}.cropbox i[data-h=se]{right:-8px;bottom:-8px;cursor:nwse-resize}
-.cropbox i[data-h=n]{left:calc(50% - 7px);top:-8px;cursor:ns-resize}.cropbox i[data-h=s]{left:calc(50% - 7px);bottom:-8px;cursor:ns-resize}
-.cropbox i[data-h=w]{left:-8px;top:calc(50% - 7px);cursor:ew-resize}.cropbox i[data-h=e]{right:-8px;top:calc(50% - 7px);cursor:ew-resize}
-.stage canvas.layer.over{cursor:move}
-.stage canvas.pick{cursor:copy}
-.welcome{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center}
-.welcome div{max-width:380px;color:var(--ink2)}
-.welcome b{color:var(--ink);display:block;font-size:18px;margin-bottom:6px;font-weight:600}
-.statusbar{padding:4px 12px;font-size:12px;color:var(--ink2);border-top:1px solid var(--line);background:var(--panel);display:flex;gap:16px}
-
-.side{background:var(--panel);border-left:1px solid var(--line);overflow:auto;min-height:0}
-.sec{padding:14px;border-bottom:1px solid var(--line)}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.field label{display:block;font-size:12px;color:var(--ink2);margin-bottom:3px}
-.field{margin-bottom:8px}
-.inline{display:flex;gap:8px;align-items:center}
-.inline span{color:var(--ink2);font-size:12px;white-space:nowrap}
-.drop{border:1.5px dashed var(--line);border-radius:10px;padding:14px;text-align:center;color:var(--ink2);cursor:pointer}
-.drop:hover,.drop.drag{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
-.imgprev{display:flex;gap:10px;align-items:center;margin-bottom:10px}
-.imgprev img{width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
-.imgprev .ctl{flex:1;display:flex;gap:6px;flex-wrap:wrap}
-.toggle{display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
-.toggle input{accent-color:var(--accent);width:16px;height:16px}
-.ratioinfo{font-size:12px;color:var(--ink2);margin-top:4px}
-.preview{width:100%;aspect-ratio:1;max-width:120px;border:1px solid var(--line);border-radius:8px;display:grid;place-items:center;background:var(--panel2);margin-top:6px}
-.preview i{display:block;background:var(--accent);border-radius:2px}
-dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:18px;max-width:360px;width:calc(100% - 32px)}
-dialog::backdrop{background:rgba(0,0,0,.35)}
-dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
-.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
-.toast.show{opacity:1}
-
-@media (max-width:900px){
-  .app{grid-template-columns:1fr}
-  .library,.side{position:fixed;top:48px;bottom:0;width:min(300px,86vw);z-index:10;transform:translateX(-105%);transition:transform .2s;box-shadow:0 0 30px rgba(0,0,0,.25)}
-  .library{left:0;top:calc(48px + env(safe-area-inset-top,0px))}
-  .side{right:0;left:auto;transform:translateX(105%);top:calc(48px + env(safe-area-inset-top,0px))}
-  .library.open,.side.open{transform:none}
-  .menu-btn{display:inline-flex}
-  .hint{display:none}
-  .cvwrap{margin:12px}
-}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
-</style>
+<link rel="stylesheet" href="css/app.css">
 </head>
 <body>
 <div class="app">
   <header class="top">
+    <button class="quiet" id="homeBtn" title="Home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-6h4v6"/></svg></button>
     <button class="quiet menu-btn" id="libToggle" title="Patterns">☰</button>
     <h1>Stitch Chart</h1>
     <div class="title" id="titleWrap" hidden>
@@ -215,6 +27,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
     </div>
     <span style="flex:1"></span>
     <button class="primary" id="knitBtn" hidden>Knit this design</button>
+    <button id="view3dBtn" hidden>3D</button>
     <button id="printBtn" hidden>Print / PDF</button>
     <button id="exportBtn" hidden>Export PNG</button>
     <button class="quiet menu-btn" id="sideToggle" title="Settings">⚙</button>
@@ -241,6 +54,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
         <button data-tool="bucket" title="Fill (G) — fills all touching stitches of the same color"><svg viewBox="0 0 24 24"><path d="M5 12l7-7 7 7-7 7z"/><path d="M12 5V2"/><path d="M19.5 15c0 1.5-1 3-1 3s-1-1.5-1-3 1-2.5 1-2.5 1 1 1 2.5z"/></svg>Fill</button>
         <button data-tool="erase" title="Erase (E)"><svg viewBox="0 0 24 24"><path d="M7 20h10"/><path d="M4 15l9-9 5 5-6 6H8z"/></svg>Erase</button>
         <button data-tool="pick" title="Pick color (I) — copies a stitch's color into the custom slot"><svg viewBox="0 0 24 24"><path d="M4 20l3-1 9-9-2-2-9 9z"/><path d="M14 6l2-2a2 2 0 013 3l-2 2"/></svg>Pick</button>
+        <button data-tool="shape" title="Shape (X) — mark stitches that aren't knitted, like outside a triangle or a neckline. Use it again on grey stitches to bring them back."><svg viewBox="0 0 24 24"><path d="M4 20L12 4l8 16z" stroke-dasharray="2.5 2.5"/></svg>Shape</button>
         <button data-tool="select" title="Select (S) — drag a box around stitches, then drag the box to move them; click outside to drop them"><svg viewBox="0 0 24 24"><path d="M4 4h4M10 4h4M16 4h4M4 10v4M20 10v4M4 16v4M10 20h4M16 20h4M4 4v4M20 4v4"/></svg>Select</button>
       </div>
       <div class="tools"><button id="layerBtn" title="Picture layer (M) — select it, then drag the picture, or pinch / scroll over it to resize"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M4 16l5-5 4 4 3-3 4 4"/><circle cx="15" cy="9" r="1.5"/></svg>Picture layer</button>
@@ -248,6 +62,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
       <div class="sep"></div>
       <div class="palette" id="palette"></div>
       <div class="sep"></div>
+      <button class="quiet" id="contrastBtn" aria-pressed="false" title="Show the plain design colours instead of your yarns">High contrast</button>
       <button class="quiet" id="undoBtn" title="Undo (Ctrl+Z)">Undo</button>
       <button class="quiet" id="redoBtn" title="Redo (Ctrl+Shift+Z)">Redo</button>
       <span class="hint">Swatches: click to use, double-click to recolor, keys 1–6. Select: drag a box, drag the box to move it, click outside to drop. Picture layer: drag it; pinch or scroll over it to resize.</span>
@@ -291,6 +106,12 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
       </section>
     </div>
     <div id="sideBody" hidden>
+      <section class="sec" id="yarnSec">
+        <h2>Yarns</h2>
+        <div id="yarnList" class="ylist"></div>
+        <div class="inline" style="flex-wrap:wrap"><button id="yarnAddBought" class="primary">Add a yarn I bought</button><button id="yarnAddColour">Add a colour</button></div>
+        <button class="quiet" id="yarnSettings" style="margin-top:6px;padding-left:0">Yarn search settings</button>
+      </section>
       <section class="sec">
         <h2>Chart size</h2>
         <div class="grid2">
@@ -372,14 +193,17 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
 <dialog id="dlg"><form method="dialog"><h2 id="dlgTitle"></h2><input type="text" id="dlgInput" autocomplete="off"><div class="acts"><button value="cancel">Cancel</button><button class="primary" value="ok" id="dlgOk">Save</button></div></form></dialog>
 <dialog id="cdlg"><form method="dialog"><p id="cdlgMsg" style="margin:0;line-height:1.5"></p><div class="acts"><button value="cancel">Cancel</button><button class="primary" value="ok" id="cdlgOk">Delete</button></div></form></dialog>
 <dialog id="kdlg"><form method="dialog"><h2>Knit this design</h2>
-  <p class="ratioinfo" style="margin:0 0 10px">Row 1 is shown exactly as you drew it. Every even row (2, 4, 6…) is shown flipped left-to-right, so you read every row from left to right as you knit back and forth.</p>
+  <div class="field"><label>How are you knitting it?</label>
+    <label class="toggle"><input type="radio" name="kHow" value="flat" checked> Flat, back and forth (scarves, shawls, sweater pieces)</label>
+    <label class="toggle"><input type="radio" name="kHow" value="round"> In the round (hats, socks, cowls, mittens)</label></div>
+  <p class="ratioinfo" id="kIntro" style="margin:0 0 10px"></p>
   <div class="field"><label>Row 1 is the</label>
     <label class="toggle"><input type="radio" name="rowsFrom" value="bottom" checked> Bottom row of the design (knitting up)</label>
     <label class="toggle"><input type="radio" name="rowsFrom" value="top"> Top row of the design (knitting down)</label></div>
-  <div class="field"><label>On row 1, the side facing you is the</label>
+  <div class="field" id="kSideField"><label>On row 1, the side facing you is the</label>
     <label class="toggle"><input type="radio" name="firstSide" value="front" checked> Front of the piece</label>
     <label class="toggle"><input type="radio" name="firstSide" value="back"> Back of the piece</label></div>
-  <label class="toggle"><input type="checkbox" id="kSaveCopy"> Also save a copy of the pattern with the even rows flipped</label>
+  <label class="toggle" id="kCopyField"><input type="checkbox" id="kSaveCopy"> Also save a copy of the pattern with the even rows flipped</label>
   <div class="acts"><button value="cancel">Cancel</button><button class="primary" value="ok">Start knitting</button></div></form></dialog>
 <dialog id="crdlg" class="cropdlg"><h2 style="margin-bottom:8px">Crop picture</h2>
   <p class="ratioinfo" style="margin:0 0 8px">Drag inside the box to move it, drag its edges or corners to resize. The part you keep stays exactly where it is on the chart.</p>
@@ -413,1114 +237,98 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
   <p class="ratioinfo">Pages run in knitting order, starting from the first row you choose. To get a PDF, pick “Save as PDF” as the printer.</p>
   <div class="acts"><button value="cancel">Cancel</button><button class="primary" value="ok">Print</button></div>
 </form></dialog>
+<div id="splash" class="splash" aria-hidden="true"><canvas id="splashCv"></canvas><p class="splash-sub" id="splashSub">Design it. Knit it. Row by row.</p></div>
+<div id="home" class="home" hidden>
+  <div class="home-in">
+    <header class="home-top">
+      <span class="home-logo" id="homeLogo"></span>
+      <span class="home-name">Stitch Chart</span>
+      <span style="flex:1"></span>
+      <button id="homeMine">My patterns</button>
+    </header>
+    <section id="homeCont" class="cont" hidden>
+      <canvas id="contThumb"></canvas>
+      <div class="cont-txt"><b id="contName"></b><span id="contRow"></span></div>
+      <div class="cont-acts"><button class="primary big" id="contKnit">Keep knitting</button><button class="big" id="contEdit">Edit</button></div>
+    </section>
+    <section id="homePick">
+      <h2 class="home-h">What are you making?</h2>
+      <div class="tiles" id="tiles"></div>
+    </section>
+    <section id="homePresets" hidden>
+      <button class="back" id="presetBack">&larr; All projects</button>
+      <h2 class="home-h" id="presetTitle"></h2>
+      <p class="home-sub" id="presetSub"></p>
+      <div class="cards" id="cards"></div>
+    </section>
+  </div>
+</div>
+<dialog id="ycdlg"><form method="dialog"><h2>Add a colour</h2>
+  <div class="field"><label for="ycName">Name</label><input type="text" id="ycName" placeholder="Cream"></div>
+  <div class="field"><label for="ycHex">Colour</label><input type="color" id="ycHex" value="#2B3A6B" style="height:44px;padding:2px"></div>
+  <div class="acts"><button value="cancel">Cancel</button><button class="primary" type="button" id="ycSave">Add to shelf</button></div>
+</form></dialog>
+<dialog id="ldlg"><form method="dialog"><h2 id="ldlgTitle"></h2>
+  <p class="ratioinfo" style="margin:0 0 10px">Every stitch in that colour switches to this yarn.</p>
+  <div class="palette" id="ldlgSw" style="flex-wrap:wrap"></div>
+  <div class="acts"><button value="cancel">Cancel</button></div>
+</form></dialog>
+<dialog id="sydlg"><form method="dialog"><h2 id="sydlgTitle"></h2>
+  <p class="ratioinfo" style="margin:0 0 10px">Pick a yarn for this colour.</p>
+  <div class="ylist" id="sydlgList"></div>
+  <div class="acts"><button type="button" id="sydlgUnlink" hidden>Back to a plain colour</button><span style="flex:1"></span><button value="cancel">Close</button></div>
+</form></dialog>
+<dialog id="bydlg" class="bydlg"><form method="dialog"><h2>Add a yarn I bought</h2>
+  <div id="byNameStep">
+    <div class="grid2"><div class="field"><label for="byBrand">Brand</label><input type="text" id="byBrand" placeholder="Lion Brand" autocomplete="off"></div>
+    <div class="field"><label for="byColour">Yarn and colour</label><input type="text" id="byColour" placeholder="Pound of Love, Navy" autocomplete="off"></div></div>
+    <button class="primary" type="button" id="bySearch">Search</button>
+  </div>
+  <p class="ratioinfo warn" id="byMsg" hidden></p>
+  <div id="byList" class="bylist" hidden></div>
+  <div id="byColours" hidden>
+    <div class="bypick"><img id="byImg" alt="The yarn photo"><div id="bySw" class="bysw"></div></div>
+    <div class="field"><label for="byName">Name on your shelf</label><input type="text" id="byName"></div>
+    <p class="ratioinfo">Tap a colour to adjust it if the photo got it wrong.</p>
+  </div>
+  <div id="byPhoto" class="byphoto">
+    <p class="ratioinfo" style="margin:0">Or use a photo: <a id="byImageSearch" target="_blank" rel="noopener" href="#">search for one</a>, save it, then choose it here.</p>
+    <label class="drop" id="byDrop">Choose or drop a yarn photo<input type="file" id="byFile" accept="image/*" hidden></label>
+  </div>
+  <div class="acts"><button value="cancel">Cancel</button><button class="primary" type="button" id="bySave" hidden>Add to shelf</button></div>
+</form></dialog>
+<dialog id="ysdlg"><form method="dialog"><h2>Yarn search settings</h2>
+  <p class="ratioinfo" style="margin:0 0 10px">Paste the address of your yarn search helper. The steps for making one are in helper/SETUP.md in your Stitch Chart repository. The address is saved on this device only.</p>
+  <div class="field"><label for="ysUrl">Helper address</label><input type="url" id="ysUrl" placeholder="https://stitch-chart-yarn.yourname.workers.dev" autocomplete="off"></div>
+  <p class="ratioinfo" id="ysMsg"></p>
+  <div class="acts"><button type="button" id="ysTest">Test</button><span style="flex:1"></span><button value="cancel">Cancel</button><button class="primary" type="button" id="ysSave">Save</button></div>
+</form></dialog>
 <div id="printArea"></div>
 <div class="toast" id="toast"></div>
 
-<script>
-(() => {
-const $ = id => document.getElementById(id);
-const KEY = 'stitchchart:v1';
-const uid = () => Math.random().toString(36).slice(2,10);
-const PRESETS = {square:[20,20],'20x28':[20,28],'18x24':[18,24],'20x25':[20,25],'20x40':[20,40]};
-const DEFAULT_PALETTE = ['#2B2D42','#C8102E','#F2C14E','#2E8B57','#F6F1EB','#4F7CAC'];
-
-let store = {folders:[], patterns:[], open:{}};
-let cur = null, tool = 'paint', swatch = 0;
-let undo = [], redo = [], downloads = null, saveTimer = null;
-
-/* ---------- storage ---------- */
-function packCells(cells){ const pal = [], idx = new Map(), out = []; let prev = null, n = 0;
-  const flush = () => { if(n){ out.push(n===1 ? String(prev) : prev + '*' + n); } };
-  for(const c of cells){ let k = idx.get(c); if(k===undefined){ k = pal.length; pal.push(c); idx.set(c,k); } if(k===prev) n++; else { flush(); prev = k; n = 1; } }
-  flush(); return {pal, runs: out.join(',')}; }
-function unpackCells(o, len){ const cells = []; if(o && o.runs){ for(const t of o.runs.split(',')){ const [k, n] = t.split('*'); const v = o.pal[+k] ?? ''; for(let i=0, m = n ? +n : 1; i<m; i++) cells.push(v); } } while(cells.length<len) cells.push(''); cells.length = len; return cells; }
-const idb = (() => {
-  let dbp = null;
-  const open = () => dbp || (dbp = new Promise((res, rej) => { const r = indexedDB.open('stitchchart', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
-  const run = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => { const tx = db.transaction('kv', mode), st = tx.objectStore('kv'); let out; const q = fn(st); if(q) q.onsuccess = () => { out = q.result; }; tx.oncomplete = () => res(out); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); }); };
-  return { get: k => run('readonly', st => st.get(k)), put: (k, v) => run('readwrite', st => { st.put(v, k); }), del: k => run('readwrite', st => { st.delete(k); }) };
-})();
-function today(){ return new Date().toLocaleDateString('en-CA'); }
-async function dailySnapshot(text){
-  try{
-    const list = (await idb.get('snaps')) || [], day = today();
-    if(list.includes(day)) return;
-    await idb.put('snap:' + day, text); list.push(day); list.sort();
-    while(list.length > 14) await idb.del('snap:' + list.shift());
-    await idb.put('snaps', list);
-  }catch(e){}
-}
-async function load(){
-  let text = null;
-  try{ text = await idb.get('library'); }catch(e){}
-  if(!text){ try{ text = localStorage.getItem(KEY); }catch(e){} }
-  try{
-    const s = JSON.parse(text);
-    if(s && s.patterns){ s.patterns.forEach(p => { if(p.packed){ p.cells = unpackCells(p.packed, p.cols*p.rows); delete p.packed; } }); store = Object.assign({folders:[],patterns:[],open:{},deleted:{}}, s); dailySnapshot(text); }
-  }catch(e){}
-}
-function save(noSync){
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => {
-    const text = JSON.stringify(serialized(false));
-    try{ await idb.put('library', text); try{ localStorage.removeItem(KEY); }catch(e){} $('stSaved').textContent = 'Saved'; dailySnapshot(text); }
-    catch(e){
-      try{ localStorage.setItem(KEY, text); $('stSaved').textContent = 'Saved'; }
-      catch(e2){ $('stSaved').textContent = 'Could not save: storage is full. Back up, then remove a picture or two.'; }
-    }
-    if(!noSync) scheduleSync();
-    noteBackup();
-  }, 350);
-}
-function touch(){ if(cur) cur.updated = Date.now(); save(); }
-function serialized(forBackup){ const out = Object.assign({}, store, {patterns: store.patterns.map(p => { const o = Object.assign({}, p); o.packed = packCells(p.cells); delete o.cells; return o; })}); if(forBackup) delete out.sync; return out; }
-
-/* ---------- model ---------- */
-function newPattern(folderId){
-  const p = {id:uid(), folderId:folderId||null, name:'Untitled pattern', cols:40, rows:50, zoom:14,
-    preset:'20x28', gsts:20, grows:28, major:10, numbers:true, palette:DEFAULT_PALETTE.slice(),
-    cells:new Array(40*50).fill(''), image:null, updated:Date.now()};
-  store.patterns.push(p); return p;
-}
-function aspect(p){ return Math.max(.2, Math.min(3, p.gsts / p.grows)); }
-function cellW(p){ return p.zoom; }
-function cellH(p){ return p.zoom * aspect(p); }
-
-/* ---------- library ---------- */
-function renderTree(){
-  const t = $('tree'); t.innerHTML = '';
-  if(!store.patterns.length && !store.folders.length){ t.innerHTML = '<div class="empty">No patterns yet. Start one with “New pattern”.</div>'; return; }
-  const groups = [{id:null,name:'Unfiled'}].concat(store.folders);
-  groups.forEach(f => {
-    const pats = store.patterns.filter(p => (p.folderId||null) === f.id).sort((a,b)=>b.updated-a.updated);
-    if(f.id===null && !pats.length) return;
-    const el = document.createElement('div'); el.className = 'folder' + (store.open[f.id||'_']===false ? ' closed':'');
-    const row = document.createElement('div'); row.className = 'row';
-    row.innerHTML = `<span class="tw">▾</span><span class="name"></span><span class="rowbtns"></span>`;
-    row.querySelector('.name').textContent = f.name + (pats.length ? ` (${pats.length})` : '');
-    row.querySelector('.name').onclick = () => { store.open[f.id||'_'] = el.classList.contains('closed'); save(); renderTree(); };
-    if(f.id){
-      const b = row.querySelector('.rowbtns');
-      b.append(mkBtn('+', 'New pattern in this folder', () => openPattern(newPattern(f.id))));
-      b.append(mkBtn('✎', 'Rename folder', () => prompt2('Rename folder', f.name, v => { f.name = v; f.updated = Date.now(); save(); renderTree(); })));
-      b.append(mkBtn('🗑', 'Delete folder (patterns move to Unfiled)', () => confirm2(`Delete folder “${f.name}”? Its patterns move to Unfiled.`, () => { store.patterns.forEach(p=>{ if(p.folderId===f.id){ p.folderId=null; p.updated = Date.now(); } }); store.folders = store.folders.filter(x=>x!==f); (store.deleted = store.deleted || {})[f.id] = Date.now(); save(); renderTree(); fillMoveTo(); })));
-    }
-    el.append(row);
-    const items = document.createElement('div'); items.className = 'items';
-    if(!pats.length){ const e = document.createElement('div'); e.className='empty'; e.style.padding='4px 8px'; e.textContent='Empty'; items.append(e); }
-    pats.forEach(p => {
-      const d = document.createElement('div'); d.className = 'pat' + (cur && cur.id===p.id ? ' active':'');
-      const th = document.createElement('canvas'); th.className='thumb'; drawThumb(th, p);
-      const nm = document.createElement('span'); nm.className='nm'; nm.textContent = p.name;
-      const meta = document.createElement('span'); meta.className='meta'; meta.textContent = `${p.cols}×${p.rows}`;
-      const bb = document.createElement('span'); bb.className='rowbtns';
-      bb.append(mkBtn('🗑','Delete pattern', ev => { ev.stopPropagation(); deletePattern(p); }));
-      d.append(th, nm, meta, bb);
-      d.onclick = () => openPattern(p);
-      items.append(d);
-    });
-    el.append(items); t.append(el);
-  });
-}
-function mkBtn(txt, title, fn){ const b = document.createElement('button'); b.className='quiet'; b.textContent=txt; b.title=title; b.onclick = ev => { ev.stopPropagation(); fn(ev); }; return b; }
-function drawThumb(c, p){
-  const s = 22; c.width = s; c.height = s; const x = c.getContext('2d');
-  const nx = Math.min(s, p.cols), ny = Math.min(s, p.rows), sx = s/nx, sy = s/ny;
-  for(let j=0;j<ny;j++) for(let i=0;i<nx;i++){ const r = Math.floor((j+0.5)/ny*p.rows), q = Math.floor((i+0.5)/nx*p.cols), col = p.cells[r*p.cols+q]; if(col){ x.fillStyle=col; x.fillRect(i*sx, j*sy, Math.ceil(sx), Math.ceil(sy)); } }
-}
-function prompt2(title, value, cb){
-  $('dlgTitle').textContent = title; $('dlgInput').value = value || '';
-  const dlg = $('dlg'); dlg.returnValue = ''; dlg.showModal(); $('dlgInput').select();
-  dlg.onclose = () => { if(dlg.returnValue==='ok' && $('dlgInput').value.trim()) cb($('dlgInput').value.trim()); };
-}
-function confirm2(msg, cb, okText){
-  $('cdlgMsg').textContent = msg; $('cdlgOk').textContent = okText || 'Delete';
-  const d = $('cdlg'); d.returnValue = ''; d.showModal();
-  d.onclose = () => { if(d.returnValue==='ok') cb(); };
-}
-function deletePattern(p){
-  confirm2(`Delete “${p.name}”? This can't be undone.`, () => {
-    store.patterns = store.patterns.filter(x=>x!==p); (store.deleted = store.deleted || {})[p.id] = Date.now(); save();
-    if(cur===p) closePattern();
-    renderTree();
-  });
-}
-function fillMoveTo(){
-  const s = $('moveTo'); s.innerHTML = '<option value="">Unfiled</option>';
-  store.folders.forEach(f => { const o = document.createElement('option'); o.value=f.id; o.textContent=f.name; s.append(o); });
-  if(cur) s.value = cur.folderId || '';
-}
-
-/* ---------- open / close ---------- */
-function migrateImages(p){
-  if(!p.images){ p.images = p.image ? [Object.assign({id:uid()}, p.image)] : []; }
-  if(Object.prototype.hasOwnProperty.call(p,'image') && Object.getOwnPropertyDescriptor(p,'image').get) return;
-  delete p.image; p.images.forEach(I => { I.id = I.id || uid(); }); p.active = Math.max(0, Math.min(p.active||0, p.images.length-1));
-  // p.image always means "the highlighted picture"; it is not saved (the images array is)
-  Object.defineProperty(p, 'image', {enumerable:false, configurable:true,
-    get(){ return p.images[p.active] || null; },
-    set(v){ if(v==null){ p.images.splice(p.active,1); p.active = Math.max(0, Math.min(p.active, p.images.length-1)); } else { v.id = v.id || uid(); if(p.images[p.active]) p.images[p.active] = v; else p.images.push(v); p.active = p.images.indexOf(v); } }});
-}
-function openPattern(p){
-  cur = p; migrateImages(p); undo = []; redo = []; sel = null; selDrag = null;
-  $('welcome').hidden = true; $('cvWrap').hidden = false; $('toolbar').hidden = false; $('status').hidden = false;
-  $('titleWrap').hidden = false; $('exportBtn').hidden = false; $('printBtn').hidden = false; $('sideEmpty').hidden = true; $('sideBody').hidden = false;
-  $('patName').value = p.name;
-  const f = store.folders.find(x=>x.id===p.folderId); $('crumb').textContent = (f ? f.name : 'Unfiled') + ' /';
-  syncControls(); fillMoveTo(); renderPalette(); loadRefImage(); renderTree(); stopKnit(); setLayer('stitches'); draw();
-  $('library').classList.remove('open');
-}
-function closePattern(){
-  stopKnit(); $('knitBtn').hidden = true;
-  cur = null; $('welcome').hidden = false; $('cvWrap').hidden = true; $('toolbar').hidden = true; $('status').hidden = true;
-  $('titleWrap').hidden = true; $('exportBtn').hidden = true; $('printBtn').hidden = true; $('sideEmpty').hidden = false; $('sideBody').hidden = true;
-}
-function syncControls(){
-  const p = cur;
-  $('cols').value = p.cols; $('rows').value = p.rows; $('zoom').value = p.zoom; $('cellWpx').value = p.zoom; $('cellHpx').value = +cellH(p).toFixed(1);
-  $('preset').value = p.preset; $('gsts').value = p.gsts; $('grows').value = p.grows; updateRatioInfo();
-  $('major').value = p.major; $('numbers').checked = p.numbers;
-  const has = !!p.image; $('imgHas').hidden = !has; renderImgList();
-  if(has){ $('imgThumb').src = p.image.src; $('imgVisible').checked = p.image.visible; $('opacity').value = Math.round(p.image.opacity*100); $('opVal').textContent = Math.round(p.image.opacity*100); syncImageControls(); }
-}
-function updateRatioInfo(){
-  const a = aspect(cur);
-  $('ratioInfo').textContent = `Each stitch is drawn ${a.toFixed(2)}× as tall as it is wide (${cur.gsts} sts : ${cur.grows} rows).`;
-  const pv = $('ratioPrev'); const base = 70; if(a<=1){ pv.style.width=base+'px'; pv.style.height=(base*a)+'px'; } else { pv.style.height=base+'px'; pv.style.width=(base/a)+'px'; }
-}
-const imgEls = {}; // id -> loaded Image element
-function refImgOf(I){ I = I || (cur && cur.image); const e = I && imgEls[I.id]; return e && e.ok ? e : null; }
-function loadRefImage(){
-  if(!cur) return;
-  cur.images.forEach(I => {
-    if(imgEls[I.id] && imgEls[I.id].src===I.src) return;
-    const im = new Image(); imgEls[I.id] = im;
-    im.onload = () => {
-      im.ok = true;
-      if(I.w==null){ // first load, or an older pattern: place it to fit the chart
-        fitImageFor(I, im, 'fit');
-        if(I.scale){ const f = I.scale, cx = I.x+I.w/2, cy = I.y+I.h/2; I.w*=f; I.h*=f; I.x = cx-I.w/2 + (I.ox||0)*cur.cols; I.y = cy-I.h/2 + (I.oy||0)*cur.rows*aspect(cur); delete I.scale; delete I.ox; delete I.oy; }
-        touch();
-      }
-      syncImageControls(); renderImgList(); draw();
-    };
-    im.src = I.src;
-  });
-}
-function renderImgList(){
-  const el = $('imgList'); el.innerHTML = ''; if(!cur) return;
-  cur.images.forEach((I,i) => {
-    const row = document.createElement('div'); row.className = 'imgrow' + (i===cur.active ? ' on' : '');
-    const im = document.createElement('img'); im.src = I.src; im.alt = '';
-    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = I.name || `Picture ${i+1}`;
-    const eye = document.createElement('button'); eye.className = 'quiet eye' + (I.visible ? ' on' : ''); eye.textContent = I.visible ? '\u{1F441}' : '\u{1F441}'; eye.title = I.visible ? 'Hide' : 'Show';
-    eye.style.textDecoration = I.visible ? 'none' : 'line-through';
-    eye.onclick = ev => { ev.stopPropagation(); I.visible = !I.visible; if(!I.visible && i===cur.active) setLayer('stitches'); syncControls(); draw(); touch(); };
-    row.append(im, nm, eye);
-    row.onclick = () => { cur.active = i; syncControls(); draw(); touch(); };
-    row.ondblclick = () => prompt2('Rename picture', I.name || `Picture ${i+1}`, v => { I.name = v; renderImgList(); touch(); });
-    el.append(row);
-  });
-}
-
-/* ---------- palette ---------- */
-function renderPalette(){
-  const el = $('palette'); el.innerHTML = '';
-  cur.palette.forEach((c,i) => {
-    const b = document.createElement('button'); b.className = 'sw' + (i===swatch?' on':''); b.style.background = c; b.title = (i===5?'Custom color':`Color ${i+1}`) + ' — double-click to change';
-    const k = document.createElement('span'); k.className='k'; k.textContent = i===5 ? '✎' : i+1; b.append(k);
-    const inp = document.createElement('input'); inp.type='color'; inp.value=c; inp.tabIndex=-1; inp.style.pointerEvents='none';
-    inp.oninput = () => { cur.palette[i] = inp.value; b.style.background = inp.value; touch(); };
-    b.append(inp);
-    b.onclick = () => { swatch = i; if(tool==='erase'||tool==='pick'||layer==='picture') setTool('paint'); renderPalette(); };
-    b.ondblclick = () => inp.click();
-    if(i===5){ b.oncontextmenu = e => { e.preventDefault(); inp.click(); }; }
-    el.append(b);
-  });
-}
-let layer = 'stitches';
-function setLayer(l){
-  layer = (l==='picture' && cur && cur.image) ? 'picture' : 'stitches';
-  $('layerBtn').classList.toggle('on', layer==='picture');
-  document.querySelectorAll('.tools button[data-tool]').forEach(b => b.classList.toggle('on', layer==='stitches' && b.dataset.tool===tool));
-  $('cv').className = layer==='picture' ? 'layer' : (tool==='pick' ? 'pick' : (tool==='select' ? 'select' : ''));
-  if(cur) draw();
-}
-function setTool(t){ if(sel) commitSel(); tool = t; setLayer('stitches'); }
-
-/* ---------- drawing ---------- */
-const cv = $('cv'), ctx = cv.getContext('2d');
-const M = () => ({l: knit ? 50 : (cur.numbers ? 30 : 6), t: cur.numbers ? 24 : 6, r: cur.numbers ? 30 : 6, b: cur.numbers ? 22 : 6});
-// The picture's position and size are stored in "stitch widths", so it keeps its size and place
-// when the chart gains or loses stitches, and scales with the chart zoom without drifting.
-function fitWidth(mode, im){
-  const p = cur; im = im || refImgOf(); if(!im) return null;
-  const gw = p.cols, gh = p.rows*aspect(p);
-  return im.naturalWidth * (mode==='cover' ? Math.max : Math.min)(gw/im.naturalWidth, gh/im.naturalHeight);
-}
-function fitImageFor(I, im, mode){
-  const p = cur; if(!im || !I) return;
-  I.w = fitWidth(mode, im); I.h = I.w * im.naturalHeight/im.naturalWidth;
-  I.x = (p.cols-I.w)/2; I.y = (p.rows*aspect(p)-I.h)/2;
-}
-function fitImage(mode){ fitImageFor(cur.image, refImgOf(), mode); }
-function imageRectOf(I){
-  if(!I || !refImgOf(I) || I.w==null) return null;
-  const u = cellW(cur); return {x:I.x*u, y:I.y*u, w:I.w*u, h:I.h*u};
-}
-function imageRect(){ return imageRectOf(cur.image); }
-function scaleImage(f, cx, cy){ // scale about a point in stitch-width units (default: the picture's center)
-  const I = cur.image; if(!I || I.w==null) return;
-  const nw = Math.min(I.w*f, cur.cols*20); f = Math.max(0.5, nw)/I.w;
-  if(cx==null){ cx = I.x + I.w/2; cy = I.y + I.h/2; }
-  I.x = cx - (cx-I.x)*f; I.y = cy - (cy-I.y)*f; I.w *= f; I.h *= f;
-}
-function syncImageControls(){
-  const I = cur && cur.image; if(!I || !refImgOf() || I.w==null) return;
-  const pct = Math.round(I.w/fitWidth('fit')*100);
-  $('imgScale').value = Math.min(400, Math.max(10, pct)); $('scVal').textContent = pct;
-}
-function draw(forExport){
-  if(!cur) return; const p = cur, cw = cellW(p), ch = cellH(p), m = M();
-  const W = p.cols*cw + m.l + m.r, H = p.rows*ch + m.t + m.b;
-  const c = forExport ? document.createElement('canvas') : cv; const x = c.getContext('2d');
-  let dpr, ox = 0, oy = 0, vw = W, vh = H;
-  if(forExport){ dpr = Math.min(2, 16000/W, 16000/H, Math.sqrt(120e6/(W*H))); }
-  else {
-    // the wrapper is the full chart size (that's what scrolls); the canvas is only as big as the view and sticks in place
-    const stage = $('stage'), wrap = $('cvWrap'); dpr = window.devicePixelRatio||1;
-    wrap.style.width = W+'px'; wrap.style.height = H+'px';
-    vw = Math.min(W, stage.clientWidth); vh = Math.min(H, stage.clientHeight);
-    c.style.width = vw+'px'; c.style.height = vh+'px';
-    const cr = c.getBoundingClientRect(), wr = wrap.getBoundingClientRect(); ox = Math.max(0, cr.left-wr.left); oy = Math.max(0, cr.top-wr.top);
-  }
-  c.width = Math.max(1, Math.round(vw*dpr)); c.height = Math.max(1, Math.round(vh*dpr));
-  x.setTransform(dpr,0,0,dpr,-ox*dpr,-oy*dpr);
-  // visible stitch range (everything when exporting)
-  const q0 = Math.max(0, Math.floor((ox-m.l)/cw)), q1 = Math.min(p.cols-1, Math.floor((ox+vw-m.l)/cw));
-  const r0 = Math.max(0, Math.floor((oy-m.t)/ch)), r1 = Math.min(p.rows-1, Math.floor((oy+vh-m.t)/ch));
-  const css = getComputedStyle(document.documentElement);
-  const col = n => css.getPropertyValue(n).trim();
-  x.fillStyle = forExport ? '#FFFFFF' : col('--panel'); x.fillRect(0,0,W,H);
-  x.save(); x.translate(m.l, m.t);
-  x.fillStyle = forExport ? '#FFFFFF' : col('--cell-empty'); x.fillRect(0,0,p.cols*cw,p.rows*ch);
-  const ir = imageRect();
-  if(!forExport){ x.save(); x.beginPath(); x.rect(0,0,p.cols*cw,p.rows*ch); x.clip();
-    p.images.forEach(I => { const r2 = imageRectOf(I); if(r2 && I.visible){ x.globalAlpha = I.opacity; x.drawImage(refImgOf(I), r2.x, r2.y, r2.w, r2.h); } });
-    x.restore(); }
-  for(let r=r0;r<=r1;r++) for(let q=q0;q<=q1;q++){ const cc = (sel && sel.lifted && inSrc(q,r)) ? '' : cellColor(r,q); if(cc){ x.fillStyle = cc; x.fillRect(q*cw, r*ch, cw+0.5, ch+0.5); } }
-  if(sel && !forExport){ // floating selection and its outline
-    if(sel.lifted) for(let j=0;j<sel.h;j++) for(let i=0;i<sel.w;i++){ const cc = sel.cells[j*sel.w+i]; if(cc){ x.fillStyle = cc; x.fillRect((sel.x+i)*cw, (sel.y+j)*ch, cw+0.5, ch+0.5); } }
-    x.save(); x.strokeStyle = col('--accent'); x.lineWidth = 2; x.setLineDash([5,3]); x.strokeRect(sel.x*cw+1, sel.y*ch+1, sel.w*cw-2, sel.h*ch-2); x.restore();
-  }
-  if(knit && !forExport){
-    const n = cur.knit.row, ri = rowIdx(n);
-    x.fillStyle = col('--panel'); x.globalAlpha = .55;
-    for(let r=r0;r<=r1;r++){ if(isDone(rowNum(r))) x.fillRect(0, r*ch, p.cols*cw, ch); }
-    x.globalAlpha = 1; x.strokeStyle = col('--accent'); x.lineWidth = 3; x.strokeRect(1.5, ri*ch+1.5, p.cols*cw-3, ch-3);
-  }
-  // grid lines
-  x.lineWidth = 1; x.strokeStyle = forExport ? '#B8BEC9' : col('--grid-minor'); x.beginPath();
-  const gy0 = r0*ch, gy1 = (r1+1)*ch, gx0 = q0*cw, gx1 = (q1+1)*cw;
-  for(let q=q0;q<=q1+1;q++){ const X = Math.round(q*cw)+0.5; x.moveTo(X,gy0); x.lineTo(X,gy1); }
-  for(let r=r0;r<=r1+1;r++){ const Y = Math.round(r*ch)+0.5; x.moveTo(gx0,Y); x.lineTo(gx1,Y); }
-  x.stroke();
-  if(p.major>0){
-    x.strokeStyle = forExport ? '#5B6475' : col('--grid-major'); x.lineWidth = 1.5; x.beginPath();
-    for(let q=q0;q<=q1+1;q++){ if(((p.cols-q)%p.major===0) || q===0){ const X = Math.round(q*cw)+0.5; x.moveTo(X,gy0); x.lineTo(X,gy1); } }
-    for(let r=r0;r<=r1+1;r++){ if(((p.rows-r)%p.major===0) || r===0){ const Y = Math.round(r*ch)+0.5; x.moveTo(gx0,Y); x.lineTo(gx1,Y); } }
-    x.stroke();
-  }
-  if(!forExport && layer==='picture' && ir && p.image.visible){ x.save(); x.strokeStyle = col('--accent'); x.lineWidth = 2; x.setLineDash([6,4]); x.strokeRect(ir.x, ir.y, ir.w, ir.h); x.restore(); }
-  x.restore();
-  if(p.numbers || knit){
-    const o = knit ? knitOpts() : {rowsFrom:'bottom', stitchFrom:'right'};
-    x.fillStyle = forExport ? '#5B6475' : col('--ink2'); x.font = '11px Figtree, sans-serif'; x.textBaseline='middle';
-    const step = p.major>0 ? p.major : (cw>=12?5:10);
-    x.textAlign='center';
-    for(let q=1;q<=p.cols;q++){ const n = o.stitchFrom==='right' ? p.cols-q+1 : q; if(n%step===0 || n===1){ const X = m.l + (q-0.5)*cw; x.fillText(n, X, m.t-11); x.fillText(n, X, m.t + p.rows*ch + 11); } }
-    for(let r=r0+1;r<=r1+1;r++){ const n = o.rowsFrom==='bottom' ? p.rows-r+1 : r; const isCur = knit && n===cur.knit.row; if(n%step===0 || n===1 || isCur){ const Y = m.t + (r-0.5)*ch; if(isCur){ x.fillStyle = col('--accent'); x.font = '600 11px Figtree, sans-serif'; } x.textAlign='right'; x.fillText(n, m.l-6, Y); x.textAlign='left'; x.fillText(n, m.l + p.cols*cw + 6, Y); if(isCur){ x.fillStyle = forExport ? '#5B6475' : col('--ink2'); x.font = '11px Figtree, sans-serif'; } } }
-  }
-  if(knit && !forExport){ // a checkbox beside every row
-    const s = Math.max(8, Math.min(16, ch-3)), X = 10;
-    for(let r=r0;r<=r1;r++){
-      const n = rowNum(r), Y = m.t + (r+0.5)*ch - s/2, done = isDone(n);
-      x.fillStyle = done ? col('--accent') : col('--panel'); x.fillRect(X, Y, s, s);
-      x.lineWidth = 1.5; x.strokeStyle = done ? col('--accent') : col('--grid-major'); x.strokeRect(X+.5, Y+.5, s-1, s-1);
-      if(done){ x.strokeStyle = col('--accent-ink'); x.lineWidth = 2; x.beginPath(); x.moveTo(X+s*.22, Y+s*.52); x.lineTo(X+s*.42, Y+s*.74); x.lineTo(X+s*.78, Y+s*.28); x.stroke(); }
-    }
-  }
-  if(!forExport){ const filled = p.cells.reduce((a,c)=>a+(c?1:0),0); $('stCount').textContent = `${filled} of ${p.cols*p.rows} stitches filled`; }
-  return c;
-}
-
-let scrollRaf = 0;
-$('stage').addEventListener('scroll', () => { if(scrollRaf) return; scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; draw(); }); }, {passive:true});
-window.addEventListener('resize', () => draw());
-
-/* ---------- editing ---------- */
-function cellAt(ev){
-  const rect = $('cvWrap').getBoundingClientRect(), m = M();
-  const q = Math.floor((ev.clientX-rect.left-m.l)/cellW(cur)), r = Math.floor((ev.clientY-rect.top-m.t)/cellH(cur));
-  if(q<0||r<0||q>=cur.cols||r>=cur.rows) return null; return {q,r};
-}
-function snap(){ return {cells:cur.cells.slice(), cols:cur.cols, rows:cur.rows, pos:cur.images.map(I => [I.id, I.x, I.y])}; }
-function restore(s){ cur.cells = s.cells; cur.cols = s.cols; cur.rows = s.rows; (s.pos||[]).forEach(([id,x,y]) => { const I = cur.images.find(i => i.id===id); if(I && x!=null){ I.x = x; I.y = y; } }); $('cols').value = cur.cols; $('rows').value = cur.rows; }
-function pushUndo(){ undo.push(snap()); const lim = Math.max(8, Math.min(60, Math.floor(4e6/(cur.cols*cur.rows)))); while(undo.length>lim) undo.shift(); redo = []; }
-function setCell(q,r,val){ const i = r*cur.cols+q; if(cur.cells[i]!==val){ cur.cells[i]=val; return true; } return false; }
-function flood(q,r,val){
-  const target = cur.cells[r*cur.cols+q]; if(target===val) return;
-  const st=[[q,r]], C=cur.cols, R=cur.rows;
-  while(st.length){ const [a,b] = st.pop(); if(a<0||b<0||a>=C||b>=R) continue; const i=b*C+a; if(cur.cells[i]!==target) continue; cur.cells[i]=val; st.push([a+1,b],[a-1,b],[a,b+1],[a,b-1]); }
-}
-let painting = false, strokeChanged = false;
-/* ---------- rectangle selection ---------- */
-let sel = null, selDrag = null; // sel: {x,y,w,h, lifted, sx,sy (where it came from), cells}
-function cellClamp(ev){ const rect = $('cvWrap').getBoundingClientRect(), m = M(); return {q: Math.max(0, Math.min(cur.cols-1, Math.floor((ev.clientX-rect.left-m.l)/cellW(cur)))), r: Math.max(0, Math.min(cur.rows-1, Math.floor((ev.clientY-rect.top-m.t)/cellH(cur))))}; }
-function inSel(c){ return sel && c.q>=sel.x && c.q<sel.x+sel.w && c.r>=sel.y && c.r<sel.y+sel.h; }
-function inSrc(q,r){ return q>=sel.sx && q<sel.sx+sel.w && r>=sel.sy && r<sel.sy+sel.h; }
-function liftSel(){ sel.lifted = true; sel.sx = sel.x; sel.sy = sel.y; sel.cells = []; for(let j=0;j<sel.h;j++) for(let i=0;i<sel.w;i++) sel.cells.push(cur.cells[(sel.y+j)*cur.cols + sel.x+i] || ''); }
-function commitSel(){
-  if(sel && sel.lifted && (sel.x!==sel.sx || sel.y!==sel.sy)){
-    pushUndo();
-    for(let j=0;j<sel.h;j++) for(let i=0;i<sel.w;i++) cur.cells[(sel.sy+j)*cur.cols + sel.sx+i] = '';
-    for(let j=0;j<sel.h;j++) for(let i=0;i<sel.w;i++){ const cc = sel.cells[j*sel.w+i]; if(cc) cur.cells[(sel.y+j)*cur.cols + sel.x+i] = cc; }
-    touch(); renderTree();
-  }
-  sel = null; selDrag = null; cv.classList.remove('over'); if(cur) draw();
-}
-function deleteSel(){ if(!sel || !sel.lifted) return; pushUndo(); for(let j=0;j<sel.h;j++) for(let i=0;i<sel.w;i++) cur.cells[(sel.sy+j)*cur.cols + sel.sx+i] = ''; sel = null; draw(); touch(); renderTree(); }
-function nudgeSel(dq, dr){ if(!sel || !sel.lifted) return; sel.x = Math.max(0, Math.min(cur.cols-sel.w, sel.x+dq)); sel.y = Math.max(0, Math.min(cur.rows-sel.h, sel.y+dr)); draw(); }
-// Picture layer: pointers are tracked so one finger drags and two fingers pinch, only when over the picture.
-const ptrs = new Map(); let gesture = null;
-function unitPos(ev){ const rect = $('cvWrap').getBoundingClientRect(), m = M(), u = cellW(cur); return {x:(ev.clientX-rect.left-m.l)/u, y:(ev.clientY-rect.top-m.t)/u}; }
-function imageAt(ev){
-  const p = unitPos(ev), hit = I => I && I.visible && refImgOf(I) && I.w!=null && p.x>=I.x && p.x<=I.x+I.w && p.y>=I.y && p.y<=I.y+I.h;
-  if(hit(cur.image)) return cur.active;
-  for(let i=cur.images.length-1;i>=0;i--) if(hit(cur.images[i])) return i;
-  return -1;
-}
-function overImage(ev){ return imageAt(ev) >= 0; }
-function startGesture(){
-  const I = cur.image, list = [...ptrs.values()];
-  if(list.length>=2){ const a=list[0], b=list[1]; gesture = {kind:'pinch', d:Math.hypot(a.x-b.x,a.y-b.y)||1, mx:(a.x+b.x)/2, my:(a.y+b.y)/2, img:{x:I.x,y:I.y,w:I.w,h:I.h}}; }
-  else if(list.length===1){ const a=list[0]; gesture = {kind:'drag', x:a.x, y:a.y, ix:I.x, iy:I.y}; }
-  else gesture = null;
-}
-cv.addEventListener('pointerdown', ev => {
-  if(!cur || ev.button===2) return; cv.setPointerCapture(ev.pointerId);
-  if(knit){
-    const rect = $('cvWrap').getBoundingClientRect(), m = M(), px = ev.clientX-rect.left, py = ev.clientY-rect.top, r = Math.floor((py-m.t)/cellH(cur));
-    if(r>=0 && r<cur.rows){ if(px < m.l) toggleDone(rowNum(r)); else if(px < m.l + cur.cols*cellW(cur)){ cur.knit.row = rowNum(r); updateKnit(); } touch(); }
-    return;
-  }
-  if(layer==='picture'){
-    if(!gesture){ const i = imageAt(ev); if(i<0) return; if(i!==cur.active){ cur.active = i; syncControls(); draw(); } } // clicking empty chart does nothing on this layer
-    ptrs.set(ev.pointerId, unitPos(ev)); startGesture(); return;
-  }
-  if(tool==='select'){
-    const c = cellClamp(ev);
-    if(sel && sel.lifted && inSel(c)) selDrag = {kind:'move', q:c.q, r:c.r, x:sel.x, y:sel.y};
-    else { const had = !!(sel && sel.lifted); commitSel(); selDrag = {kind:'draw', q:c.q, r:c.r, had}; sel = {x:c.q, y:c.r, w:1, h:1, lifted:false}; }
-    draw(); return;
-  }
-  const c = cellAt(ev); if(!c) return;
-  if(tool==='pick'){ const v = cur.cells[c.r*cur.cols+c.q]; if(v){ cur.palette[5]=v; swatch=5; renderPalette(); setTool('paint'); touch(); toast('Color copied to the custom swatch.'); } return; }
-  pushUndo(); strokeChanged = false; painting = true; lastCell = c;
-  if(tool==='bucket'){ flood(c.q,c.r,cur.palette[swatch]); strokeChanged = true; painting=false; }
-  else strokeChanged = setCell(c.q,c.r, tool==='erase' ? '' : cur.palette[swatch]) || strokeChanged;
-  draw(); touch();
-});
-cv.addEventListener('pointermove', ev => {
-  if(!cur) return;
-  const c = cellAt(ev); $('stPos').textContent = c ? `Stitch ${cur.cols-c.q}, row ${rowNum(c.r)} \u00b7 ${sideOf(rowNum(c.r))} facing you when knitting` : '';
-  if(layer==='picture'){
-    cv.classList.toggle('over', overImage(ev) || !!gesture);
-    if(!ptrs.has(ev.pointerId) || !gesture) return;
-    ptrs.set(ev.pointerId, unitPos(ev)); const I = cur.image, list = [...ptrs.values()];
-    if(gesture.kind==='pinch' && list.length>=2){
-      const a=list[0], b=list[1], f = (Math.hypot(a.x-b.x,a.y-b.y)||1)/gesture.d, mx=(a.x+b.x)/2, my=(a.y+b.y)/2, g=gesture.img;
-      I.w = g.w*f; I.h = g.h*f; I.x = mx - (gesture.mx-g.x)*f; I.y = my - (gesture.my-g.y)*f;
-    } else if(gesture.kind==='drag'){ const a = list[0]; I.x = gesture.ix + (a.x-gesture.x); I.y = gesture.iy + (a.y-gesture.y); }
-    draw(); return;
-  }
-  if(tool==='select'){
-    if(!selDrag){ cv.classList.toggle('over', !!(sel && sel.lifted && inSel(cellClamp(ev)))); return; }
-    const c2 = cellClamp(ev);
-    if(selDrag.kind==='draw'){ sel.x = Math.min(selDrag.q, c2.q); sel.y = Math.min(selDrag.r, c2.r); sel.w = Math.abs(c2.q-selDrag.q)+1; sel.h = Math.abs(c2.r-selDrag.r)+1; }
-    else { sel.x = Math.max(0, Math.min(cur.cols-sel.w, selDrag.x + c2.q-selDrag.q)); sel.y = Math.max(0, Math.min(cur.rows-sel.h, selDrag.y + c2.r-selDrag.r)); }
-    draw(); return;
-  }
-  if(!painting || !c) return;
-  // fill every stitch between the last point and this one, so fast drags don't leave gaps
-  const val = tool==='erase' ? '' : cur.palette[swatch], a = lastCell || c, steps = Math.max(Math.abs(c.q-a.q), Math.abs(c.r-a.r), 1); let ch2 = false;
-  for(let i=1;i<=steps;i++){ if(setCell(Math.round(a.q + (c.q-a.q)*i/steps), Math.round(a.r + (c.r-a.r)*i/steps), val)) ch2 = true; }
-  lastCell = c; if(ch2){ strokeChanged = true; draw(); }
-});
-let lastCell = null;
-const endStroke = ev => {
-  if(selDrag){
-    if(selDrag.kind==='draw'){ if(sel.w===1 && sel.h===1 && selDrag.had) sel = null; else liftSel(); }
-    selDrag = null; draw();
-  }
-  if(ptrs.has(ev.pointerId)){ ptrs.delete(ev.pointerId); startGesture(); syncImageControls(); touch(); }
-  if(painting){ painting=false; if(!strokeChanged) undo.pop(); touch(); renderTree(); }
-};
-cv.addEventListener('pointerup', endStroke); cv.addEventListener('pointercancel', endStroke);
-cv.addEventListener('contextmenu', e => e.preventDefault());
-// scroll wheel (or trackpad pinch) resizes the picture only when its layer is selected and the pointer is over it
-cv.addEventListener('wheel', ev => {
-  if(!cur || layer!=='picture') return; const i = imageAt(ev); if(i<0) return;
-  ev.preventDefault(); if(i!==cur.active){ cur.active = i; syncControls(); }
-  const p = unitPos(ev);
-  scaleImage(ev.deltaY < 0 ? 1.08 : 1/1.08, p.x, p.y);
-  syncImageControls(); draw(); touch();
-}, {passive:false});
-
-function doUndo(){ if(!undo.length) return; redo.push(snap()); restore(undo.pop()); draw(); touch(); renderTree(); }
-function doRedo(){ if(!redo.length) return; undo.push(snap()); restore(redo.pop()); draw(); touch(); renderTree(); }
-$('undoBtn').onclick = doUndo; $('redoBtn').onclick = doRedo;
-
-document.addEventListener('keydown', ev => {
-  if(!cur || ev.target.matches('input,select,textarea')) return;
-  const k = ev.key.toLowerCase();
-  if(knit){ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); markDoneNext(); } else if(ev.key==='ArrowRight'||ev.key==='ArrowUp'){ ev.preventDefault(); knitStep(1); } else if(ev.key==='ArrowLeft'||ev.key==='ArrowDown'){ ev.preventDefault(); knitStep(-1); } else if(ev.key==='Escape') stopKnit(); return; }
-  if((ev.ctrlKey||ev.metaKey) && k==='z'){ ev.preventDefault(); ev.shiftKey ? doRedo() : doUndo(); return; }
-  if((ev.ctrlKey||ev.metaKey) && k==='y'){ ev.preventDefault(); doRedo(); return; }
-  if(tool==='select' && sel){
-    if(ev.key==='Escape'){ commitSel(); return; }
-    if(ev.key==='Delete' || ev.key==='Backspace'){ ev.preventDefault(); deleteSel(); return; }
-    if(ev.key==='ArrowLeft'){ ev.preventDefault(); nudgeSel(-1,0); return; } if(ev.key==='ArrowRight'){ ev.preventDefault(); nudgeSel(1,0); return; }
-    if(ev.key==='ArrowUp'){ ev.preventDefault(); nudgeSel(0,-1); return; } if(ev.key==='ArrowDown'){ ev.preventDefault(); nudgeSel(0,1); return; }
-  }
-  if(k==='b') setTool('paint'); else if(k==='g') setTool('bucket'); else if(k==='e') setTool('erase'); else if(k==='i') setTool('pick'); else if(k==='s') setTool('select'); else if(k==='m') setLayer(layer==='picture' ? 'stitches' : 'picture');
-  else if(/^[1-6]$/.test(k)){ swatch = +k-1; if(tool!=='bucket') setTool('paint'); renderPalette(); }
-});
-document.querySelectorAll('.tools button[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
-$('layerBtn').onclick = () => { if(!cur || !cur.image){ toast('Add a picture first.'); return; } setLayer(layer==='picture' ? 'stitches' : 'picture'); };
-
-/* ---------- resize grid ---------- */
-function resizeGrid(nc, nr){
-  nc = Math.max(1, Math.min(1000, nc|0)); nr = Math.max(1, Math.min(5000, nr|0));
-  if(nc===cur.cols && nr===cur.rows) return;
-  pushUndo();
-  const old = cur.cells, oc = cur.cols, or = cur.rows, nw = new Array(nc*nr).fill('');
-  // Treat everything drawn as one piece: find its bounding box, keep that box where it was
-  // (relative to the chart), and if the new edge would cut into it, slide the whole thing away from that edge.
-  let x0=oc, y0=or, x1=-1, y1=-1;
-  for(let r=0;r<or;r++) for(let q=0;q<oc;q++) if(old[r*oc+q]){ if(q<x0)x0=q; if(q>x1)x1=q; if(r<y0)y0=r; if(r>y1)y1=r; }
-  let dx=0, dy=0;
-  if(x1>=0){
-    const place = (start, size, oldN, newN) => {
-      let s = Math.round(((start+size/2)/oldN)*newN - size/2);
-      return size<=newN ? Math.max(0, Math.min(newN-size, s)) : Math.round((newN-size)/2);
-    };
-    dx = place(x0, x1-x0+1, oc, nc) - x0; dy = place(y0, y1-y0+1, or, nr) - y0;
-    for(let r=y0;r<=y1;r++) for(let q=x0;q<=x1;q++){ const v = old[r*oc+q]; if(!v) continue; const nq=q+dx, nq2=r+dy; if(nq>=0 && nq<nc && nq2>=0 && nq2<nr) nw[nq2*nc+nq] = v; }
-  }
-  cur.images.forEach(I => { if(I.w!=null){ I.x += dx; I.y += dy*aspect(cur); } }); // pictures ride along with the drawing
-  cur.cells = nw; cur.cols = nc; cur.rows = nr; draw(); touch(); renderTree();
-}
-
-/* ---------- side controls ---------- */
-$('cols').onchange = () => resizeGrid(+$('cols').value, cur.rows);
-$('rows').onchange = () => resizeGrid(cur.cols, +$('rows').value);
-$('zoom').oninput = () => { cur.zoom = +$('zoom').value; syncControls(); draw(); touch(); };
-$('cellWpx').onchange = () => { cur.zoom = Math.max(2, Math.min(80, +$('cellWpx').value || cur.zoom)); syncControls(); draw(); touch(); };
-$('cellHpx').onchange = () => { const h = Math.max(1, +$('cellHpx').value || 1); cur.grows = +(cur.gsts * cur.zoom / h).toFixed(2); cur.preset = 'custom'; syncControls(); draw(); touch(); };
-$('preset').onchange = () => { const v = $('preset').value; cur.preset = v; if(PRESETS[v]){ [cur.gsts, cur.grows] = PRESETS[v]; $('gsts').value = cur.gsts; $('grows').value = cur.grows; } updateRatioInfo(); draw(); touch(); };
-const gaugeChange = () => { cur.gsts = Math.max(1, +$('gsts').value||1); cur.grows = Math.max(1, +$('grows').value||1); cur.preset = 'custom'; $('preset').value = 'custom'; updateRatioInfo(); draw(); touch(); };
-$('gsts').onchange = gaugeChange; $('grows').onchange = gaugeChange;
-$('major').onchange = () => { cur.major = +$('major').value; draw(); touch(); };
-$('numbers').onchange = () => { cur.numbers = $('numbers').checked; draw(); touch(); };
-$('patName').onchange = () => { cur.name = $('patName').value.trim() || 'Untitled pattern'; $('patName').value = cur.name; touch(); renderTree(); };
-$('moveTo').onchange = () => { cur.folderId = $('moveTo').value || null; const f = store.folders.find(x=>x.id===cur.folderId); $('crumb').textContent = (f?f.name:'Unfiled')+' /'; touch(); renderTree(); };
-$('dupBtn').onclick = () => { const c = JSON.parse(JSON.stringify(cur)); c.id = uid(); c.name = cur.name + ' copy'; c.updated = Date.now(); store.patterns.push(c); save(); openPattern(c); };
-$('clearBtn').onclick = () => confirm2('Clear every stitch in this chart?', () => { pushUndo(); cur.cells.fill(''); draw(); touch(); renderTree(); }, 'Clear');
-$('delBtn').onclick = () => deletePattern(cur);
-$('newPatBtn').onclick = () => openPattern(newPattern(null));
-$('newFolderBtn').onclick = () => prompt2('New folder', '', v => { store.folders.push({id:uid(), name:v, updated:Date.now()}); save(); renderTree(); fillMoveTo(); });
-$('libToggle').onclick = () => { $('library').classList.toggle('open'); $('side').classList.remove('open'); };
-$('sideToggle').onclick = () => { $('side').classList.toggle('open'); $('library').classList.remove('open'); };
-
-/* ---------- reference image ---------- */
-let replaceNext = false;
-function setImage(file, replace){
-  if(!cur || !file || !file.type.startsWith('image/')) { toast('That file isn’t an image.'); return; }
-  const fr = new FileReader();
-  fr.onload = () => {
-    const im = new Image();
-    im.onload = () => {
-      // keep a modest copy so the library fits in browser storage; the chart only needs it as a guide
-      const max = 1400, s = Math.min(1, max/Math.max(im.width, im.height));
-      const c = document.createElement('canvas'); c.width = Math.round(im.width*s); c.height = Math.round(im.height*s);
-      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-      const png = file.type==='image/png';
-      const src = png ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.86);
-      const prev = cur.image || {}, nm = (file.name||'').replace(/\.[^.]+$/,'');
-      if(replace && cur.image){ delete imgEls[cur.image.id]; Object.assign(cur.image, {src, w:null, h:null, name: nm || cur.image.name}); }
-      else { cur.images.push({id:uid(), src, visible:true, opacity: prev.opacity ?? 0.5, name: nm}); cur.active = cur.images.length-1; }
-      syncControls(); loadRefImage(); touch(); setLayer('picture');
-    };
-    im.src = fr.result;
-  };
-  fr.readAsDataURL(file);
-}
-$('imgDrop').onclick = () => { replaceNext = false; $('imgFile').click(); };
-$('imgReplace').onclick = () => { replaceNext = true; $('imgFile').click(); };
-$('imgFile').onchange = () => { setImage($('imgFile').files[0], replaceNext); replaceNext = false; $('imgFile').value=''; };
-['imgDrop','stage'].forEach(id => {
-  const el = $(id);
-  el.addEventListener('dragover', e => { if(!cur) return; e.preventDefault(); el.classList.add('drag'); });
-  el.addEventListener('dragleave', () => el.classList.remove('drag'));
-  el.addEventListener('drop', e => { e.preventDefault(); el.classList.remove('drag'); if(cur) setImage(e.dataTransfer.files[0]); });
-});
-$('imgVisible').onchange = () => { cur.image.visible = $('imgVisible').checked; if(!cur.image.visible) setLayer('stitches'); renderImgList(); draw(); touch(); };
-$('opacity').oninput = () => { cur.image.opacity = +$('opacity').value/100; $('opVal').textContent = $('opacity').value; draw(); touch(); };
-$('imgScale').oninput = () => { const fw = fitWidth('fit'); if(!fw || !cur.image || cur.image.w==null) return; scaleImage((+$('imgScale').value/100*fw)/cur.image.w); $('scVal').textContent = $('imgScale').value; draw(); touch(); };
-$('imgFit').onclick = () => { fitImage('fit'); syncImageControls(); draw(); touch(); };
-$('imgCover').onclick = () => { fitImage('cover'); syncImageControls(); draw(); touch(); };
-$('imgCenter').onclick = () => { const I = cur.image; if(I && I.w!=null){ I.x = (cur.cols-I.w)/2; I.y = (cur.rows*aspect(cur)-I.h)/2; } draw(); touch(); };
-$('imgRemove').onclick = () => confirm2('Remove this picture from the pattern? Your stitches stay.', () => { delete imgEls[cur.image.id]; cur.image = null; setLayer('stitches'); syncControls(); draw(); touch(); }, 'Remove');
-$('imgCrop').onclick = () => openCrop();
-
-/* ---------- knitting mode ---------- */
-let knit = false;
-function knitOpts(){ const o = (cur && cur.knit && cur.knit.opts) || {}; return {rowsFrom: o.rowsFrom || 'bottom', firstSide: o.firstSide || 'front', stitchFrom:'left', mirror:true}; }
-// the side facing you alternates every row: odd rows are the side you started on, even rows the other one
-function sideOf(n){ return ((n%2===1) === (knitOpts().firstSide==='front')) ? 'front' : 'back'; }
-function rowNum(r){ return knitOpts().rowsFrom==='bottom' ? cur.rows - r : r + 1; }
-function rowIdx(n){ return knitOpts().rowsFrom==='bottom' ? cur.rows - n : n - 1; }
-function isMirrored(r){ return knit && knitOpts().mirror && rowNum(r)%2===0; }
-function cellColor(r,q){ const qq = isMirrored(r) ? cur.cols-1-q : q; return cur.cells[r*cur.cols+qq]; }
-function readDir(n){ const o = knitOpts(); if(o.mirror) return o.stitchFrom; return n%2===1 ? o.stitchFrom : (o.stitchFrom==='left' ? 'right' : 'left'); }
-function openKnitDialog(){
-  const o = knitOpts(), d = $('kdlg');
-  d.querySelectorAll('[name=rowsFrom]').forEach(i => i.checked = i.value===o.rowsFrom);
-  d.querySelectorAll('[name=firstSide]').forEach(i => i.checked = i.value===o.firstSide);
-  $('kSaveCopy').checked = false;
-  d.returnValue = ''; d.showModal();
-  d.onclose = () => {
-    if(d.returnValue!=='ok') return;
-    const opts = {rowsFrom: d.querySelector('[name=rowsFrom]:checked').value, firstSide: d.querySelector('[name=firstSide]:checked').value, stitchFrom:'left', mirror:true};
-    startKnit(opts); if($('kSaveCopy').checked) saveMirroredCopy();
-  };
-}
-function startKnit(opts){
-  cur.knit = cur.knit || {}; cur.knit.opts = opts; cur.knit.row = Math.min(Math.max(1, cur.knit.row||1), cur.rows);
-  knit = true; layer = 'stitches'; $('layerBtn').classList.remove('on');
-  $('toolbar').hidden = true; $('knitbar').hidden = false; $('knitRuns').hidden = false; $('sideBody').hidden = true; $('knitSide').hidden = false;
-  $('knitBtn').hidden = true; $('exportBtn').hidden = true; cv.className = 'knit';
-  updateKnit(); touch();
-}
-function stopKnit(){
-  const was = knit; knit = false;
-  $('toolbar').hidden = false; $('knitbar').hidden = true; $('knitRuns').hidden = true; $('knitSide').hidden = true;
-  if(cur){ $('sideBody').hidden = false; $('knitBtn').hidden = false; $('exportBtn').hidden = false; $('printBtn').hidden = false; cv.className = ''; if(was) draw(); }
-}
-function isDone(n){ return !!(cur && cur.knit && cur.knit.done && cur.knit.done[n]); }
-function toggleDone(n){ cur.knit.done = cur.knit.done || {}; if(cur.knit.done[n]) delete cur.knit.done[n]; else cur.knit.done[n] = 1; updateKnit(); }
-function markDoneNext(){ cur.knit.done = cur.knit.done || {}; cur.knit.done[cur.knit.row] = 1; if(cur.knit.runs) delete cur.knit.runs[cur.knit.row]; if(cur.knit.row < cur.rows) cur.knit.row++; else toast('That was the last row — design finished!'); updateKnit(); touch(); }
-function knitStep(d){ const n = cur.knit.row + d; if(n<1 || n>cur.rows) return; cur.knit.row = n; updateKnit(); touch(); }
-function updateKnit(){
-  const n = cur.knit.row, o = knitOpts(), dir = readDir(n), r = rowIdx(n);
-  const doneCount = Object.keys((cur.knit.done||{})).filter(k => +k>=1 && +k<=cur.rows).length;
-  $('knitRowLabel').textContent = `Row ${n} of ${cur.rows} (${doneCount} done)`;
-  $('knitDir').textContent = n%2===0 ? 'Even row: shown flipped, read left to right' : 'Odd row: as designed, read left to right';
-  const side = sideOf(n), fc = $('knitFace'); fc.className = 'face ' + side; fc.textContent = side==='front' ? 'Front facing you' : 'Back facing you';
-  // catch rows that were skipped without being checked off
-  const missed = []; for(let i=1;i<n;i++) if(!isDone(i)) missed.push(i);
-  const sk = $('knitSkipped'); sk.hidden = !missed.length;
-  if(missed.length){ sk.textContent = missed.length===1 ? `Row ${missed[0]} isn\u2019t checked off` : `${missed.length} earlier rows aren\u2019t checked off (first: row ${missed[0]})`; sk.title = 'Go to that row'; sk.onclick = () => { cur.knit.row = missed[0]; updateKnit(); touch(); }; }
-  $('knitPrev').disabled = n<=1; $('knitNext').textContent = n>=cur.rows ? 'Last row' : 'Row done, next';
-  $('knitSummary').textContent = `Row 1 is the ${o.rowsFrom==='bottom' ? 'bottom' : 'top'} row of the design, worked with the ${o.firstSide} facing you; the side facing you swaps every row. Odd rows are shown as drawn; even rows are flipped left-to-right, so every row reads left to right. Tick the box beside a row when it’s done, or click a row to jump to it. Arrow keys move between rows.`;
-  // stitch runs for this row, in reading order
-  let seq = []; for(let q=0;q<cur.cols;q++) seq.push(cellColor(r,q)||'');
-  if(dir==='right') seq.reverse();
-  const runs = []; seq.forEach(c => { if(runs.length && runs[runs.length-1].c===c) runs[runs.length-1].n++; else runs.push({c, n:1}); });
-  const el = $('knitRuns'); el.innerHTML = ''; const lbl = document.createElement('span'); lbl.className='lbl'; lbl.textContent = `Row ${n}, ${dir==='left' ? 'left → right' : 'right → left'}:`; el.append(lbl);
-  cur.knit.runs = cur.knit.runs || {}; const ticks = cur.knit.runs[n] = (cur.knit.runs[n] && cur.knit.runs[n].length===runs.length) ? cur.knit.runs[n] : runs.map(() => false);
-  runs.forEach((rn, i) => {
-    const s = document.createElement('span'); s.className = 'run' + (ticks[i] ? ' done' : ''); s.title = 'Click when these stitches are knit';
-    const sw = document.createElement('i'); sw.style.background = rn.c || 'var(--cell-empty)';
-    const b = document.createElement('b'); b.textContent = rn.n; s.append(sw, b);
-    if(!rn.c){ const t = document.createElement('span'); t.textContent = 'blank'; s.append(t); }
-    const chk = document.createElement('span'); chk.className = 'chk'; chk.textContent = ticks[i] ? '✓' : ''; s.append(chk);
-    s.onclick = () => { ticks[i] = !ticks[i]; if(ticks.every(Boolean)) { markDoneNext(); return; } updateKnit(); touch(); };
-    el.append(s);
-  });
-  drawPreview();
-  draw();
-  // keep the active row in view
-  const stage = $('stage'), y = M().t + r*cellH(cur) + 20; if(y < stage.scrollTop + 40 || y > stage.scrollTop + stage.clientHeight - 60) { const to = Math.max(0, y - stage.clientHeight/2); stage.scrollTo({top: to, behavior: Math.abs(to - stage.scrollTop) > stage.clientHeight*2 ? 'auto' : 'smooth'}); }
-}
-function saveMirroredCopy(){
-  const o = knitOpts(), c = JSON.parse(JSON.stringify(cur)); c.id = uid(); c.name = cur.name + ' (even rows flipped)'; c.updated = Date.now(); delete c.knit;
-  const cells = new Array(cur.cols*cur.rows).fill('');
-  for(let r=0;r<cur.rows;r++){ const n = o.rowsFrom==='bottom' ? cur.rows - r : r + 1; const flip = o.mirror && n%2===0; for(let q=0;q<cur.cols;q++) cells[r*cur.cols+q] = cur.cells[r*cur.cols + (flip ? cur.cols-1-q : q)]; }
-  c.cells = cells; store.patterns.push(c); save(); renderTree(); toast('Mirrored copy saved to your library.');
-}
-$('knitBtn').onclick = openKnitDialog; $('knitOpts').onclick = openKnitDialog;
-$('knitBack').onclick = stopKnit; $('knitPrev').onclick = () => knitStep(-1); $('knitNext').onclick = markDoneNext;
-$('knitRestart').onclick = () => { cur.knit.row = 1; cur.knit.done = {}; cur.knit.runs = {}; updateKnit(); touch(); };
-// small preview of the finished piece: Front is the design as drawn; Back is the double-knit reverse
-let pvSide = 'front';
-function drawPreview(){
-  if(!knit || !cur) return;
-  const c = $('pvCv'), box = $('pvBox'), p = cur, a = aspect(p), boxW = Math.max(120, (box.clientWidth || 238) - 2);
-  // full panel width; a long scarf scrolls inside the box instead of shrinking to a sliver
-  let cw = boxW/p.cols, ch = cw*a; if(p.rows*ch < 120 && p.rows*ch < 440){ /* short designs stay as they are */ }
-  const W = Math.round(p.cols*cw), H = Math.max(1, Math.round(p.rows*ch)), dpr = Math.min(window.devicePixelRatio||1, 30000/H);
-  c.width = Math.round(W*dpr); c.height = Math.round(H*dpr); c.style.height = H+'px'; c.style.width = W+'px';
-  const x = c.getContext('2d'); x.setTransform(dpr,0,0,dpr,0,0);
-  const css = getComputedStyle(document.documentElement), col = n => css.getPropertyValue(n).trim();
-  x.fillStyle = col('--cell-empty'); x.fillRect(0,0,W,H);
-  const used = [...new Set(p.cells)]; const two = used.length===2; const swap = v => two ? (v===used[0] ? used[1] : used[0]) : v;
-  const back = pvSide==='back';
-  const bm = document.createElement('canvas'); bm.width = p.cols; bm.height = p.rows; const bx = bm.getContext('2d'), img = bx.createImageData(p.cols, p.rows), d = img.data, rgb = {};
-  const toRgb = v => rgb[v] || (rgb[v] = /^#[0-9a-f]{6}$/i.test(v) ? [parseInt(v.slice(1,3),16), parseInt(v.slice(3,5),16), parseInt(v.slice(5,7),16)] : (() => { bx.fillStyle = v; const h = bx.fillStyle; return /^#/.test(h) ? [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)] : [128,128,128]; })());
-  for(let r=0;r<p.rows;r++) for(let q=0;q<p.cols;q++){ let v = p.cells[r*p.cols + (back ? p.cols-1-q : q)]; if(back) v = swap(v); if(v){ const c3 = toRgb(v), k = (r*p.cols+q)*4; d[k]=c3[0]; d[k+1]=c3[1]; d[k+2]=c3[2]; d[k+3]=255; } }
-  bx.putImageData(img, 0, 0); x.imageSmoothingEnabled = false; x.drawImage(bm, 0, 0, W, H);
-  if(cur.knit){ const ri = rowIdx(cur.knit.row); const yy = ri*ch + ch/2; if(yy < box.scrollTop + 30 || yy > box.scrollTop + box.clientHeight - 30) box.scrollTop = Math.max(0, yy - box.clientHeight/2); x.strokeStyle = col('--accent'); x.lineWidth = 2; x.strokeRect(1, ri*ch, W-2, Math.max(2, ch)); x.fillStyle = col('--panel'); x.globalAlpha = .45; for(let r=0;r<p.rows;r++) if(isDone(rowNum(r))) x.fillRect(0, r*ch, W, ch+0.5); x.globalAlpha = 1; }
-  $('pvNote').textContent = back ? (two ? 'Back of a double-knit piece: mirrored, with the two colors swapped.' : 'Back of the piece: mirrored. (Colors swap only when the design uses exactly two.)') : 'Front, exactly as you designed it (no rows flipped). The outline is the row you’re on.';
-}
-$('pvFront').onclick = () => { pvSide = 'front'; $('pvFront').classList.add('on'); $('pvBack').classList.remove('on'); drawPreview(); };
-$('pvBack').onclick = () => { pvSide = 'back'; $('pvBack').classList.add('on'); $('pvFront').classList.remove('on'); drawPreview(); };
-window.addEventListener('resize', () => { if(knit) drawPreview(); });
-$('knitSaveCopy').onclick = saveMirroredCopy;
-
-/* ---------- fill chart from picture ---------- */
-function pixelate(){
-  const I = cur.image; if(!refImgOf() || !I || I.w==null){ toast('Add a picture first.'); return; }
-  const im = refImgOf(), W = im.naturalWidth, H = im.naturalHeight;
-  const oc = document.createElement('canvas'); oc.width = W; oc.height = H; const ox = oc.getContext('2d'); ox.drawImage(im, 0, 0);
-  const data = ox.getImageData(0, 0, W, H).data;
-  const a = aspect(cur), K = +$('pxColors').value, ct = 1 + (+$('pxContrast').value)/100, bw = document.querySelector('[name=pxMode]:checked').value==='bw';
-  const adj = v => Math.max(0, Math.min(255, (v-128)*ct + 128));
-  const samples = [], where = [];
-  for(let r=0;r<cur.rows;r++) for(let q=0;q<cur.cols;q++){
-    const ix0 = (q - I.x)/I.w*W, ix1 = (q+1 - I.x)/I.w*W, iy0 = (r*a - I.y)/I.h*H, iy1 = ((r+1)*a - I.y)/I.h*H;
-    if(ix1<=0 || ix0>=W || iy1<=0 || iy0>=H) continue;
-    const x0 = Math.max(0, ix0), x1 = Math.min(W, ix1), y0 = Math.max(0, iy0), y1 = Math.min(H, iy1);
-    let sr=0, sg=0, sb=0, n=0; const steps = 4;
-    for(let j=0;j<steps;j++) for(let i=0;i<steps;i++){
-      const px = Math.min(W-1, Math.floor(x0 + (x1-x0)*(i+0.5)/steps)), py = Math.min(H-1, Math.floor(y0 + (y1-y0)*(j+0.5)/steps));
-      const k = (py*W+px)*4; if(data[k+3] < 128) continue; sr += data[k]; sg += data[k+1]; sb += data[k+2]; n++;
-    }
-    if(!n) continue;
-    samples.push([adj(sr/n), adj(sg/n), adj(sb/n)]); where.push(r*cur.cols+q);
-  }
-  if(bw){ // black and white: only the dark stitches get filled, everything else stays empty
-    const cut = (+$('pxThresh').value)/100*255, L = c => 0.299*c[0] + 0.587*c[1] + 0.114*c[2];
-    pushUndo();
-    const cells = cur.cells.slice(); let n = 0; // only the stitches under this picture change
-    where.forEach((idx,i) => { cells[idx] = ''; if(L(samples[i]) < cut){ cells[idx] = '#000000'; n++; } });
-    cur.palette[0] = '#000000'; cur.cells = cells; renderPalette(); draw(); touch(); renderTree();
-    toast(n ? `Filled ${n} stitches in black.` : 'Nothing was dark enough — raise the cutoff and try again.'); return;
-  }
-  if(!samples.length){ toast('The picture doesn\u2019t overlap the chart.'); return; }
-  // k-means into K colors, seeded by brightness so the result is stable
-  const lum = c => 0.299*c[0] + 0.587*c[1] + 0.114*c[2];
-  const sorted = samples.slice().sort((p,q) => lum(p)-lum(q));
-  let centers = []; for(let k=0;k<K;k++) centers.push(sorted[Math.floor((k+0.5)/K*sorted.length)].slice());
-  let assign = new Array(samples.length).fill(0);
-  for(let it=0; it<12; it++){
-    const sum = centers.map(() => [0,0,0,0]);
-    samples.forEach((s,i) => { let best=0, bd=Infinity; centers.forEach((c,k) => { const d = (s[0]-c[0])**2 + (s[1]-c[1])**2 + (s[2]-c[2])**2; if(d<bd){ bd=d; best=k; } }); assign[i]=best; const t = sum[best]; t[0]+=s[0]; t[1]+=s[1]; t[2]+=s[2]; t[3]++; });
-    centers = centers.map((c,k) => sum[k][3] ? [sum[k][0]/sum[k][3], sum[k][1]/sum[k][3], sum[k][2]/sum[k][3]] : c);
-  }
-  const hex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2,'0')).join('');
-  const order = centers.map((c,k) => k).sort((p,q) => lum(centers[q]) - lum(centers[p])); // lightest first
-  const slot = {}; order.forEach((k,i) => slot[k] = i);
-  pushUndo();
-  const cells = cur.cells.slice(); // only the stitches under this picture change
-  where.forEach((idx,i) => cells[idx] = hex(centers[assign[i]]));
-  order.forEach((k,i) => cur.palette[i] = hex(centers[k]));
-  cur.cells = cells; renderPalette(); draw(); touch(); renderTree();
-  toast(`Filled the chart with ${K} colors — they\u2019re now in your palette.`);
-}
-$('pxBtn').onclick = pixelate;
-$('pxColors').oninput = () => $('pxColorsVal').textContent = $('pxColors').value;
-$('pxContrast').oninput = () => $('pxContrastVal').textContent = $('pxContrast').value;
-$('pxThresh').oninput = () => $('pxThreshVal').textContent = $('pxThresh').value;
-document.querySelectorAll('[name=pxMode]').forEach(r => r.onchange = () => { const bw = document.querySelector('[name=pxMode]:checked').value==='bw'; $('pxThreshWrap').hidden = !bw; $('pxColors').closest('.field').hidden = bw; });
-
-/* ---------- crop ---------- */
-let crop = null; // {I, im, scale, x,y,w,h in image pixels}
-function openCrop(){
-  const I = cur && cur.image, im = refImgOf(I); if(!I || !im){ toast('Add a picture first.'); return; }
-  const W = im.naturalWidth, H = im.naturalHeight, maxW = Math.min(window.innerWidth*0.86, 560), maxH = window.innerHeight*0.6;
-  const scale = Math.min(maxW/W, maxH/H, 1);
-  const c = $('cropCv'); c.width = Math.round(W*scale); c.height = Math.round(H*scale); c.style.width = c.width+'px'; c.style.height = c.height+'px';
-  c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-  crop = {I, im, scale, x:0, y:0, w:W, h:H, W, H};
-  layoutCrop(); $('crdlg').showModal();
-}
-function layoutCrop(){ const b = $('cropBox'), k = crop.scale; b.style.left = crop.x*k+'px'; b.style.top = crop.y*k+'px'; b.style.width = crop.w*k+'px'; b.style.height = crop.h*k+'px'; }
-(() => {
-  let g = null; const wrap = $('cropWrap');
-  wrap.addEventListener('pointerdown', ev => {
-    if(!crop) return; const h = ev.target.dataset && ev.target.dataset.h; if(!h && ev.target!==$('cropBox')) return;
-    wrap.setPointerCapture(ev.pointerId); g = {h: h||'move', sx:ev.clientX, sy:ev.clientY, x:crop.x, y:crop.y, w:crop.w, hh:crop.h}; ev.preventDefault();
-  });
-  wrap.addEventListener('pointermove', ev => {
-    if(!g) return; const dx = (ev.clientX-g.sx)/crop.scale, dy = (ev.clientY-g.sy)/crop.scale, min = 4;
-    let {x,y,w,hh:h} = g; const R = x+w, B = y+h;
-    if(g.h==='move'){ x = Math.max(0, Math.min(crop.W-w, x+dx)); y = Math.max(0, Math.min(crop.H-h, y+dy)); }
-    else {
-      if(g.h.includes('w')){ x = Math.max(0, Math.min(R-min, x+dx)); w = R-x; }
-      if(g.h.includes('e')){ w = Math.max(min, Math.min(crop.W-x, w+dx)); }
-      if(g.h.includes('n')){ y = Math.max(0, Math.min(B-min, y+dy)); h = B-y; }
-      if(g.h.includes('s')){ h = Math.max(min, Math.min(crop.H-y, h+dy)); }
-    }
-    Object.assign(crop, {x,y,w,h}); layoutCrop();
-  });
-  const end = () => { g = null; }; wrap.addEventListener('pointerup', end); wrap.addEventListener('pointercancel', end);
-})();
-$('cropReset').onclick = () => { Object.assign(crop, {x:0, y:0, w:crop.W, h:crop.H}); layoutCrop(); };
-$('cropCancel').onclick = () => { $('crdlg').close(); crop = null; };
-$('cropApply').onclick = () => {
-  const {I, im, x, y, w, h, W, H} = crop; const cx = Math.round(x), cy = Math.round(y), cw2 = Math.max(1, Math.round(w)), ch2 = Math.max(1, Math.round(h));
-  const c = document.createElement('canvas'); c.width = cw2; c.height = ch2; c.getContext('2d').drawImage(im, cx, cy, cw2, ch2, 0, 0, cw2, ch2);
-  const png = I.src.startsWith('data:image/png'); const src = png ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.86);
-  // keep the kept region exactly where it was on the chart
-  const nx = I.x + I.w*cx/W, ny = I.y + I.h*cy/H, nw = I.w*cw2/W, nh = I.h*ch2/H;
-  delete imgEls[I.id]; Object.assign(I, {src, x:nx, y:ny, w:nw, h:nh});
-  $('crdlg').close(); crop = null; syncControls(); loadRefImage(); touch(); toast('Picture cropped.');
-};
-
-/* ---------- export ---------- */
-$('exportBtn').onclick = async () => {
-  if(!cur) return;
-  const c = draw(true); const blob = await new Promise(res => c.toBlob(res, 'image/png'));
-  if(await offerFile((cur.name||'chart').replace(/[^\w\- ]+/g,'') + '.png', blob, 'image/png')) toast('Chart exported.');
-};
-
-/* ---------- files: save to the device ---------- */
-async function offerFile(filename, data, mime){
-  if(downloads){
-    try{ await downloads.save({filename, data}); return true; }
-    catch(e){ if(e && e.code==='declined') return false; }
-  }
-  try{
-    const blob = data instanceof Blob ? data : new Blob([data], {type: mime || 'application/octet-stream'});
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; document.body.append(a); a.click();
-    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
-    return true;
-  }catch(e){ toast('Saving files isn\u2019t available here.'); return false; }
-}
-
-/* ---------- back up and restore ---------- */
-function noteBackup(){
-  const n = $('backupNote'); if(!n) return;
-  if(syncOn()){ n.textContent = ''; return; }
-  const lb = store.lastBackup || 0; let lc = 0; store.patterns.forEach(p => { if((p.updated||0) > lc) lc = p.updated; });
-  if(!store.patterns.length){ n.textContent = 'Back up saves everything to one file.'; n.classList.remove('warn'); return; }
-  if(lc > lb && Date.now() - lb > 3*864e5){
-    n.textContent = (lb ? `Not backed up since ${new Date(lb).toLocaleDateString()}.` : 'Not backed up yet.') + ' Back up now, or turn on sync.';
-    n.classList.add('warn');
-  } else { n.textContent = lb ? 'Last backup: ' + new Date(lb).toLocaleString() : ''; n.classList.remove('warn'); }
-}
-$('backupBtn').onclick = async () => {
-  const data = JSON.stringify(Object.assign({app:'stitch-chart', format:1, savedAt:new Date().toISOString()}, serialized(true)));
-  if(await offerFile(`stitch-chart-backup-${today()}.json`, data, 'application/json')){
-    store.lastBackup = Date.now(); save(true); noteBackup(); toast('Backup saved.');
-  }
-};
-function mergeBackup(s){
-  let added = 0, updated = 0, kept = 0;
-  (s.folders||[]).forEach(f => { if(f && f.id && !store.folders.some(x => x.id===f.id)) store.folders.push({id:String(f.id), name:String(f.name||'Folder'), updated:f.updated||Date.now()}); });
-  s.patterns.forEach(p => {
-    if(!p || !p.id || !p.cols || !p.rows) return;
-    if(p.packed){ p.cells = unpackCells(p.packed, p.cols*p.rows); delete p.packed; }
-    if(!Array.isArray(p.cells)) return;
-    if(store.deleted && store.deleted[p.id]) delete store.deleted[p.id];
-    const i = store.patterns.findIndex(x => x.id===p.id);
-    if(i<0){ store.patterns.push(p); added++; }
-    else if((p.updated||0) > (store.patterns[i].updated||0)){ store.patterns[i] = p; updated++; }
-    else kept++;
-  });
-  save(); renderTree(); fillMoveTo();
-  if(cur && !store.patterns.includes(cur)){ const n = store.patterns.find(x => x.id===cur.id); if(n) openPattern(n); }
-  else if(!cur && store.patterns.length) openPattern(store.patterns[store.patterns.length-1]);
-  toast(`Restored: ${added} added, ${updated} updated` + (kept ? `, ${kept} already up to date` : '') + '.');
-}
-$('rFile').onclick = () => $('restoreFile').click();
-$('restoreFile').onchange = () => {
-  const f = $('restoreFile').files[0]; $('restoreFile').value = ''; if(!f) return;
-  const fr = new FileReader();
-  fr.onload = () => {
-    let s; try{ s = JSON.parse(fr.result); }catch(e){ s = null; }
-    if(!s || !Array.isArray(s.patterns)){ toast('That file isn\u2019t a Stitch Chart backup.'); return; }
-    if($('rdlg').open) $('rdlg').close();
-    mergeBackup(s);
-  };
-  fr.readAsText(f);
-};
-const dayLabel = (day, long) => new Date(day + 'T12:00').toLocaleDateString(undefined, long ? {weekday:'short', month:'short', day:'numeric'} : {month:'short', day:'numeric'});
-$('restoreBtn').onclick = async () => {
-  const box = $('rSnaps'); box.textContent = '';
-  let list = []; try{ list = (await idb.get('snaps')) || []; }catch(e){}
-  if(!list.length){ const p = document.createElement('p'); p.className = 'ratioinfo'; p.textContent = 'No snapshots yet. The first one is taken today.'; box.append(p); }
-  list.slice().reverse().forEach(day => {
-    const row = document.createElement('div'); row.className = 'snaprow';
-    const nm = document.createElement('span'); nm.textContent = dayLabel(day, true) + (day===today() ? ' (today)' : '');
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Restore as copies'; b.onclick = () => restoreSnapshot(day);
-    row.append(nm, b); box.append(row);
-  });
-  const h = $('rHist');
-  if(syncOn()){
-    h.hidden = false; h.textContent = 'Every synced version is also kept on GitHub: ';
-    const a = document.createElement('a'); a.href = `https://github.com/${encodeURIComponent(store.sync.owner)}/${encodeURIComponent(store.sync.repo)}/commits`; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'see the history';
-    h.append(a, '.');
-  } else h.hidden = true;
-  $('rdlg').returnValue = ''; $('rdlg').showModal();
-};
-async function restoreSnapshot(day){
-  let s = null; try{ s = JSON.parse(await idb.get('snap:' + day)); }catch(e){}
-  if(!s || !Array.isArray(s.patterns)){ toast('That snapshot couldn\u2019t be read.'); return; }
-  const label = dayLabel(day); let n = 0;
-  s.patterns.forEach(p => {
-    if(!p || !p.packed) return;
-    const now = store.patterns.find(x => x.id===p.id);
-    if(now && JSON.stringify(packCells(now.cells))===JSON.stringify(p.packed) && JSON.stringify(now.knit||null)===JSON.stringify(p.knit||null)) return;
-    p.cells = unpackCells(p.packed, p.cols*p.rows); delete p.packed;
-    p.id = uid(); p.name = `${p.name} (${label})`; p.updated = Date.now();
-    if(p.folderId && !store.folders.some(f => f.id===p.folderId)) p.folderId = null;
-    store.patterns.push(p); n++;
-  });
-  $('rdlg').close(); save(); renderTree();
-  toast(n ? `Added ${n} pattern${n>1?'s':''} from ${label}.` : 'Nothing in that snapshot differs from what you have now.');
-}
-
-/* ---------- sync with a private GitHub repository ---------- */
-const TOKEN_KEY = 'stitchchart:ghtoken';
-let syncing = false, syncAgain = false, syncTimer = null, syncState = '';
-function ghToken(){ try{ return localStorage.getItem(TOKEN_KEY) || ''; }catch(e){ return ''; } }
-function syncOn(){ return !!(store.sync && store.sync.owner && store.sync.repo && ghToken()); }
-function b64encode(str){ const bytes = new TextEncoder().encode(str); let bin = ''; for(let i=0;i<bytes.length;i+=0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i+0x8000)); return btoa(bin); }
-function b64decode(b64){ const bin = atob(String(b64).replace(/\s/g,'')); const bytes = new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i); return new TextDecoder().decode(bytes); }
-async function gh(path, opts){
-  const o = opts || {}, S = o.cfg || store.sync, tok = (o.cfg && o.cfg.token) || ghToken();
-  const headers = {Authorization: 'Bearer ' + tok, Accept: o.raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'};
-  if(o.body) headers['Content-Type'] = 'application/json';
-  const r = await fetch(`https://api.github.com/repos/${encodeURIComponent(S.owner)}/${encodeURIComponent(S.repo)}${path}`, {method: o.method || 'GET', cache: 'no-store', headers, body: o.body ? JSON.stringify(o.body) : undefined});
-  if(o.allow404 && r.status===404) return null;
-  if(!r.ok){ let msg = ''; try{ msg = (await r.json()).message || ''; }catch(e){} const err = new Error(msg || ('GitHub answered ' + r.status)); err.status = r.status; throw err; }
-  if(r.status===204) return null;
-  return o.raw ? r.text() : r.json();
-}
-function setSync(text, bad){ syncState = text; const n = $('syncNote'); if(n){ n.textContent = text; n.classList.toggle('warn', !!bad); } }
-function scheduleSync(ms){ if(!syncOn()) return; clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, ms==null ? 4000 : ms); }
-async function putFile(path, content, sha, message){
-  const body = {message, content: b64encode(content)}; if(sha) body.sha = sha;
-  try{ return await gh('/contents/' + path, {method:'PUT', body}); }
-  catch(e){
-    if(e.status!==409 && e.status!==422) throw e;
-    const meta = await gh('/contents/' + path, {allow404:true});   // the file is there under another version: write over it
-    if(!meta || meta.sha===sha) throw e;
-    body.sha = meta.sha; return gh('/contents/' + path, {method:'PUT', body});
-  }
-}
-const folderKey = list => JSON.stringify(list.map(f => [f.id, String(f.name||'Folder'), f.updated||0]).sort());
-async function syncNow(){
-  if(!syncOn()) return;
-  if(syncing){ syncAgain = true; return; }
-  syncing = true; syncAgain = false; clearTimeout(syncTimer); setSync('Syncing\u2026');
-  try{
-    const S = store.sync; S.seen = S.seen || {}; store.deleted = store.deleted || {};
-    const meta = await gh('/contents/index.json', {allow404:true});
-    const idx = meta ? JSON.parse(b64decode(meta.content)) : {};
-    idx.folders = idx.folders || []; idx.patterns = idx.patterns || {}; idx.deleted = idx.deleted || {};
-    let changedLocal = false, changedRemote = !meta;
-
-    // deletions: the newest mark wins over an older version
-    const del = Object.assign({}, idx.deleted);
-    for(const [id, t] of Object.entries(store.deleted)) if(!del[id] || t > del[id]) del[id] = t;
-    if(JSON.stringify(del) !== JSON.stringify(idx.deleted)) changedRemote = true;
-    for(const [id, t] of Object.entries(del)){
-      const lp = store.patterns.find(p => p.id===id);
-      if(lp && (lp.updated||0) <= t){ store.patterns = store.patterns.filter(p => p!==lp); if(cur===lp) closePattern(); changedLocal = true; }
-      const lf = store.folders.find(f => f.id===id);
-      if(lf && (lf.updated||0) <= t){ store.folders = store.folders.filter(f => f!==lf); store.patterns.forEach(p => { if(p.folderId===id) p.folderId = null; }); changedLocal = true; }
-    }
-
-    // folders: the most recent name wins
-    const fmap = new Map();
-    idx.folders.forEach(f => { if(!(del[f.id] >= (f.updated||0))) fmap.set(f.id, f); });
-    store.folders.forEach(f => { const r = fmap.get(f.id); if(!r || (f.updated||0) > (r.updated||0)) fmap.set(f.id, f); });
-    const merged = [...fmap.values()].map(f => ({id:f.id, name:String(f.name||'Folder'), updated:f.updated||0}));
-    if(folderKey(merged) !== folderKey(idx.folders)) changedRemote = true;
-    if(folderKey(merged) !== folderKey(store.folders)){ store.folders = merged.map(f => Object.assign({}, f)); changedLocal = true; }
-
-    // bring in patterns that are newer on GitHub
-    for(const [id, rem] of Object.entries(idx.patterns)){
-      if(del[id] && del[id] >= rem.updated) continue;
-      const lp = store.patterns.find(p => p.id===id), seen = S.seen[id] || 0, lu = lp ? (lp.updated||0) : 0;
-      if(lp && lu === rem.updated) continue;
-      if(lp && rem.updated <= seen) continue;              // only this device changed it: it is sent below
-      if(lp && !seen && lu > rem.updated) continue;        // first sync on this device and ours is newer
-      const both = lp && seen && lu > seen;                // changed here and elsewhere since the last sync
-      const rp = JSON.parse(await gh('/contents/patterns/' + encodeURIComponent(id) + '.json', {raw:true}));
-      if(rp.packed){ rp.cells = unpackCells(rp.packed, rp.cols*rp.rows); delete rp.packed; }
-      if(both){
-        // keep this device's version and save the other one beside it, so neither is lost
-        const copy = Object.assign({}, rp, {id: uid(), name: rp.name + ' (other device)', updated: Date.now()});
-        store.patterns.push(copy); lp.updated = Math.max(Date.now(), rem.updated + 1); S.seen[id] = rem.updated;
-      } else if(lp){
-        const i = store.patterns.indexOf(lp); store.patterns[i] = rp; S.seen[id] = rp.updated;
-        if(cur===lp){ const wasKnit = knit; openPattern(rp); if(wasKnit) startKnit(knitOpts()); }
-      } else { store.patterns.push(rp); S.seen[id] = rp.updated; }
-      changedLocal = true;
-    }
-
-    // send patterns that are newer here
-    for(const p of store.patterns.slice()){
-      const rem = idx.patterns[p.id], u = p.updated || 0;
-      if(rem && rem.updated >= u){ S.seen[p.id] = Math.max(S.seen[p.id]||0, rem.updated); continue; }
-      if(del[p.id] && del[p.id] >= u) continue;
-      const o = Object.assign({}, p); o.packed = packCells(p.cells); delete o.cells;
-      const res = await putFile('patterns/' + p.id + '.json', JSON.stringify(o), rem && rem.sha, `Save \u201c${p.name}\u201d`);
-      idx.patterns[p.id] = {updated: u, sha: res.content.sha, name: p.name}; S.seen[p.id] = u; changedRemote = true;
-    }
-
-    // remove deleted patterns from GitHub (their history stays)
-    for(const [id, t] of Object.entries(del)){
-      const rem = idx.patterns[id]; if(!rem || rem.updated > t) continue;
-      try{ await gh('/contents/patterns/' + encodeURIComponent(id) + '.json', {method:'DELETE', body:{message:`Delete \u201c${rem.name || id}\u201d`, sha: rem.sha}}); }
-      catch(e){ if(e.status!==404 && e.status!==409 && e.status!==422) throw e; }
-      delete idx.patterns[id]; changedRemote = true;
-    }
-
-    if(changedRemote){
-      Object.assign(idx, {format:1, folders: merged, deleted: del, updated: Date.now()});
-      const body = {message: 'Update library', content: b64encode(JSON.stringify(idx))}; if(meta) body.sha = meta.sha;
-      try{ await gh('/contents/index.json', {method:'PUT', body}); }
-      catch(e){ if(e.status===409 || e.status===422) syncAgain = true; else throw e; }   // another device wrote first: go again
-    }
-    store.deleted = del; S.last = Date.now();
-    if(changedLocal){
-      renderTree(); fillMoveTo();
-      if(cur) draw(); else if(store.patterns.length) openPattern(store.patterns.slice().sort((a,b)=>b.updated-a.updated)[0]);
-    }
-    save(true);
-    setSync('Synced ' + new Date().toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}));
-  }catch(e){
-    if(e instanceof TypeError || !navigator.onLine) setSync('Offline. Changes will sync when you\u2019re back online.', true);
-    else if(e.status===401) setSync('The sync key expired or was removed. Open Sync to paste a new one.', true);
-    else if(e.status===403 || e.status===404) setSync('This key can\u2019t save to the sync repository. Open Sync to check it.', true);
-    else setSync('Sync didn\u2019t finish: ' + e.message, true);
-  }finally{
-    syncing = false; if(syncAgain) scheduleSync(1500);
-  }
-}
-$('syncBtn').onclick = () => {
-  const S = store.sync || {};
-  $('sOwner').value = S.owner || ''; $('sRepo').value = S.repo || 'stitch-chart-data'; $('sToken').value = '';
-  $('sToken').placeholder = ghToken() ? 'Saved on this device (paste to replace)' : 'github_pat_\u2026';
-  $('sOff').hidden = !syncOn(); $('sMsg').textContent = syncOn() ? syncState : ''; $('sMsg').classList.remove('warn');
-  $('sdlg').returnValue = ''; $('sdlg').showModal();
-};
-$('sConnect').onclick = async () => {
-  const owner = $('sOwner').value.trim(), repo = $('sRepo').value.trim() || 'stitch-chart-data', token = $('sToken').value.trim() || ghToken(), msg = $('sMsg');
-  const fail = t => { msg.textContent = t; msg.classList.add('warn'); };
-  if(!owner || !token) return fail('Enter your GitHub username and an access key.');
-  msg.classList.remove('warn'); msg.textContent = 'Checking\u2026';
-  try{
-    const info = await gh('', {cfg:{owner, repo, token}});
-    if(!info.private) return fail('That repository is public, so anyone could see your designs. Use a private one.');
-  }catch(e){
-    return fail(e.status===401 ? 'GitHub didn\u2019t accept that key.' : e.status===404 ? 'No repository by that name that this key can see.' : (e instanceof TypeError ? 'Couldn\u2019t reach GitHub. Check your connection.' : e.message));
-  }
-  try{ localStorage.setItem(TOKEN_KEY, token); }catch(e){ return fail('This browser won\u2019t keep the key. Try another browser.'); }
-  if(!store.sync || store.sync.owner!==owner || store.sync.repo!==repo) store.sync = {owner, repo, seen:{}};
-  save(true); noteBackup(); $('sdlg').close(); toast('Sync is on.'); syncNow();
-};
-$('sOff').onclick = () => {
-  try{ localStorage.removeItem(TOKEN_KEY); }catch(e){}
-  store.sync = null; save(true); setSync(''); noteBackup(); $('sdlg').close();
-  toast('Sync is off on this device. Your designs stay here and on GitHub.');
-};
-setInterval(() => { if(document.visibilityState==='visible') syncNow(); }, 90000);
-document.addEventListener('visibilitychange', () => { if(document.visibilityState==='visible') syncNow(); });
-window.addEventListener('online', () => syncNow());
-
-/* ---------- print or save as PDF ---------- */
-function printPages(opt){
-  const p = cur, a = aspect(p), o = knitOpts(), PW = 680, PH = 900, head = 36, numW = 34, sideW = opt.marks ? 14 : 0;
-  let cw = Math.min(18, (PW - 2*numW - sideW) / p.cols), ch = cw * a;
-  if(ch < 4){ ch = 4; cw = ch / a; }
-  const lo = Math.max(1, Math.min(p.rows, opt.from || 1)), hi = Math.max(lo, Math.min(p.rows, opt.to || p.rows));
-  const per = Math.max(1, Math.floor((PH - head - 20) / ch)), pages = [];
-  for(let s0 = lo; s0 <= hi; s0 += per) pages.push([s0, Math.min(hi, s0 + per - 1)]);
-  const knitView = opt.view === 'knit', out = $('printArea'); out.textContent = '';
-  const fs = Math.min(10, Math.max(7, ch - 1)), every = ch >= 9 ? 1 : (ch >= 5 ? 5 : 10);
-  return pages.map(([s0, e0], k) => {
-    const n = e0 - s0 + 1, gx = numW, gy = head, GW = p.cols*cw, W = numW*2 + sideW + GW, H = head + n*ch + 14, sc = 2;
-    const c = document.createElement('canvas'); c.width = Math.ceil(W*sc); c.height = Math.ceil(H*sc);
-    const x = c.getContext('2d'); x.scale(sc, sc); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
-    x.textBaseline = 'top'; x.fillStyle = '#1E2430'; x.font = '600 13px Figtree, sans-serif'; x.fillText(p.name, 0, 2);
-    x.fillStyle = '#5B6475'; x.font = '10px Figtree, sans-serif';
-    x.fillText(`Rows ${s0}\u2013${e0} of ${p.rows}  \u00b7  page ${k+1} of ${pages.length}  \u00b7  ${knitView ? 'knitting view: even rows flipped, read every row left to right' : 'as designed'}`, 0, 19);
-    for(let i = 0; i < n; i++){
-      const m = o.rowsFrom==='bottom' ? e0 - i : s0 + i, r = rowIdx(m), y = gy + i*ch, flip = knitView && m % 2 === 0;
-      for(let q = 0; q < p.cols; q++){ const v = p.cells[r*p.cols + (flip ? p.cols-1-q : q)]; if(v){ x.fillStyle = v; x.fillRect(gx + q*cw, y, cw + 0.3, ch + 0.3); } }
-      if(opt.marks){
-        const front = sideOf(m) === 'front', bx = gx + GW + 3, bh = Math.max(2, ch - 1.4);
-        x.fillStyle = front ? '#3D52A0' : '#fff'; x.fillRect(bx, y + 0.7, 9, bh);
-        x.strokeStyle = '#3D52A0'; x.lineWidth = 0.7; x.strokeRect(bx + 0.35, y + 1.05, 8.3, bh - 0.7);
-        if(ch >= 9){ x.fillStyle = front ? '#fff' : '#3D52A0'; x.font = '600 7px Figtree, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(front ? 'F' : 'B', bx + 4.5, y + ch/2); }
-      }
-      if(m % every === 0 || m === s0 || m === e0){
-        x.fillStyle = '#5B6475'; x.font = fs + 'px Figtree, sans-serif'; x.textBaseline = 'middle';
-        x.textAlign = 'right'; x.fillText(m, gx - 4, y + ch/2); x.textAlign = 'left'; x.fillText(m, gx + GW + sideW + 4, y + ch/2);
-      }
-      x.textAlign = 'left';
-    }
-    x.strokeStyle = '#C9CFDA'; x.lineWidth = 0.5; x.beginPath();
-    for(let q = 0; q <= p.cols; q++){ x.moveTo(gx + q*cw, gy); x.lineTo(gx + q*cw, gy + n*ch); }
-    for(let i = 0; i <= n; i++){ x.moveTo(gx, gy + i*ch); x.lineTo(gx + GW, gy + i*ch); }
-    x.stroke();
-    if(p.major > 0){
-      x.strokeStyle = '#5B6475'; x.lineWidth = 1; x.beginPath();
-      for(let q = 0; q <= p.cols; q++) if(q % p.major === 0){ x.moveTo(gx + q*cw, gy); x.lineTo(gx + q*cw, gy + n*ch); }
-      for(let i = 0; i < n; i++){ const m = o.rowsFrom==='bottom' ? e0 - i : s0 + i; if(m % p.major === 0){ const yy = gy + (o.rowsFrom==='bottom' ? i : i + 1)*ch; x.moveTo(gx, yy); x.lineTo(gx + GW, yy); } }
-      x.stroke();
-    }
-    x.strokeStyle = '#5B6475'; x.lineWidth = 1; x.strokeRect(gx, gy, GW, n*ch);
-    const img = new Image(); img.alt = `${p.name}, rows ${s0} to ${e0}`; img.style.width = W + 'px'; img.src = c.toDataURL('image/png'); out.append(img);
-    return img;
-  });
-}
-$('printBtn').onclick = () => {
-  if(!cur) return;
-  $('pFrom').value = 1; $('pTo').value = cur.rows; $('pFrom').max = cur.rows; $('pTo').max = cur.rows;
-  $('pdlg').returnValue = ''; $('pdlg').showModal();
-};
-$('pdlg').addEventListener('close', async () => {
-  if($('pdlg').returnValue !== 'ok' || !cur) return;
-  const imgs = printPages({view: document.querySelector('[name=pView]:checked').value, from: +$('pFrom').value, to: +$('pTo').value, marks: $('pMarks').checked});
-  await Promise.all(imgs.map(i => i.decode ? i.decode().catch(()=>{}) : null));
-  if(window.claude){ toast('Printing works in the website version of Stitch Chart.'); return; }
-  window.print();
-});
-window.addEventListener('afterprint', () => { $('printArea').textContent = ''; });
-
-/* ---------- misc ---------- */
-let toastT; function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(()=>t.classList.remove('show'), 2200); }
-window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => draw());
-
-(async () => {
-  await load();
-  try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
-  renderTree(); fillMoveTo(); noteBackup();
-  const last = store.patterns.slice().sort((a,b)=>b.updated-a.updated)[0];
-  if(last) openPattern(last);
-  if(syncOn()){ setSync('Sync is on'); syncNow(); }
-})();
-if('serviceWorker' in navigator && location.protocol === 'https:' && !window.claude) navigator.serviceWorker.register('sw.js').catch(()=>{});
-if(window.claude && window.claude.use){ window.claude.use('downloads').then(d => { downloads = d; }).catch(()=>{}); }
-})();
-</script>
+<dialog id="v3d" class="v3d" aria-labelledby="v3dTitle">
+  <div class="v3dhead"><h2 id="v3dTitle">3D view</h2><span class="v3dname" id="v3dName"></span><button class="quiet" id="v3dClose" aria-label="Close 3D view">✕</button></div>
+  <div class="v3dstage" id="v3dStage" tabindex="0" aria-label="3D view of the piece. Drag or use the arrow keys to turn it."><p class="v3dwait" id="v3dWait">Loading 3D…</p></div>
+  <div class="v3dbar">
+    <button id="v3dFlip">Flip over</button>
+    <span class="seg" role="group" aria-label="How it's knitted"><button id="v3dSingle" aria-pressed="false">Single layer</button><button id="v3dDouble" aria-pressed="false">Double knit</button></span>
+    <label class="v3dalong" id="v3dAlongWrap" hidden>Along the length <input type="range" id="v3dAlong" min="0" max="1000" value="0"></label>
+    <span class="v3dhint">Drag to turn it. Pinch or scroll to zoom.</span>
+  </div>
+</dialog>
+<script src="js/core.js"></script>
+<script src="js/yarns.js"></script>
+<script src="js/yarn-colours.js"></script>
+<script src="js/stitch-texture.js"></script>
+<script src="js/library.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/pictures.js"></script>
+<script src="js/knit.js"></script>
+<script src="js/backup.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/print.js"></script>
+<script src="js/view3d.js"></script>
+<script src="js/home.js"></script>
+<script src="js/main.js"></script>
 </body>
 </html>

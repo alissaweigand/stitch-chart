@@ -1,0 +1,5 @@
+{
+  "name": "stitch-chart",
+  "private": true,
+  "scripts": { "test": "node --test --test-concurrency=1 test/*.test.js" }
+}

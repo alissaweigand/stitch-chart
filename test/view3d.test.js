@@ -1,0 +1,108 @@
+// The 3D view: opens, draws, flips, copes with huge and shaped pieces, and follows edits live.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { startServer, openApp, closeBrowser } = require('./helpers');
+
+const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js';
+const THREE_LOCAL = path.join(__dirname, '..', '..', 'vendor', 'node_modules', 'three', 'build', 'three.module.min.js');
+let server;
+before(async () => { server = await startServer(); });
+after(async () => { await closeBrowser(); await server.close(); });
+
+async function app(opts = {}) {
+  const pg = await openApp(opts);
+  await pg.ctx.route(THREE_URL, r => r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(THREE_LOCAL), headers: { 'Access-Control-Allow-Origin': '*' } }));
+  return pg;
+}
+async function preset(pg, tile, card) {
+  if(await pg.isHidden('#home')) await pg.click('#homeBtn');
+  await pg.locator('.tile', { hasText: new RegExp('^' + tile) }).first().click(); await pg.locator('.card', { hasText: card }).click(); await pg.waitForTimeout(300);
+}
+const ready = pg => pg.waitForFunction(() => window.v3dDebug && v3dDebug.ready, null, { timeout: 8000 });
+// share of the 3D canvas that isn't plain background
+const coverage = pg => pg.evaluate(() => {
+  const src = v3dDebug.canvas, c = document.createElement('canvas'); c.width = 160; c.height = 120; const x = c.getContext('2d'); x.drawImage(src, 0, 0, 160, 120);
+  const d = x.getImageData(0, 0, 160, 120).data; let n = 0; for(let i = 0; i < d.length; i += 4) if(Math.abs(d[i] - 233) + Math.abs(d[i + 1] - 236) + Math.abs(d[i + 2] - 241) > 24) n++; return n / (160 * 120);
+});
+const hash = pg => pg.evaluate(() => { const s = v3dDebug.canvas.toDataURL(); let h = 0; for(let i = 0; i < s.length; i += 7) h = (h * 31 + s.charCodeAt(i)) | 0; return h; });
+
+test('3d-opens-and-draws', async () => {
+  const pg = await app({ skipHome: false }); await preset(pg, 'Scarf', 'Double-knit hearts');
+  await pg.click('#view3dBtn'); await ready(pg); await pg.waitForTimeout(300);
+  assert.ok(await coverage(pg) > 0.05);
+  assert.equal(await pg.evaluate(() => cur.knitType || defaultKnitType(cur)), 'double');
+  assert.ok(await pg.isVisible('#v3dAlong'), 'a long scarf gets the slider');
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});
+
+test('3d-flip-changes-view', async () => {
+  const pg = await app({ skipHome: false }); await preset(pg, 'Scarf', 'Double-knit hearts');
+  await pg.click('#view3dBtn'); await ready(pg); await pg.waitForTimeout(300);
+  const a = await hash(pg); await pg.click('#v3dFlip'); await pg.waitForTimeout(700);
+  assert.notEqual(await hash(pg), a);
+  assert.ok(Math.abs(await pg.evaluate(() => v3dDebug.facing)) === 1);
+  await pg.ctx.close();
+});
+
+test('three-big-and-shaped', async () => {
+  const pg = await app();
+  await pg.click('#newPatBtn');
+  const ms = await pg.evaluate(async () => { resizeGrid(1000, 5000); const t = performance.now(); await open3D(cur); return performance.now() - t; });
+  assert.ok(ms < 3000, `opened in ${ms|0} ms`);
+  assert.ok(await pg.evaluate(() => v3dDebug.tiles >= 2));
+  await pg.click('#v3dClose');
+  await preset(pg, 'Triangle scarf', 'Bordered shawl');
+  await pg.click('#view3dBtn'); await ready(pg); await pg.waitForTimeout(300);
+  // the chart's bottom corners are outside the triangle, so the background shows through there
+  const px = await pg.evaluate(() => { const p = v3dDebug.project(-v3dDebug.W * 0.45, -v3dDebug.L * 0.45); const c = document.createElement('canvas'); c.width = v3dDebug.canvas.width; c.height = v3dDebug.canvas.height; const x = c.getContext('2d'); x.drawImage(v3dDebug.canvas, 0, 0); const d = x.getImageData(Math.round(p.x), Math.round(p.y), 1, 1).data; return [d[0], d[1], d[2]]; });
+  assert.ok(Math.abs(px[0] - 233) + Math.abs(px[1] - 236) + Math.abs(px[2] - 241) < 24, `corner shows ${px}`);
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});
+
+test('3d-live-refresh', async () => {
+  const pg = await app({ skipHome: false }); await preset(pg, 'Hat', 'Simple beanie');
+  await pg.click('#view3dBtn'); await ready(pg); await pg.waitForTimeout(300);
+  const a = await hash(pg);
+  await pg.evaluate(() => { for(let r = 20; r < 50; r++) for(let q = 0; q < 96; q++) cur.cells[r * cur.cols + q] = '#C8102E'; touch(); });
+  await pg.waitForTimeout(1000);
+  assert.notEqual(await hash(pg), a);
+  await pg.ctx.close();
+});
+
+test('the knit type switch is saved on the pattern', async () => {
+  const pg = await app({ skipHome: false }); await preset(pg, 'Scarf', 'Simple scarf');
+  await pg.click('#view3dBtn'); await ready(pg);
+  assert.equal(await pg.evaluate(() => cur.knitType || defaultKnitType(cur)), 'single');
+  await pg.click('#v3dDouble');
+  assert.equal(await pg.evaluate(() => cur.knitType), 'double');
+  assert.equal(await pg.getAttribute('#v3dDouble', 'aria-pressed'), 'true');
+  await pg.ctx.close();
+});
+
+test('a device without 3D gets a clear message, not an endless wait', async () => {
+  const pg = await app({ skipHome: false, init: { fn: () => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function(t, o){ return /webgl/.test(t) ? null : g.call(this, t, o); }; } } });
+  await preset(pg, 'Scarf', 'Simple scarf');
+  await pg.click('#view3dBtn');
+  await pg.waitForFunction(() => /can't show 3D/.test(document.getElementById('v3dWait').textContent), null, { timeout: 8000 });
+  await pg.click('#v3dClose');
+  assert.equal(await pg.evaluate(() => document.getElementById('v3d').open), false);
+  await pg.ctx.close();
+});
+
+test('a mid-size chart opens quickly and stays inside the pixel budget for both sides', async () => {
+  const pg = await app();
+  await pg.click('#newPatBtn');
+  const r = await pg.evaluate(async () => {
+    resizeGrid(500, 3000); for(let i = 0; i < cur.cells.length; i += 3) cur.cells[i] = '#2E4A8C';
+    const t = performance.now(); await open3D(cur);
+    const ppr = v3dPpr(cur), rowPx = Math.max(2, Math.round(ppr * aspect(cur)));
+    return { ms: performance.now() - t, px: 2 * cur.cols * ppr * cur.rows * rowPx };
+  });
+  assert.ok(r.ms < 3000, `opened in ${r.ms | 0} ms`);
+  assert.ok(r.px <= 24e6, `both sides use ${r.px} pixels`);
+  await pg.ctx.close();
+});
