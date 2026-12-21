@@ -17,8 +17,8 @@ async function sweater(opts = {}) {
   await pg.locator('.card', { hasText: 'Whole sweater' }).click(); await pg.waitForTimeout(300);
   return pg;
 }
-const tIs = (pg, test, timeout = 5000) => pg.waitForFunction(`(${test})(window.studioDebug.t)`, null, { timeout });
-const atEnd = pg => tIs(pg, 't => t >= 0.999', 4000);
+const tIs = (pg, test, timeout = 15000) => pg.waitForFunction(`(${test})(window.studioDebug.t)`, null, { timeout });
+const atEnd = pg => tIs(pg, 't => t >= 0.999', 15000);   // the whole room and sweater build slowly on software graphics
 const hidden = pg => pg.evaluate(() => document.getElementById('studio').hidden);
 
 test('cube button opens the studio', async () => {

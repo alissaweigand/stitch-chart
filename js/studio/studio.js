@@ -141,6 +141,9 @@ function studioBuildPieces(board){
   const a = studio.assembly = buildAssembly(THREE, board, layout, {seamRound: board.seamRound || {}, knitType: defaultKnitType(board), insideOut: sx.insideOut, quality: studio.quality});
   studio.scene.add(a.group);
   layout.radius = a.radius;
+  // the joined shape's own size frames the camera (a sweater is wide and short, so its radius alone leaves it small)
+  a.setT(1); const gsz = new THREE.Box3().setFromObject(a.group, true).getSize(new THREE.Vector3());
+  layout.garmentW = gsz.x; layout.garmentH = gsz.y;
   layout.hoverY = Math.max(30, a.radius + 8);
   a.setHover(layout.hoverY); studio.lights.setTarget([0, layout.hoverY, 0]);
   a.group.rotation.x = rot[0]; a.group.rotation.y = rot[1];
@@ -181,6 +184,12 @@ function studioRenderNow(){
   $('studioBar').hidden = studio.t < 0.99 || !studioDebug.ready;
   const hWant = studio.t >= 0.999 && $('studioHandles').getAttribute('aria-pressed') === 'true';
   if(studio.handles && hWant !== sx.handlesShown){ sx.handlesShown = hWant; studio.handles.setVisible(hWant); }
+  // the mirror shows the piece once it leaves the mat; it limits its own rate, and always redraws when the move ends
+  if(studio.room && studio.room.mirror && studio.t >= STUDIO_STEP){
+    const end = studio.t >= 0.999 && !sx.mirrorAtEnd; if(end) sx.mirrorAtEnd = true;
+    studio.room.mirror.refresh(studio.scene, [0, studio.layout.hoverY, 0], end);
+  }
+  if(studio.t < 0.999) sx.mirrorAtEnd = false;
   studio.renderer.render(studio.scene, studio.camera);
 }
 

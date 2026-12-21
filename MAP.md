@@ -31,13 +31,13 @@ Scripts, in load order (classic scripts sharing globals)
 - `js/split.js` — the handle between 3D and chart: `setSplit`/`getSplit` (snaps shut below `MIN_3D_PX` = 96 px), `aria-valuetext` in `layoutSplit`, `showPane3d`, edge tab `#splitTab`, keyboard, remembered in `stitchchart:split`.
 - `js/studio/` — the studio: the top-bar 3D button (`#view3dBtn`) opens a full-screen library room (`#studio`); plan `docs/2026-12-21-studio-3d-plan.md`. World in cm, origin at the table top's centre.
   - `js/studio/studio.js` — `openStudio`/`closeStudio`, the `studio` object (renderer, scene, camera, layout, `frameHooks`), `studioDebug` for tests, controls bar.
-  - `js/studio/camera-move.js` — `studioCameraAt(t, layout, aspect)`: from straight above the mat to eye level.
+  - `js/studio/camera-move.js` — `studioCameraAt(t, layout, aspect)`: from straight above the mat to eye level; at the end the joined shape (`layout.garmentW/H`) fills about half the height (92 % of the width on an upright phone).
   - `js/studio/mat.js` — `drawMatTexture(board, pxPerCm)`: the board's mat for the table, no stitches.
-  - `js/studio/room.js` — `buildRoom`: walls, bookcases, desk with gold mirror, window, floor, table.
-  - `js/studio/mirror.js` — the mirror's blurry warm reflection, refreshed now and then.
-  - `js/studio/lighting.js` — `buildLighting`: warm main light, window daylight, fill, tone mapping.
+  - `js/studio/room.js` — `buildRoom`: walls, bookcases, desk with a large gold oval mirror that rises behind the piece's neckline, left window, floor, table. About 400 wide and 300 deep so the mirror and window show at eye level.
+  - `js/studio/mirror.js` — the mirror's blurry warm reflection; `studioRenderNow` refreshes it once the pieces leave the mat (rate-limited, forced at the end of the move).
+  - `js/studio/lighting.js` — `buildLighting`: warm main light (`mainLight`, the only shadow caster, a little in front of the piece), a soft wash over the back wall (`wallWash`), window daylight, fill, tone mapping.
   - `js/studio/garment-shape.js` — `seamParts` (seam keys A–D, E/F-body, E/F-sleeve), `crossSection` (lens to ellipse), garment placement.
-  - `js/studio/assembly.js` — `buildAssembly`: piece meshes that lift off the mat and join; `setT`, `setRound`.
+  - `js/studio/assembly.js` — `buildAssembly`: piece meshes that lift off the mat and join; `setT`, `setRound`. At most 120 × 160 vertices a piece (the texture keeps every stitch); shoulders snap to a smooth seam line (`lineY`); sleeve caps spread along the armhole by length.
   - `js/studio/seam-handles.js` — `mountSeamHandles`: up/down roundness handles, saved in `board.seamRound`.
 - `css/studio.css`, `css/studio-handles.css` — studio and seam-handle styles.
 - `js/topmenu.js` — phone top bar (under 600 px): the ⋯ menu `#moreMenu` with 3D view, Print / PDF, Export PNG, Settings (`MORE_ITEMS`, `openMoreMenu`/`closeMoreMenu`); each item clicks the real button and shows only when that button isn't hidden.
@@ -107,6 +107,6 @@ Yarn search helper (runs on Cloudflare, not on the site)
 - `test/topmenu.test.js` — phone ⋯ menu: name has room, lists only what's available, items work, closing, arrow keys, touch size, wide screens unchanged.
 - `test/joins.test.js` — round pieces' closing edges, dashed lines on round charts only, none in print/export.
 - `test/zoom.test.js` — Ctrl-scroll, pinch, Safari gestures, clamp 2–80, no paint on a two-finger pinch, picture layer, knit mode.
-- `test/studio*.test.js` — the studio: shell and move, room and mirror, light, assembly, seam handles.
+- `test/studio*.test.js` — the studio: shell and move, room and mirror, light, assembly, seam handles, and `studio-together` (the whole sweater joined in the room, framed with mirror and window).
 - `test/map.test.js` — this file stays complete.
 - `test/fixtures/backup-v1.json` — an old backup for restore tests.

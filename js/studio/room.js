@@ -118,7 +118,7 @@ function goldFrame(THREE, w, h, mat){
   gr.add(beads);
   for(const s of [-1, 1]){                                                  // two curled scrolls and a finial
     const sc = new THREE.Mesh(new THREE.TorusGeometry(1, 0.16, 8, 24, Math.PI * 1.5), mat); sc.scale.set(5, 5, 4);
-    sc.position.set(s * 6, ry + 7, 0.5); sc.rotation.z = s > 0 ? Math.PI * 0.25 : Math.PI * 0.75;   // curl outwards gr.add(sc);
+    sc.position.set(s * 6, ry + 7, 0.5); sc.rotation.z = s > 0 ? Math.PI * 0.25 : Math.PI * 0.75; gr.add(sc);   // curl outwards
   }
   const fin = new THREE.Mesh(new THREE.SphereGeometry(3, 12, 10), mat); fin.position.set(0, ry + 8, 0.5); gr.add(fin);
   gr.userData.beads = beads;
@@ -127,9 +127,11 @@ function goldFrame(THREE, w, h, mat){
 
 function buildRoom(THREE, renderer, layout, quality){
   const phone = quality === 'phone', shadows = !phone;
-  const width = Math.max(500, layout.tableW + 160), xMin = -width / 2, xMax = width / 2;
-  // 460 deep (not 300): at framing B the left wall only comes into shot beyond z = -345, so the window needs the room this deep to show
-  const zBack = -Math.max(460, layout.tableD / 2 + 220), zFront = layout.tableD / 2 + 300;
+  const width = Math.max(400, layout.tableW + 120),   // narrow enough that the left window shows at eye level
+  xMin = -width / 2, xMax = width / 2;
+  // 300 deep and about 400 wide: close enough that the mirror reads behind the piece, narrow enough that the left window shows at framing B
+  const zBack = -Math.max(300, layout.tableD / 2 + 220),   // close enough that the mirror reads behind the piece
+  zFront = layout.tableD / 2 + 300;
   const length = zFront - zBack, wallH = ROOM_CEIL_Y - ROOM_FLOOR_Y, wallMidY = (ROOM_CEIL_Y + ROOM_FLOOR_Y) / 2;
   const group = new THREE.Group(); group.name = 'room';
   const ts = phone ? 256 : 512;
@@ -170,7 +172,7 @@ function buildRoom(THREE, renderer, layout, quality){
 
   // left wall: the window, and a plain panelled wall around it
   // as far forward as the back bookcase allows (its side panel is bookD deep), so it is the part of the left wall nearest the camera that still shows
-  const win = {centre: [xMin + 0.5, 120, zBack + bookD + 56], w: 90, h: 160};
+  const win = {centre: [xMin + 0.5, 120, zBack + bookD + 47], w: 90, h: 160};   // just in front of the back bookcase
   const winGroup = windowPane(THREE, win.w, win.h, woodMat, quality); winGroup.name = 'window'; winGroup.position.set(xMin + 0.5, win.centre[1], win.centre[2]); group.add(winGroup);
 
   // desk: top at y = 0 like the table, centred against the back wall
@@ -185,12 +187,13 @@ function buildRoom(THREE, renderer, layout, quality){
   group.add(desk);
 
   // mirror: glass oval facing +z, in a gold frame, on the stand
-  const mw = 50, mh = 70, mz = zBack + 10;
-  const mirrorCentre = [0, 45, mz];
+  // a large oval hung above the desk: its top rises behind the floating piece's neckline like a gold halo
+  const mw = 80, mh = 115, mz = zBack + 10;
+  const mirrorCentre = [0, 118, mz];
   const glassMat = std({color: 0x3A2A1A, roughness: 0.25, metalness: 0.4});
   const glass = new THREE.Mesh(new THREE.CircleGeometry(1, 48), glassMat);
   glass.name = 'mirror'; glass.scale.set(mw / 2, mh / 2, 1); glass.position.set(...mirrorCentre); group.add(glass);
-  const frame = goldFrame(THREE, mw, mh, gold); frame.name = 'mirrorFrame'; frame.position.set(0, 45, mz - 0.5); group.add(frame);
+  const frame = goldFrame(THREE, mw, mh, gold); frame.name = 'mirrorFrame'; frame.position.set(0, mirrorCentre[1], mz - 0.5); group.add(frame);
   const rig = mirrorRig(THREE, renderer, quality, mirrorCentre, mw, mh, glass);
   const mirror = {centre: mirrorCentre, w: mw, h: mh, mesh: glass, target: rig.target,
     refresh(scene, look, force){

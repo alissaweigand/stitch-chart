@@ -38,7 +38,7 @@ test('room has the brief\'s parts', async () => {
 test('table holds the mat', async () => {
   const pg = await app(); await setup(pg, 'full', 300);
   const r = await pg.evaluate(() => ({w: T.room.table.w, topY: T.room.table.topY, width: T.room.bounds.xMax - T.room.bounds.xMin}));
-  assert.equal(r.w, 300); assert.equal(r.topY, 0); assert.ok(r.width >= 460);
+  assert.equal(r.w, 300); assert.equal(r.topY, 0); assert.ok(r.width >= r.w + 100, `room ${r.width} wide for a ${r.w} table`);   // room to walk round the table
   await pg.ctx.close();
 });
 
@@ -62,7 +62,7 @@ test('window is on the left wall', async () => {
 test('window shows at eye level', async () => {
   const pg = await app(); await setup(pg);
   const [x, y] = await pg.evaluate(() => {
-    const cam = new T.THREE.PerspectiveCamera(35, 1100 / 700, 1, 2000); cam.position.set(0, 40, 160); cam.lookAt(0, 40, 0); cam.updateMatrixWorld(true);
+    const cam = new T.THREE.PerspectiveCamera(40, 1100 / 700, 1, 2000); cam.position.set(0, 68, 190); cam.lookAt(0, 68, 0); cam.updateMatrixWorld(true);   // framing B for the Whole sweater
     const v = new T.THREE.Vector3(...T.room.window.centre).project(cam);
     return [(v.x + 1) / 2 * 1100, (1 - v.y) / 2 * 700];
   });
@@ -93,7 +93,8 @@ test('mirror shows the piece', async () => {
     const rt = room.mirror.target, w = rt.width, h = rt.height, buf = new Uint8Array(w * h * 4);
     renderer.readRenderTargetPixels(rt, 0, 0, w, h, buf);
     let R = 0, G = 0, n = 0;
-    for (let y = h / 4; y < h * 3 / 4; y++) for (let x = w / 4; x < w * 3 / 4; x++) { const i = (y * w + x) * 4; R += buf[i]; G += buf[i + 1]; n++; }
+    // whole pixels: a fractional x reads the wrong colour channel
+    for (let y = h >> 2; y < (h * 3) >> 2; y++) for (let x = w >> 2; x < (w * 3) >> 2; x++) { const i = (y * w + x) * 4; R += buf[i]; G += buf[i + 1]; n++; }
     return [R / n, G / n];
   });
   assert.ok(r > g + 20, `red ${r} green ${g}`);
