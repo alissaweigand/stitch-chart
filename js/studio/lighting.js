@@ -19,7 +19,8 @@ function buildLighting(THREE, renderer, scene, room, layout, quality){
   // main: a lamp just under the shade. Decay 0 so the piece's brightness doesn't depend on the room's size in cm.
   const main = new THREE.SpotLight(0xFFC58A, 3.4, 0, 1.0, 0.7, 0);
   main.name = 'mainLight';
-  main.position.set(px, py - 6, pz);
+  // a little in front of the piece so its front, which faces the camera, catches the light (straight down only grazed it)
+  main.position.set(px, py - 6, pz + 35);
   main.castShadow = true;                            // the only light that does
   main.shadow.mapSize.set(phone ? 512 : 1024, phone ? 512 : 1024);
   main.shadow.camera.near = 4; main.shadow.camera.far = Math.max(300, py + 100);
@@ -34,9 +35,17 @@ function buildLighting(THREE, renderer, scene, room, layout, quality){
   group.add(win, win.target);
 
   // fill: warm brown from above and below, so dark wood falls into warm shadow but stays readable
-  const fill = new THREE.HemisphereLight(0xB08A5E, 0x3A2414, 0.85);
+  // strong enough that the bookcases and desk read in the whole room, still warm and dim beside the lamp
+  const fill = new THREE.HemisphereLight(0xC49A6A, 0x4A3020, 2.1);
   fill.name = 'fillLight';
   group.add(fill);
+
+  // wash: a soft, wide warm light over the back wall, so the shelves and the mirror's desk glow like a lit library
+  const zb = room.bounds && room.bounds.zBack != null ? room.bounds.zBack : -300;
+  const wash = new THREE.SpotLight(0xFFCFA0, 1.6, 0, 0.75, 1, 0);
+  wash.name = 'wallWash';
+  wash.position.set(0, py + 40, pz + 60); wash.target.position.set(0, 40, zb);
+  group.add(wash, wash.target);
 
   // pendant shade: brass cone with a glowing warm inside, hung from a thin cord
   const brass = keep(new THREE.MeshStandardMaterial({color: 0xB88A3A, metalness: 0.8, roughness: 0.35, side: THREE.DoubleSide}));

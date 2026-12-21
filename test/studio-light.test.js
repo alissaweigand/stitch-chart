@@ -32,7 +32,7 @@ async function app() {
   }, arguments[0] || 'full');
   return pg;
 }
-const lights = pg => pg.evaluate(() => { const o = []; T.rig.group.traverse(l => { if (l.isLight) o.push({type: l.type, r: l.color.r, g: l.color.g, b: l.color.b, intensity: l.intensity, cast: !!l.castShadow}); }); return o; });
+const lights = pg => pg.evaluate(() => { const o = []; T.rig.group.traverse(l => { if (l.isLight) o.push({name: l.name, type: l.type, r: l.color.r, g: l.color.g, b: l.color.b, intensity: l.intensity, cast: !!l.castShadow}); }); return o; });
 
 test('light: no white light', async () => {
   const pg = await app();
@@ -43,7 +43,7 @@ test('light: no white light', async () => {
 
 test('light: main light is warmest and strongest', async () => {
   const pg = await app();
-  const ls = await lights(pg), main = ls.find(l => l.type === 'SpotLight');
+  const ls = await lights(pg), main = ls.find(l => l.name === 'mainLight');
   assert.ok(main);
   for (const l of ls) if (l !== main) { assert.ok(main.intensity > l.intensity, `${l.type} is weaker`); assert.ok(main.r - main.b > l.r - l.b, `${l.type} is less warm`); }
   await pg.ctx.close();
@@ -80,17 +80,17 @@ test('light: the piece is lit warm', async () => {
 
 test('light: phone uses a small shadow map', async () => {
   const pg = await app('phone');
-  assert.equal(await pg.evaluate(() => { let s; T.rig.group.traverse(l => { if (l.isSpotLight) s = l.shadow.mapSize.x; }); return s; }), 512);
+  assert.equal(await pg.evaluate(() => { let s; T.rig.group.traverse(l => { if (l.name === 'mainLight') s = l.shadow.mapSize.x; }); return s; }), 512);
   await pg.ctx.close();
   const pg2 = await app('full');
-  assert.ok(await pg2.evaluate(() => { let s; T.rig.group.traverse(l => { if (l.isSpotLight) s = l.shadow.mapSize.x; }); return s; }) >= 1024);
+  assert.ok(await pg2.evaluate(() => { let s; T.rig.group.traverse(l => { if (l.name === 'mainLight') s = l.shadow.mapSize.x; }); return s; }) >= 1024);
   await pg2.ctx.close();
 });
 
 test('light: setTarget moves the aim; the shade and beam exist; dispose frees', async () => {
   const pg = await app();
   const r = await pg.evaluate(() => {
-    let spot; T.rig.group.traverse(l => { if (l.isSpotLight) spot = l; });
+    let spot; T.rig.group.traverse(l => { if (l.name === 'mainLight') spot = l; });
     T.rig.setTarget([30, 10, -20]);
     const aim = spot.target.position.toArray();
     const names = []; T.rig.group.traverse(o => { if (o.name) names.push(o.name); });
