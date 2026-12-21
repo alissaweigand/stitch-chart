@@ -5,7 +5,9 @@
     "test": "node --test --test-concurrency=1 test/*.test.js"
   },
   "devDependencies": {
+    "pdfjs-dist": "6.5.438",
     "playwright": "1.66.1",
+    "tesseract.js": "7.0.0",
     "three": "0.160.0"
   }
 }
