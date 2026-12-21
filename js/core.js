@@ -9,7 +9,7 @@ const hatchCache = new WeakMap();
 function hatch(x){
   let pat = hatchCache.get(x); if(pat) return pat;
   const t = document.createElement('canvas'); t.width = t.height = 8; const tx = t.getContext('2d');
-  tx.fillStyle = '#E2E5EB'; tx.fillRect(0,0,8,8); tx.strokeStyle = '#C3C8D2'; tx.lineWidth = 1.2;
+  tx.fillStyle = '#EFE6D8'; tx.fillRect(0,0,8,8); tx.strokeStyle = '#D3C4AC'; tx.lineWidth = 1.2;
   tx.beginPath(); tx.moveTo(-2,10); tx.lineTo(10,-2); tx.moveTo(-2,2); tx.lineTo(2,-2); tx.moveTo(6,10); tx.lineTo(10,6); tx.stroke();
   pat = x.createPattern(t, 'repeat'); hatchCache.set(x, pat); return pat;
 }
@@ -64,6 +64,7 @@ function save(noSync){
   }, 350);
 }
 const touchHooks = [];   // other parts (the 3D view) follow edits through these
+const patternHooks = [];   // called with the pattern when one opens, or null when it closes
 function touch(){ if(cur) cur.updated = Date.now(); save(); touchHooks.forEach(f => f()); }
 function serialized(forBackup){ const out = Object.assign({}, store, {patterns: store.patterns.map(p => { const o = Object.assign({}, p); o.packed = packCells(p.cells); delete o.cells; return o; })}); if(forBackup) delete out.sync; return out; }
 

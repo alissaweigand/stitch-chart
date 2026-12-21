@@ -21,9 +21,9 @@ function printPages(opt){
       for(let q = 0; q < p.cols; q++){ const v = p.cells[r*p.cols + (flip ? p.cols-1-q : q)]; if(v) paintCell(x, p, v, gx + q*cw, y, cw + 0.3, ch + 0.3, q, r); }
       if(opt.marks){
         const front = sideOf(m) === 'front', bx = gx + GW + 3, bh = Math.max(2, ch - 1.4);
-        x.fillStyle = front ? '#3D52A0' : '#fff'; x.fillRect(bx, y + 0.7, 9, bh);
-        x.strokeStyle = '#3D52A0'; x.lineWidth = 0.7; x.strokeRect(bx + 0.35, y + 1.05, 8.3, bh - 0.7);
-        if(ch >= 9){ x.fillStyle = front ? '#fff' : '#3D52A0'; x.font = '600 7px Figtree, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(front ? 'F' : 'B', bx + 4.5, y + ch/2); }
+        x.fillStyle = front ? '#3B2F26' : '#fff'; x.fillRect(bx, y + 0.7, 9, bh);
+        x.strokeStyle = '#3B2F26'; x.lineWidth = 0.7; x.strokeRect(bx + 0.35, y + 1.05, 8.3, bh - 0.7);
+        if(ch >= 9){ x.fillStyle = front ? '#fff' : '#3B2F26'; x.font = '600 7px Figtree, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(front ? 'F' : 'B', bx + 4.5, y + ch/2); }
       }
       if(m % every === 0 || m === s0 || m === e0){
         x.fillStyle = '#5B6475'; x.font = fs + 'px Figtree, sans-serif'; x.textBaseline = 'middle';

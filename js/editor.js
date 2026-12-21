@@ -265,6 +265,7 @@ $('undoBtn').onclick = doUndo; $('redoBtn').onclick = doRedo;
 
 document.addEventListener('keydown', ev => {
   if(!cur || !$('home').hidden || ev.target.matches('input,select,textarea')) return;
+  if(ev.defaultPrevented || ev.target.closest('#pane3d,#splitHandle,#splitTab')) return;   // keys meant for the 3D view or the handle
   const k = ev.key.toLowerCase();
   if(knit){ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); markDoneNext(); } else if(ev.key==='ArrowRight'||ev.key==='ArrowUp'){ ev.preventDefault(); knitStep(1); } else if(ev.key==='ArrowLeft'||ev.key==='ArrowDown'){ ev.preventDefault(); knitStep(-1); } else if(ev.key==='Escape') stopKnit(); return; }
   if((ev.ctrlKey||ev.metaKey) && k==='z'){ ev.preventDefault(); ev.shiftKey ? doRedo() : doUndo(); return; }

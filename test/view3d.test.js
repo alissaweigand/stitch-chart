@@ -24,7 +24,7 @@ const ready = pg => pg.waitForFunction(() => window.v3dDebug && v3dDebug.ready, 
 // share of the 3D canvas that isn't plain background
 const coverage = pg => pg.evaluate(() => {
   const src = v3dDebug.canvas, c = document.createElement('canvas'); c.width = 160; c.height = 120; const x = c.getContext('2d'); x.drawImage(src, 0, 0, 160, 120);
-  const d = x.getImageData(0, 0, 160, 120).data; let n = 0; for(let i = 0; i < d.length; i += 4) if(Math.abs(d[i] - 233) + Math.abs(d[i + 1] - 236) + Math.abs(d[i + 2] - 241) > 24) n++; return n / (160 * 120);
+  const d = x.getImageData(0, 0, 160, 120).data; let n = 0; for(let i = 0; i < d.length; i += 4) if(Math.abs(d[i] - 228) + Math.abs(d[i + 1] - 216) + Math.abs(d[i + 2] - 198) > 24) n++; return n / (160 * 120);
 });
 const hash = pg => pg.evaluate(() => { const s = v3dDebug.canvas.toDataURL(); let h = 0; for(let i = 0; i < s.length; i += 7) h = (h * 31 + s.charCodeAt(i)) | 0; return h; });
 
@@ -56,9 +56,14 @@ test('three-big-and-shaped', async () => {
   await pg.click('#v3dClose');
   await preset(pg, 'Triangle scarf', 'Bordered shawl');
   await pg.click('#view3dBtn'); await ready(pg); await pg.waitForTimeout(300);
-  // the chart's bottom corners are outside the triangle, so the background shows through there
-  const px = await pg.evaluate(() => { const p = v3dDebug.project(-v3dDebug.W * 0.45, -v3dDebug.L * 0.45); const c = document.createElement('canvas'); c.width = v3dDebug.canvas.width; c.height = v3dDebug.canvas.height; const x = c.getContext('2d'); x.drawImage(v3dDebug.canvas, 0, 0); const d = x.getImageData(Math.round(p.x), Math.round(p.y), 1, 1).data; return [d[0], d[1], d[2]]; });
-  assert.ok(Math.abs(px[0] - 233) + Math.abs(px[1] - 236) + Math.abs(px[2] - 241) < 24, `corner shows ${px}`);
+  // the chart's bottom corners are outside the triangle: no fabric there, the platform shows through
+  const px = await pg.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = v3dDebug.canvas.width; c.height = v3dDebug.canvas.height; const x = c.getContext('2d'); x.drawImage(v3dDebug.canvas, 0, 0);
+    const at = (wx, wy) => { const p = v3dDebug.project(wx, wy); return [...x.getImageData(Math.round(p.x), Math.round(p.y), 1, 1).data].slice(0, 3); };
+    return { corner: at(-v3dDebug.W * 0.45, -v3dDebug.L * 0.45), beside: at(-v3dDebug.W * 0.6, -v3dDebug.L * 0.45), inside: at(0, v3dDebug.L * 0.3) };
+  });
+  const diff = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+  assert.ok(diff(px.corner, px.inside) > 40, `corner ${px.corner} looks like the fabric ${px.inside}`);
   assert.deepEqual(pg.errors, []);
   await pg.ctx.close();
 });
@@ -89,7 +94,7 @@ test('a device without 3D gets a clear message, not an endless wait', async () =
   await pg.click('#view3dBtn');
   await pg.waitForFunction(() => /can't show 3D/.test(document.getElementById('v3dWait').textContent), null, { timeout: 8000 });
   await pg.click('#v3dClose');
-  assert.equal(await pg.evaluate(() => document.getElementById('v3d').open), false);
+  assert.equal(await pg.evaluate(() => document.getElementById('pane3d').hidden), true);
   await pg.ctx.close();
 });
 
@@ -104,5 +109,46 @@ test('a mid-size chart opens quickly and stays inside the pixel budget for both 
   });
   assert.ok(r.ms < 3000, `opened in ${r.ms | 0} ms`);
   assert.ok(r.px <= 24e6, `both sides use ${r.px} pixels`);
+  await pg.ctx.close();
+});
+
+test('piece-stands-on-platform', async () => {
+  for (const [tile, card] of [['Scarf', 'Double-knit hearts'], ['Triangle scarf', 'Bordered shawl']]) {
+    const pg = await app({ skipHome: false }); await preset(pg, tile, card);
+    await pg.click('#view3dBtn'); await ready(pg);
+    const d = await pg.evaluate(() => ({ top: v3dDebug.platform && v3dDebug.platform.top, r: v3dDebug.platform && v3dDebug.platform.r, low: -v3dDebug.L / 2, W: v3dDebug.W, span: v3dDebug.span }));
+    assert.ok(d.top !== undefined, `${tile}: no platform`);
+    assert.ok(d.top <= d.low && d.low - d.top <= 1, `${tile}: platform top ${d.top} vs piece bottom ${d.low}`);
+    assert.ok(d.r >= 0.6 * d.span && d.r >= 0.6 * d.W, `${tile}: platform radius ${d.r}`);
+    await pg.ctx.close();
+  }
+});
+
+async function flick(pg) {
+  const b = await pg.evaluate(() => { const r = document.getElementById('v3dStage').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 3 }; });
+  await pg.mouse.move(b.x, b.y); await pg.mouse.down();
+  for (let i = 1; i <= 4; i++) { await pg.mouse.move(b.x + i * 40, b.y); await pg.waitForTimeout(8); }
+  await pg.mouse.up();
+  return pg.evaluate(() => v3dDebug.yaw);
+}
+
+test('glide-after-release', async () => {
+  const pg = await app({ skipHome: false }); await preset(pg, 'Scarf', 'Double-knit hearts');
+  await pg.click('#view3dBtn'); await ready(pg);
+  const y0 = await flick(pg);
+  await pg.waitForTimeout(150);
+  assert.notEqual(await pg.evaluate(() => v3dDebug.yaw), y0, 'keeps turning after release');
+  await pg.waitForTimeout(1500);
+  const a = await pg.evaluate(() => v3dDebug.yaw); await pg.waitForTimeout(120);
+  assert.equal(await pg.evaluate(() => v3dDebug.yaw), a, 'and comes to rest');
+  await pg.ctx.close();
+});
+
+test('no-glide-reduced-motion', async () => {
+  const pg = await app({ skipHome: false, reducedMotion: 'reduce' }); await preset(pg, 'Scarf', 'Double-knit hearts');
+  await pg.click('#view3dBtn'); await ready(pg);
+  const y0 = await flick(pg);
+  await pg.waitForTimeout(150);
+  assert.equal(await pg.evaluate(() => v3dDebug.yaw), y0);
   await pg.ctx.close();
 });

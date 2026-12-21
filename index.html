@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Stitch Chart">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -26,9 +26,9 @@
       <input type="text" id="patName" aria-label="Pattern name">
     </div>
     <span style="flex:1"></span>
-    <button class="primary" id="knitBtn" hidden>Knit this design</button>
+    <button class="primary" id="knitBtn" hidden>Knit<span class="long"> this design</span></button>
     <button id="view3dBtn" hidden>3D</button>
-    <button id="printBtn" hidden>Print / PDF</button>
+    <button id="printBtn" hidden>Print<span class="long"> / PDF</span></button>
     <button id="exportBtn" hidden>Export PNG</button>
     <button class="quiet menu-btn" id="sideToggle" title="Settings">⚙</button>
   </header>
@@ -36,7 +36,7 @@
   <aside class="library" id="library">
     <div class="head">
       <button id="newFolderBtn">New folder</button>
-      <button class="primary" id="newPatBtn">New pattern</button>
+      <button id="newPatBtn">New pattern</button>
     </div>
     <div class="tree" id="tree"></div>
     <div class="libfoot">
@@ -77,6 +77,18 @@
       <button class="quiet warn" id="knitSkipped" hidden></button>
       <span class="hint" id="knitDir"></span>
     </div>
+    <section class="pane3d" id="pane3d" aria-label="3D view" hidden>
+  <div class="v3dhead"><h2>3D</h2><span class="v3dname" id="v3dName"></span><button class="quiet" id="v3dClose" aria-label="Close 3D view">✕</button></div>
+  <div class="v3dstage" id="v3dStage" tabindex="0" aria-label="3D view of the piece. Drag or use the arrow keys to turn it."><p class="v3dwait" id="v3dWait">Loading 3D…</p></div>
+  <div class="v3dbar">
+    <button id="v3dFlip">Flip over</button>
+    <span class="seg" role="group" aria-label="How it's knitted"><button id="v3dSingle" aria-pressed="false">Single layer</button><button id="v3dDouble" aria-pressed="false">Double knit</button></span>
+    <label class="v3dalong" id="v3dAlongWrap" hidden><span class="lbl">Along the length</span> <input type="range" id="v3dAlong" min="0" max="1000" value="0" aria-label="Along the length"></label>
+    <span class="v3dhint">Drag to turn it. Pinch or scroll to zoom.</span>
+  </div>
+</section>
+    <div class="splithandle" id="splitHandle" role="separator" aria-orientation="horizontal" aria-label="Drag to share the space between the 3D view and the chart" aria-valuemin="0" aria-valuemax="100" tabindex="0" hidden><i></i></div>
+    <button class="splittab" id="splitTab" hidden>Show 3D</button>
     <div class="stage" id="stage">
       <div class="welcome" id="welcome"><div><b>Make a chart</b>Create a new pattern on the left, drop a picture behind the grid, and paint the stitches you want. Everything saves in this browser as you go.</div></div>
       <div class="cvwrap" id="cvWrap" hidden><canvas id="cv"></canvas></div>
@@ -109,7 +121,7 @@
       <section class="sec" id="yarnSec">
         <h2>Yarns</h2>
         <div id="yarnList" class="ylist"></div>
-        <div class="inline" style="flex-wrap:wrap"><button id="yarnAddBought" class="primary">Add a yarn I bought</button><button id="yarnAddColour">Add a colour</button></div>
+        <div class="inline" style="flex-wrap:wrap"><button id="yarnAddBought">Add a yarn I bought</button><button id="yarnAddColour">Add a colour</button></div>
         <button class="quiet" id="yarnSettings" style="margin-top:6px;padding-left:0">Yarn search settings</button>
       </section>
       <section class="sec">
@@ -306,16 +318,6 @@
 <div id="printArea"></div>
 <div class="toast" id="toast"></div>
 
-<dialog id="v3d" class="v3d" aria-labelledby="v3dTitle">
-  <div class="v3dhead"><h2 id="v3dTitle">3D view</h2><span class="v3dname" id="v3dName"></span><button class="quiet" id="v3dClose" aria-label="Close 3D view">✕</button></div>
-  <div class="v3dstage" id="v3dStage" tabindex="0" aria-label="3D view of the piece. Drag or use the arrow keys to turn it."><p class="v3dwait" id="v3dWait">Loading 3D…</p></div>
-  <div class="v3dbar">
-    <button id="v3dFlip">Flip over</button>
-    <span class="seg" role="group" aria-label="How it's knitted"><button id="v3dSingle" aria-pressed="false">Single layer</button><button id="v3dDouble" aria-pressed="false">Double knit</button></span>
-    <label class="v3dalong" id="v3dAlongWrap" hidden>Along the length <input type="range" id="v3dAlong" min="0" max="1000" value="0"></label>
-    <span class="v3dhint">Drag to turn it. Pinch or scroll to zoom.</span>
-  </div>
-</dialog>
 <script src="js/core.js"></script>
 <script src="js/yarns.js"></script>
 <script src="js/yarn-colours.js"></script>
@@ -328,6 +330,7 @@
 <script src="js/sync.js"></script>
 <script src="js/print.js"></script>
 <script src="js/view3d.js"></script>
+<script src="js/split.js"></script>
 <script src="js/home.js"></script>
 <script src="js/main.js"></script>
 </body>

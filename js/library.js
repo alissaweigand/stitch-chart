@@ -83,12 +83,14 @@ function openPattern(p){
   $('patName').value = p.name;
   const f = store.folders.find(x=>x.id===p.folderId); $('crumb').textContent = (f ? f.name : 'Unfiled') + ' /';
   syncControls(); fillMoveTo(); renderPalette(); loadRefImage(); renderTree(); stopKnit(); setLayer('stitches'); draw();
+  patternHooks.forEach(f => f(p));
   $('library').classList.remove('open');
 }
 function closePattern(){
   stopKnit(); $('knitBtn').hidden = true;
   cur = null; $('welcome').hidden = false; $('cvWrap').hidden = true; $('toolbar').hidden = true; $('status').hidden = true;
   $('titleWrap').hidden = true; $('exportBtn').hidden = true; $('printBtn').hidden = true; $('view3dBtn').hidden = true; $('sideEmpty').hidden = false; $('sideBody').hidden = true;
+  patternHooks.forEach(f => f(null));
 }
 function syncControls(){
   const p = cur;

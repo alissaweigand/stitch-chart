@@ -54,7 +54,7 @@ function fakeGitHub() {
 // opts: viewport, skipHome (go straight to the editor), github (a fakeGitHub())
 async function openApp(opts = {}) {
   const b = await browser();
-  const ctx = await b.newContext({ viewport: opts.viewport || { width: 1280, height: 800 }, acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] });
+  const ctx = await b.newContext({ viewport: opts.viewport || { width: 1280, height: 800 }, reducedMotion: opts.reducedMotion || 'no-preference', acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] });
   await ctx.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
   if (opts.github) await ctx.route('https://api.github.com/**', opts.github.route);
   if (opts.init) await ctx.addInitScript(opts.init.fn, opts.init.arg);

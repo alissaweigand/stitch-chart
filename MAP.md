@@ -1,0 +1,77 @@
+# Stitch Chart map
+
+Where everything lives. Read this first; update it in the same commit as any change it describes.
+
+## Files
+
+Page and shell
+- `index.html` — all markup: top bar, library, work area (chart), side panel, dialogs, home, splash. Scripts load in the order below.
+- `css/app.css` — every style. `:root` holds the oat and wool tokens: colours (`--bg --panel --panel2 --sunken --ink --ink2 --line --accent --accent-bright`), `--radius*`, `--space-*`, `--shadow-1/2`, `--dur`/`--ease-out`, `--font-head` (Fraunces) / `--font-body` (Figtree). Motion is off under reduced motion.
+- `sw.js` — offline cache. `SHELL` lists every file; bump `CACHE` when files change.
+- `manifest.webmanifest`, `icons/` — install as an app.
+
+Scripts, in load order (classic scripts sharing globals)
+- `js/core.js` — `$`, `uid`, `NS` (no-stitch), `hatch`, store, `load`/`save` (IndexedDB), `touch` + `touchHooks`, `patternHooks` (pattern opened/closed), `packCells`/`unpackCells`, `dailySnapshot`, `newPattern`, `aspect`/`cellW`/`cellH`.
+- `js/yarns.js` — yarn shelf and yarn colours: `addYarn`/`updateYarn`/`deleteYarn`, `mergeYarns`, `linkSwatch`/`unlinkSwatch`, `displayColour`, `paintCell` (solid, multicolour speckle, high contrast), `renderYarns`, "Add a yarn I bought" flow (`byQuery`, `readYarnPhoto`), helper address (`stitchchart:helper`).
+- `js/yarn-colours.js` — colour maths and photo reading: `srgbToLab`, `deltaE00`, `extractYarnColours`.
+- `js/stitch-texture.js` — 3D stitch textures: `buildTextures` (front/back tiles ≤4096 px, each with a `bump` map), `defaultKnitType`, `stitchSprites` (one shading stencil per stitch size), `drawKnitStitch` (two plump legs meeting at the bottom in a V, thin groove; drawn in a 1×1 box stretched to the gauge), `drawPurlStitch`, `fastTile` (stitches < 6 px, no bump).
+- `js/library.js` — folders and patterns list: `renderTree`, `openPattern`/`closePattern`, `deletePattern`, `drawThumb`, gauge/ratio controls, picture list.
+- `js/editor.js` — the chart: `draw`, tools (`setTool`, `flood`, `setCell`), palette (`renderPalette`), select/move, undo (`snap`/`restore`/`pushUndo`/`doUndo`), `resizeGrid`, pointer gestures.
+- `js/pictures.js` — tracing pictures: `setImage`, crop (`openCrop`), fill from picture (`pixelate`, B/W uses darkest/lightest swatch).
+- `js/knit.js` — knit mode: `startKnit`/`stopKnit`, row flipping (`isMirrored`), front/back badge, done rows, skipped-row warning, wake lock, preview.
+- `js/backup.js` — backup file and restore (`mergeBackup`), daily snapshots (`restoreSnapshot`).
+- `js/sync.js` — GitHub sync to the private data repo: `syncNow`, `putFile`, token in `stitchchart:ghtoken`.
+- `js/print.js` — print / PDF pages: `printPages`.
+- `js/view3d.js` — 3D view in `#pane3d` above the chart: `open3D`/`close3D`, `buildPiece`, `buildPlatform` (oak turntable + soft shadows), `placeCamera`, `flip3D`, `startGlide` (eases to a stop; off under reduced motion), knit type switch, live refresh via `touchHooks`, follows the open pattern via `patternHooks`, `v3dDebug` for tests.
+- `js/split.js` — the handle between 3D and chart: `setSplit`/`getSplit`, `showPane3d`, edge tab `#splitTab`, keyboard, remembered in `stitchchart:split`.
+- `js/home.js` — splash (`runSplash`), home screen, 29 presets (`startPreset`, `patternFrom`, shape builders `grid`/`bodyPiece`).
+- `js/main.js` — startup, runs last.
+
+Yarn search helper (runs on Cloudflare, not on the site)
+- `helper/yarn-helper.js` — Worker: `/search` (Tavily), `/photo`, `/image`; answers only the site's origin.
+- `helper/SETUP.md` — setup steps for Alissa.
+
+## Features → where
+
+| Feature | Where |
+|---|---|
+| Folders, patterns, thumbnails | `js/library.js` `renderTree`, `drawThumb` |
+| Grid size, gauge, stitch ratio | `js/library.js` ratio controls; `js/core.js` `aspect`; `js/editor.js` `resizeGrid` |
+| Paint, fill, erase, pick, no-stitch | `js/editor.js` `setTool`, `setCell`, `flood` |
+| Palette and swatches | `js/editor.js` `renderPalette`; yarn swatch menu `js/yarns.js` `openSwatchYarns` |
+| Select and move | `js/editor.js` `liftSel`, `commitSel`, `nudgeSel` |
+| Undo / redo | `js/editor.js` `snap`, `restore`, `doUndo`, `doRedo` |
+| Pictures behind the chart | `js/pictures.js`; list in `js/library.js` `renderImgList` |
+| Knit mode | `js/knit.js` |
+| Yarn shelf, linking yarns | `js/yarns.js` `renderYarns`, `linkSwatch` |
+| Add a yarn I bought (search, photo) | `js/yarns.js` `byQuery`, `readYarnPhoto`; `js/yarn-colours.js`; `helper/yarn-helper.js` |
+| Multicolour stitches, high contrast | `js/yarns.js` `paintCell`, `speckleHash`, `view.contrast` |
+| 3D view | `js/view3d.js`; textures `js/stitch-texture.js`; split handle `js/split.js` |
+| Backup, restore, snapshots | `js/backup.js` |
+| GitHub sync | `js/sync.js` |
+| Print / PDF | `js/print.js` |
+| Home, presets, splash | `js/home.js` |
+| Offline / install | `sw.js`, `manifest.webmanifest` |
+
+## Data
+
+- IndexedDB `stitchchart`, store `kv`, key `library` = the whole store (folders, patterns, yarns, deleted tombstones). Old localStorage `stitchchart:v1` is migrated once.
+- Snapshots: keys `snap:YYYY-MM-DD`, newest 14 kept.
+- Pattern cells (packed runs): hex colour, `''` blank, `-` no stitch, `y:<yarnId>` a linked yarn. `p.yarns` keeps each pattern's own copy of its yarns.
+- localStorage: `stitchchart:ghtoken` (sync key, never backed up), `stitchchart:helper` (search helper address), `stitchchart:contrast`, `stitchchart:split` (last 3D share of the height).
+
+## Tests (`npm test`)
+
+- `test/helpers.js` — local server on port 8766, `openApp`, fake GitHub.
+- `test/regression.test.js` — core editing, restore old backup, sync, phone layout.
+- `test/yarns.test.js` — shelf, linking, undo, deleting used yarns.
+- `test/yarn-colours.test.js` — reading colours from photos.
+- `test/helper.test.js` — the Worker's routes and refusals.
+- `test/yarn-search.test.js` — the bought-yarn dialog and its messages.
+- `test/render.test.js` — multicolour, high contrast, B/W fill.
+- `test/texture.test.js` — 3D textures front/back, tiling, no-stitch, the V shape (meets at bottom, thin groove, stretches with the gauge), bump maps.
+- `test/view3d.test.js` — 3D opens, flips, big and shaped pieces, live refresh, speed.
+- `test/split.test.js` — 3D pane above the chart, handle drag, edges and tab, keyboard, remembered split, pattern switching, phone.
+- `test/look.test.js` — palette, contrast, button spacing and size, motion, no sideways scroll.
+- `test/map.test.js` — this file stays complete.
+- `test/fixtures/backup-v1.json` — an old backup for restore tests.

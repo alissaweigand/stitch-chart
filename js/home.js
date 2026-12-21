@@ -27,12 +27,12 @@ function runSplash(){
   });
   const zig = y => { for(let r = 0; r < 3; r++) for(let q = 0; q < cols; q++){ const m4 = q % 4; if((r === 0 && m4 === 0) || (r === 1 && (m4 === 1 || m4 === 3)) || (r === 2 && m4 === 2)) mark.set((y + r) + ',' + q, 'G'); } };
   zig(top - 5); zig(top + 18);
-  const base = ['#2F3F86', '#33448D', '#2C3B80', '#364892'], light = ['#F6F1E7', '#EFE8DA', '#FBF7EF'], gold = ['#F2C14E', '#E6B23C'];
+  const base = ['#EFE6D8', '#EAE0CF', '#F2EADF', '#E7DCCA'], light = ['#B4592F', '#A9532F', '#BF6238'], gold = ['#D9A441', '#CF9A38'];   // oat fabric, terracotta letters, gold zigzags
   const rnd = (q, r) => { const v = Math.sin(q * 12.9898 + r * 78.233) * 43758.5453; return v - Math.floor(v); };
   // draw the whole fabric once, then reveal it row by row from the bottom, the way it grows on the needles
   const off = document.createElement('canvas'); off.width = Math.ceil(W * dpr); off.height = Math.ceil(H * dpr);
-  const o = off.getContext('2d'); o.scale(dpr, dpr); o.fillStyle = '#25336F'; o.fillRect(0, 0, W, H);
-  o.lineWidth = Math.max(0.6, sw * 0.06); o.strokeStyle = 'rgba(10,16,48,.28)';
+  const o = off.getContext('2d'); o.scale(dpr, dpr); o.fillStyle = '#F6F0E6'; o.fillRect(0, 0, W, H);
+  o.lineWidth = Math.max(0.6, sw * 0.06); o.strokeStyle = 'rgba(59,47,38,.16)';
   for(let r = 0; r < rows; r++) for(let q = 0; q < cols; q++){
     const k = mark.get(r + ',' + q), v = rnd(q, r);
     o.fillStyle = k === 'L' ? light[Math.floor(v * 3)] : k === 'G' ? gold[Math.floor(v * 2)] : base[Math.floor(v * 4)];
@@ -43,7 +43,7 @@ function runSplash(){
   cvs.width = off.width; cvs.height = off.height; const x = cvs.getContext('2d');
   const knitMs = reduce ? 0 : 1300, start = performance.now(), rowPx = sh * dpr;
   function frame(now){
-    const t = now - start; x.fillStyle = '#25336F'; x.fillRect(0, 0, cvs.width, cvs.height);
+    const t = now - start; x.fillStyle = '#F6F0E6'; x.fillRect(0, 0, cvs.width, cvs.height);
     let solid = rows;   // rows from here down are fully knitted
     for(let r = rows - 1; r >= 0; r--){
       const a = knitMs ? Math.max(0, Math.min(1, (t - knitMs * (rows - 1 - r) / rows) / 180)) : 1;
@@ -249,8 +249,8 @@ function showHome(){
       b.onclick = () => { if(proj.presets) showPresets(proj); else { const p = newPattern(null); save(); renderTree(); hideHome(); openPattern(p); } };
       t.append(b);
     });
-    $('homeLogo').innerHTML = '<svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="9" fill="#3D52A0"/>' +
-      ['..##.##..', '.#######.', '.#######.', '..#####..', '...###...', '....#....'].map((row, r) => [...row].map((ch, q) => `<rect x="${4.6 + q * 3}" y="${9 + r * 3}" width="2.4" height="2.4" rx=".6" fill="${ch === '#' ? '#fff' : '#586BB2'}"/>`).join('')).join('') + '</svg>';
+    $('homeLogo').innerHTML = '<svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#A9532F"/>' +
+      ['..##.##..', '.#######.', '.#######.', '..#####..', '...###...', '....#....'].map((row, r) => [...row].map((ch, q) => `<rect x="${4.6 + q * 3}" y="${9 + r * 3}" width="2.4" height="2.4" rx=".6" fill="${ch === '#' ? '#FFF6EE' : '#BD6A45'}"/>`).join('')).join('') + '</svg>';
   }
   showPick(); $('home').hidden = false; $('home').scrollTop = 0;
 }
