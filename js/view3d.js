@@ -24,9 +24,27 @@ function v3dRowPx(p, ppr){
   return Math.max(1, Math.min(natural, Math.floor(V3D_PIXELS / ((ppr >= 6 ? 4 : 2) * p.cols * ppr * p.rows))));
 }
 
-// real size in cm, from the gauge (stitches and rows per 10 cm)
-function pieceSize(p){ return {W: p.cols / p.gsts * 10, L: p.rows / p.grows * 10}; }
-function waveZ(y, W, L){ return L / W > 4 ? 0.06 * L * Math.sin(2 * Math.PI * y / L * 1.5) : 0; }
+// real size in cm, from the gauge (stitches and rows per 10 cm); a piece knit in the round is as wide as its widest round
+function pieceSize(p){
+  if(p.round){ const g = roundRings(p); return {W: 2 * g.maxR, L: g.H}; }
+  return {W: p.cols / p.gsts * 10, L: p.rows / p.grows * 10};
+}
+// long flat pieces hang in a gentle wave; tubes stand straight
+function waveZ(y, W, L){ return L / W > 4 && !(v3 && v3.p && v3.p.round) ? 0.06 * L * Math.sin(2 * Math.PI * y / L * 1.5) : 0; }
+
+// A piece knit in the round as a tube. Each round is as wide as the stitches it still has, so the grey
+// no-stitch gaps take no room and close up (a hat's crown gathers in). Rows keep their real height along the
+// fabric: where the tube narrows, a row climbs less and slopes inward, which gives the crown its dome.
+// R[r]: radius of row r. y[b]: height of row boundary b (b = r is the top of row r; b = rows is the cast-on edge).
+function roundRings(p){
+  const sw = 10 / p.gsts, rh = 10 / p.grows, R = new Array(p.rows);
+  for(let r = 0; r < p.rows; r++){ let n = 0; for(let q = 0; q < p.cols; q++) if(p.cells[r * p.cols + q] !== NS) n++; R[r] = n * sw / (2 * Math.PI); }
+  // a boundary sits halfway between the rounds either side, so decreases ease in like real fabric instead of stepping
+  const ringR = b => b <= 0 ? R[0] : b >= p.rows ? R[p.rows - 1] : (R[b - 1] + R[b]) / 2;
+  const y = new Array(p.rows + 1); y[p.rows] = 0;
+  for(let b = p.rows - 1; b >= 0; b--){ const dR = ringR(b) - ringR(b + 1); y[b] = y[b + 1] + Math.sqrt(Math.max(rh * rh - dR * dR, rh * rh / 16)); }
+  return {R, y, ringR, H: y[0], maxR: Math.max(0.5, ...R)};
+}
 
 async function open3D(p){
   const my = ++v3Open, stale = () => my !== v3Open || !pane3dOn;
@@ -44,11 +62,12 @@ async function open3D(p){
     try { v3 = make3D(THREE); }
     catch(e){ $('v3dWait').textContent = "This device can't show 3D. The chart still works as usual."; return; }
   }
-  v3.p = p;
+  v3.p = p; v3.dims = null; v3.insideOut = false;
+  $('v3dFlip').textContent = p.round ? 'Turn inside out' : 'Flip over';
   const {W, L} = pieceSize(p);
   // how much of the piece fits on screen at once: all of it, or a stretch about two widths long
-  v3.span = Math.min(L, W * 2.2) * 1.15;
-  v3.long = L > W * 2.6;
+  v3.span = p.round ? Math.max(L, W) * 1.6 : Math.min(L, W * 2.2) * 1.15;   // a tube is short: show all of it with the platform
+  v3.long = !p.round && L > W * 2.6;   // a tube is always shown whole
   v3.yaw = -0.45; v3.pitch = 0.22; v3.zoom = 1; v3.along = 1; v3.spin = 0; $('v3dAlong').value = 1000;   // start at the cast-on end, on the platform
   $('v3dAlongWrap').hidden = !v3.long;
   buildPiece(); setKnitButtons(); placeCamera(); v3.resize();
@@ -94,9 +113,10 @@ function make3D(THREE){
 function buildPiece(){
   const {THREE, scene} = v3, p = v3.p;
   if(v3.piece){ scene.remove(v3.piece); disposePiece(v3.piece); }
-  const {W, L} = pieceSize(p);
   const knitType = defaultKnitType(p), ppr = v3dPpr(p), rowPx = v3dRowPx(p, ppr);
   const front = buildTextures(p, {side: 'front', knitType, ppr, rowPx}), back = buildTextures(p, {side: 'back', knitType, ppr, rowPx});
+  if(p.round) return buildTube(front, back);
+  const {W, L} = pieceSize(p); v3.dims = {W, L};
   const g = new THREE.Group(), wavy = L / W > 4;
   front.forEach((t, i) => {
     const h = t.rows / p.rows * L, yc = L / 2 - (t.row0 + t.rows / 2) / p.rows * L;
@@ -109,7 +129,59 @@ function buildPiece(){
   });
   g.add(buildPlatform(W, L));
   scene.add(g); v3.piece = g;
-  Object.assign(v3dDebug, {W, L, tiles: front.length, name: p.name, span: v3.span});
+  Object.assign(v3dDebug, {W, L, tiles: front.length, name: p.name, span: v3.span, round: false});
+}
+
+// the tube: one band of quads per round, each stitch placed by its order among the round's live stitches
+function buildTube(front, back){
+  const {THREE, scene} = v3, p = v3.p, rings = roundRings(p), {R, y, ringR, H} = rings;
+  const W = 2 * rings.maxR, L = H, TAU = 2 * Math.PI; v3.dims = {W, L};
+  const g = new THREE.Group();
+  front.forEach((t, i) => {
+    const pos = [], uv = [], nor = [], idx = [];
+    for(let r = t.row0; r < t.row0 + t.rows; r++){
+      const live = []; for(let q = 0; q < p.cols; q++) if(p.cells[r * p.cols + q] !== NS) live.push(q);
+      const n = live.length; if(!n) continue;
+      const rb = ringR(r + 1), rt = ringR(r), yb = y[r + 1] - H / 2, yt = y[r] - H / 2;
+      const vb = 1 - (r - t.row0 + 1) / t.rows, vt = 1 - (r - t.row0) / t.rows;
+      const dy = yt - yb, dR = rb - rt, nl = Math.hypot(dy, dR) || 1;
+      const step = Math.max(1, Math.floor(n / 48));   // keep each flat piece of the tube under 1/48 of a turn
+      // split the round into runs of neighbouring stitches, then into short steps along each run
+      for(let k = 0; k < n; ){
+        let e = k + 1; while(e < n && e - k < step && live[e] === live[e - 1] + 1) e++;
+        const a0 = TAU * (k / n - 0.5), a1 = TAU * (e / n - 0.5), u0 = live[k] / p.cols, u1 = (live[e - 1] + 1) / p.cols;
+        const base = pos.length / 3;
+        [[a0, rb, yb, u0, vb], [a1, rb, yb, u1, vb], [a1, rt, yt, u1, vt], [a0, rt, yt, u0, vt]].forEach(([a, rr, yy, u, v]) => {
+          pos.push(rr * Math.sin(a), yy, rr * Math.cos(a)); uv.push(u, v);
+          nor.push(Math.sin(a) * dy / nl, dR / nl, Math.cos(a) * dy / nl);
+        });
+        idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        k = e;
+      }
+    }
+    if(!idx.length) return;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    const bgeo = geo.clone(), buv = bgeo.attributes.uv;
+    for(let k = 0; k < buv.count; k++) buv.setX(k, 1 - buv.getX(k));   // the back texture is already mirrored
+    const fm = new THREE.Mesh(geo, material(t, THREE.FrontSide)), bm = new THREE.Mesh(bgeo, material(back[i], THREE.BackSide));
+    fm.userData.face = 'front'; bm.userData.face = 'back';
+    g.add(fm, bm);
+  });
+  g.add(buildPlatform(W, L));
+  scene.add(g); v3.piece = g;
+  applyInsideOut();
+  Object.assign(v3dDebug, {W, L, tiles: front.length, name: p.name, span: v3.span, round: true, ringR: R});
+}
+
+// inside out, the way knitters check their floats: the back faces outward
+function applyInsideOut(){
+  const {THREE} = v3;
+  v3.piece.traverse(m => { if(!m.userData.face) return; m.material.side = (m.userData.face === 'front') !== !!v3.insideOut ? THREE.FrontSide : THREE.BackSide; m.material.needsUpdate = true; });
+  v3dDebug.insideOut = !!v3.insideOut;
 }
 
 // a soft round platform the piece stands on, with a contact shadow on top and a glow of shadow beneath
@@ -148,7 +220,7 @@ function disposePiece(g){
 }
 
 function placeCamera(){
-  const {camera} = v3, {W, L} = pieceSize(v3.p);
+  const {camera} = v3, {W, L} = v3.dims || pieceSize(v3.p);
   // start just below the end so the cast-on edge shows, then travel to the other end
   // aim a little low so the platform shows, and leave room for the controls along the bottom
   const ty = (v3.long ? (L / 2 - v3.span * 0.42) - v3.along * (L - v3.span * 0.84) : 0) - v3.span * 0.15;
@@ -182,6 +254,7 @@ function startGlide(v){
 function flip3D(){
   if(v3.anim) return;
   v3.spin = 0;
+  if(v3.p.round){ v3.insideOut = !v3.insideOut; applyInsideOut(); v3.render(); return; }
   const from = v3.yaw, to = from + Math.PI;
   if(reduceMotion()){ v3.yaw = to; update3D(); return; }
   const t0 = performance.now();

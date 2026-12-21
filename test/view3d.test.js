@@ -210,3 +210,52 @@ test('a lost 3D context says so and comes back when restored', async () => {
   assert.ok(await coverage(pg) > 0.02, 'the piece is drawn again');
   await pg.ctx.close();
 });
+
+test('a hat in 3D closes into a tube', async () => {
+  const pg = await app({ skipHome: false }); await preset(pg, 'Hat', 'Simple beanie');
+  await pg.click('#view3dBtn'); await ready(pg); await pg.waitForTimeout(300);
+  const r = await pg.evaluate(() => {
+    const live = r => { let n = 0; for (let q = 0; q < cur.cols; q++) if (cur.cells[r * cur.cols + q] !== NS) n++; return n; };
+    const want = r => live(r) * (10 / cur.gsts) / (2 * Math.PI);
+    let worst = 0; for (let r = 0; r < cur.rows; r++) worst = Math.max(worst, Math.abs(v3dDebug.ringR[r] - want(r)));
+    return { round: v3dDebug.round, castOn: v3dDebug.ringR[cur.rows - 1], top: v3dDebug.ringR[0], worst };
+  });
+  assert.equal(r.round, true);
+  assert.ok(Math.abs(r.castOn - 96 * 0.5 / (2 * Math.PI)) < 0.05, `cast-on radius ${r.castOn}`);
+  assert.ok(r.worst < 0.01, 'each round is as wide as its stitches, so the gaps take no room');
+  assert.ok(r.top < 0.3 * r.castOn, 'the crown closes in');
+  const fits = await pg.evaluate(() => { const c = v3dDebug.canvas, a = v3dDebug.project(0, v3dDebug.L / 2), b = v3dDebug.project(0, -v3dDebug.L / 2); return a.y > 0 && b.y < c.height; });
+  assert.ok(fits, 'the whole hat is in view, crown to brim');
+  assert.ok(await coverage(pg) > 0.02);
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});
+
+test('flat pieces stay flat in 3D', async () => {
+  const pg = await app({ skipHome: false }); await preset(pg, 'Scarf', 'Simple scarf');
+  await pg.click('#view3dBtn'); await ready(pg);
+  assert.equal(await pg.evaluate(() => v3dDebug.round), false);
+  assert.equal((await pg.textContent('#v3dFlip')).trim(), 'Flip over');
+  await pg.ctx.close();
+});
+
+test('flip turns a round piece inside out', async () => {
+  const pg = await app({ skipHome: false }); await preset(pg, 'Hat', 'Striped beanie');
+  await pg.click('#view3dBtn'); await ready(pg); await pg.waitForTimeout(300);
+  assert.equal((await pg.textContent('#v3dFlip')).trim(), 'Turn inside out');
+  const a = await hash(pg);
+  await pg.click('#v3dFlip'); await pg.waitForTimeout(300);
+  assert.equal(await pg.evaluate(() => v3dDebug.insideOut), true);
+  assert.notEqual(await hash(pg), a);
+  await pg.click('#v3dFlip'); await pg.waitForTimeout(300);
+  assert.equal(await pg.evaluate(() => v3dDebug.insideOut), false);
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});
+
+test('a tall round piece shows whole, without the along-the-length slider', async () => {
+  const pg = await app({ skipHome: false }); await preset(pg, 'Mittens', 'Striped cuff mittens');
+  await pg.click('#view3dBtn'); await ready(pg);
+  assert.equal(await pg.isVisible('#v3dAlong'), false);
+  await pg.ctx.close();
+});

@@ -15,6 +15,7 @@ Scripts, in load order (classic scripts sharing globals)
 - `js/yarns.js` — yarn shelf and yarn colours: `addYarn`/`updateYarn`/`deleteYarn`, `mergeYarns`, `linkSwatch`/`unlinkSwatch`, `displayColour`, `paintCell` (solid, multicolour speckle, high contrast), `renderYarns`, "Add a yarn I bought" flow (`byQuery`, `readYarnPhoto`), helper address (`stitchchart:helper`).
 - `js/yarn-colours.js` — colour maths and photo reading: `srgbToLab`, `deltaE00`, `extractYarnColours`.
 - `js/stitch-texture.js` — 3D stitch textures: `buildTextures` (front/back tiles ≤4096 px, each with a `bump` map), `defaultKnitType`, `stitchSprites` (one shading stencil per stitch size), `drawKnitStitch` (two plump legs meeting at the bottom in a V, thin groove; drawn in a 1×1 box stretched to the gauge), `drawPurlStitch`, `fastTile` (stitches < 6 px, no bump).
+- `js/joins.js` — joins on pieces knit in the round, worked out from the cells (never stored): `joinEdges` (stitch edges beside a no-stitch gap, plus the chart's left and right edges), `drawJoins` (dashed teal `JOIN_COLOR`, called from `draw`, not in print/export).
 - `js/library.js` — folders and patterns list: `renderTree`, `openPattern`/`closePattern`, `deletePattern`, `drawThumb`, gauge/ratio controls, picture list.
 - `js/editor.js` — the chart: `draw`, tools (`setTool`, `flood`, `setCell`), palette (`renderPalette`), select/move, undo (`snap`/`restore`/`pushUndo`/`doUndo`), `resizeGrid`, pointer gestures.
 - `js/pictures.js` — tracing pictures: `setImage`, crop (`openCrop`), fill from picture (`pixelate`, B/W uses darkest/lightest swatch).
@@ -22,7 +23,7 @@ Scripts, in load order (classic scripts sharing globals)
 - `js/backup.js` — backup file and restore (`mergeBackup`), daily snapshots (`restoreSnapshot`).
 - `js/sync.js` — GitHub sync to the private data repo: `syncNow`, `putFile`, token in `stitchchart:ghtoken`.
 - `js/print.js` — print / PDF pages: `printPages`.
-- `js/view3d.js` — 3D view in `#pane3d` above the chart: `open3D`/`close3D` (`v3Open` counter: an open overtaken by a close or newer open while loading does nothing), pixel budget `v3dPpr`/`v3dRowPx` (rows squash down to 1 px on the biggest charts), lost graphics context message and redraw (`webglcontextlost`/`restored` in `make3D`), `buildPiece`, `buildPlatform` (oak turntable + soft shadows), `placeCamera`, `flip3D`, `startGlide` (eases to a stop; off under reduced motion), knit type switch, live refresh via `touchHooks`, follows the open pattern via `patternHooks`, `v3dDebug` for tests.
+- `js/view3d.js` — 3D view in `#pane3d` above the chart: `open3D`/`close3D` (`v3Open` counter: an open overtaken by a close or newer open while loading does nothing), round pieces as a closing tube (`roundRings`: radius per round from its live stitches; `buildTube`; `applyInsideOut`, Flip = "Turn inside out"), pixel budget `v3dPpr`/`v3dRowPx` (rows squash down to 1 px on the biggest charts), lost graphics context message and redraw (`webglcontextlost`/`restored` in `make3D`), `buildPiece`, `buildPlatform` (oak turntable + soft shadows), `placeCamera`, `flip3D`, `startGlide` (eases to a stop; off under reduced motion), knit type switch, live refresh via `touchHooks`, follows the open pattern via `patternHooks`, `v3dDebug` for tests.
 - `js/split.js` — the handle between 3D and chart: `setSplit`/`getSplit` (snaps shut below `MIN_3D_PX` = 96 px), `aria-valuetext` in `layoutSplit`, `showPane3d`, edge tab `#splitTab`, keyboard, remembered in `stitchchart:split`.
 - `js/topmenu.js` — phone top bar (under 600 px): the ⋯ menu `#moreMenu` with 3D view, Print / PDF, Export PNG, Settings (`MORE_ITEMS`, `openMoreMenu`/`closeMoreMenu`); each item clicks the real button and shows only when that button isn't hidden.
 - `js/home.js` — splash (`runSplash`), home screen, 29 presets (`startPreset`, `patternFrom`, shape builders `grid`/`bodyPiece`).
@@ -47,7 +48,8 @@ Yarn search helper (runs on Cloudflare, not on the site)
 | Yarn shelf, linking yarns | `js/yarns.js` `renderYarns`, `linkSwatch` |
 | Add a yarn I bought (search, photo) | `js/yarns.js` `byQuery`, `readYarnPhoto`; `js/yarn-colours.js`; `helper/yarn-helper.js` |
 | Multicolour stitches, high contrast | `js/yarns.js` `paintCell`, `speckleHash`, `view.contrast` |
-| 3D view | `js/view3d.js`; textures `js/stitch-texture.js`; split handle `js/split.js` |
+| Joins on round pieces (chart lines) | `js/joins.js`; drawn in `js/editor.js` `draw` |
+| 3D view | `js/view3d.js` (round pieces: `roundRings`, `buildTube`); textures `js/stitch-texture.js`; split handle `js/split.js` |
 | Backup, restore, snapshots | `js/backup.js` |
 | GitHub sync | `js/sync.js` |
 | Print / PDF | `js/print.js` |
@@ -72,9 +74,10 @@ Yarn search helper (runs on Cloudflare, not on the site)
 - `test/yarn-search.test.js` — the bought-yarn dialog and its messages.
 - `test/render.test.js` — multicolour, high contrast, B/W fill.
 - `test/texture.test.js` — 3D textures front/back, tiling, no-stitch, the V shape (meets at bottom, thin groove, stretches with the gauge), bump maps.
-- `test/view3d.test.js` — 3D opens, flips, big and shaped pieces, live refresh, speed, closing mid-load, the biggest charts' pixel budget, lost graphics context.
+- `test/view3d.test.js` — 3D opens, flips, big and shaped pieces, live refresh, speed, closing mid-load, the biggest charts' pixel budget, lost graphics context, round pieces as a closing tube (hat crown, inside out, mitten without slider).
 - `test/split.test.js` — 3D pane above the chart, handle drag, edges and tab, keyboard, remembered split, pattern switching, phone, tiny pane snaps shut, handle screen-reader label, 3D focus ring.
 - `test/look.test.js` — palette, contrast (incl. High contrast button), button spacing and size, motion (incl. dialog backdrop), no sideways scroll.
 - `test/topmenu.test.js` — phone ⋯ menu: name has room, lists only what's available, items work, closing, arrow keys, touch size, wide screens unchanged.
+- `test/joins.test.js` — round pieces' closing edges, dashed lines on round charts only, none in print/export.
 - `test/map.test.js` — this file stays complete.
 - `test/fixtures/backup-v1.json` — an old backup for restore tests.

@@ -112,6 +112,7 @@ function draw(forExport){
     for(let r=r0;r<=r1+1;r++){ if(((p.rows-r)%p.major===0) || r===0){ const Y = Math.round(r*ch)+0.5; x.moveTo(gx0,Y); x.lineTo(gx1,Y); } }
     x.stroke();
   }
+  if(!forExport) drawJoins(x, p, cw, ch, q0, q1, r0, r1);   // round pieces: where edges and gaps close up
   if(!forExport && layer==='picture' && ir && p.image.visible){ x.save(); x.strokeStyle = col('--accent'); x.lineWidth = 2; x.setLineDash([6,4]); x.strokeRect(ir.x, ir.y, ir.w, ir.h); x.restore(); }
   x.restore();
   if(p.numbers || knit){
