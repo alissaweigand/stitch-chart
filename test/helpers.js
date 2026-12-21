@@ -13,6 +13,14 @@ const PORT = +process.env.TEST_PORT || 8766;
 const THREE_LOCAL = process.env.THREE_PATH || [ROOT, path.join(ROOT, '..', 'vendor')]
   .map(d => path.join(d, 'node_modules', 'three', 'build', 'three.module.min.js'))
   .find(f => fs.existsSync(f)) || path.join(ROOT, 'node_modules', 'three', 'build', 'three.module.min.js');
+// The PDF and photo readers (js/pattern/extract.js), served from node_modules in place of the CDN
+const LIB_URL = /^https:\/\/cdn\.jsdelivr\.net\/npm\/(pdfjs-dist|tesseract\.js|tesseract\.js-core)@[\d.]+\/([^?]*)/;
+const libRoute = r => {
+  const [, name, file] = r.request().url().match(LIB_URL);
+  const f = path.join(ROOT, 'node_modules', name, file);
+  if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: 'not installed' });
+  r.fulfill({ status: 200, contentType: f.endsWith('.wasm') ? 'application/wasm' : 'text/javascript', body: fs.readFileSync(f), headers: { 'Access-Control-Allow-Origin': '*' } });
+};
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
 
 function startServer() {
@@ -62,6 +70,7 @@ async function openApp(opts = {}) {
   const b = await browser();
   const ctx = await b.newContext({ viewport: opts.viewport || { width: 1280, height: 800 }, reducedMotion: opts.reducedMotion || 'no-preference', acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] });
   await ctx.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
+  await ctx.route(LIB_URL, libRoute);
   if (opts.github) await ctx.route('https://api.github.com/**', opts.github.route);
   if (opts.init) await ctx.addInitScript(opts.init.fn, opts.init.arg);
   const page = await ctx.newPage();
