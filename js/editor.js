@@ -123,6 +123,7 @@ function draw(forExport){
   }
   }
   if(!forExport) drawJoins(x, p, cw, ch, q0, q1, r0, r1);   // round pieces: where edges and gaps close up
+  if(mat && !pieceDrag) drawSeams(x, p, cw, ch, q0, q1, r0, r1);   // lettered seams between sweater pieces (hidden while a piece is dragged: they'd lag behind it)
   if(!forExport && layer==='picture' && ir && p.image.visible){ x.save(); x.strokeStyle = col('--accent'); x.lineWidth = 2; x.setLineDash([6,4]); x.strokeRect(ir.x, ir.y, ir.w, ir.h); x.restore(); }
   x.restore();
   if(mat && !knit){ if(p.numbers) drawBoardNumbers(x, p, cw, ch, m, pieceDrag ? null : selPiece, q0, q1, r0, r1); }
