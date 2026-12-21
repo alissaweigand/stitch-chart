@@ -27,19 +27,19 @@ const tealOnLeftEdge = pg => pg.evaluate(() => {
 test('round pieces list their closing edges', async () => {
   const pg = await preset('Hat', 'Simple beanie');
   const r = await pg.evaluate(() => {
-    // the hat is the one piece on the board: its box is where the chart used to be (inside the mat margin)
-    const e = joinEdges(cur), live = (q, r) => cur.cells[r * cur.cols + q] !== NS, b = cur.pieces[0].box;
+    // joinEdges works on a piece view exactly as it did on an old single chart: the view is the hat's own box
+    const v = pieceView(cur, cur.pieces[0]), e = joinEdges(v), live = (q, r) => v.cells[r * v.cols + q] !== NS;
     return {
       allLive: e.every(j => live(j.q, j.r)),
-      leftEveryRow: Array.from({ length: b.h }, (_, r) => e.some(j => j.q === b.q && j.r === b.r + r && j.side === 'left')).every(Boolean),
-      crownInner: e.some(j => j.r < b.r + 22 && (j.side === 'top' || (j.side === 'right' && j.q < b.q + b.w - 1))),
+      leftEveryRow: Array.from({ length: v.rows }, (_, r) => e.some(j => j.q === 0 && j.r === r && j.side === 'left')).every(Boolean),
+      crownInner: e.some(j => j.r < 22 && (j.side === 'top' || (j.side === 'right' && j.q < v.cols - 1))),
       outsideKinds: e.every(j => ['left', 'right', 'top', 'bottom'].includes(j.side)),
     };
   });
   assert.deepEqual(r, { allLive: true, leftEveryRow: true, crownInner: true, outsideKinds: true });
   await pg.ctx.close();
   const flat = await preset('Scarf', 'Simple scarf');
-  assert.deepEqual(await flat.evaluate(() => joinEdges(cur)), []);
+  assert.deepEqual(await flat.evaluate(() => joinEdges(pieceView(cur, cur.pieces[0]))), []);
   await flat.ctx.close();
 });
 
@@ -61,5 +61,21 @@ test('joins stay out of print and export', async () => {
     return n;
   });
   assert.equal(n, 0);
+  await pg.ctx.close();
+});
+
+test('joins follow each round piece on a board with a flat piece beside it', async () => {
+  const pg = await preset('Hat', 'Simple beanie');
+  const r = await pg.evaluate(() => {
+    const hat = cur.pieces[0], I = pieceIsland(cur, hat), before = pieceView(cur, hat);
+    // a flat rectangle to the right of the hat, with its own round flag off
+    const rec = addPiece(cur, {name: 'Rect', kind: 'rectangle', round: false, cols: 10, rows: 10, cells: new Array(100).fill('')}); touch();
+    const hv = pieceView(cur, hat), flat = pieceView(cur, rec);
+    return { flatEdges: joinEdges(flat).length, hatEdges: joinEdges(hv).length, same: joinEdges(before).length === joinEdges(hv).length,
+      flatRound: !!flat.round, I: !!I };
+  });
+  assert.equal(r.flatEdges, 0);
+  assert.ok(r.hatEdges > 0 && r.same);
+  assert.ok(await tealOnLeftEdge(pg) > 3, 'the hat still shows teal dashes');
   await pg.ctx.close();
 });

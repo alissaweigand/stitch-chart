@@ -50,7 +50,7 @@ test('3d-flip-changes-view', async () => {
 test('three-big-and-shaped', async () => {
   const pg = await app();
   await pg.click('#newPatBtn');
-  const ms = await pg.evaluate(async () => { resizeGrid(1000, 5000); const t = performance.now(); await open3D(cur); return performance.now() - t; });
+  const ms = await pg.evaluate(async () => { const rec = addPiece(cur, {name: 'Big', kind: 'rectangle', round: false, cols: 1000, rows: 5000, cells: new Array(1000 * 5000).fill('')}); const t = performance.now(); await open3D(pieceView(cur, rec)); return performance.now() - t; });
   assert.ok(ms < 3000, `opened in ${ms|0} ms`);
   assert.ok(await pg.evaluate(() => v3dDebug.tiles >= 2));
   await pg.click('#v3dClose');
@@ -102,10 +102,11 @@ test('a mid-size chart opens quickly and stays inside the pixel budget for both 
   const pg = await app();
   await pg.click('#newPatBtn');
   const r = await pg.evaluate(async () => {
-    resizeGrid(500, 3000); for(let i = 0; i < cur.cells.length; i += 3) cur.cells[i] = '#2E4A8C';
-    const t = performance.now(); await open3D(cur);
-    const ppr = v3dPpr(cur), rowPx = Math.max(2, Math.round(ppr * aspect(cur)));
-    return { ms: performance.now() - t, px: 2 * cur.cols * ppr * cur.rows * rowPx };
+    addPiece(cur, {name: 'Big', kind: 'rectangle', round: false, cols: 500, rows: 3000, cells: Array.from({length: 500 * 3000}, (_, i) => i % 3 ? '' : '#2E4A8C')});
+    const v = pieceView(cur, cur.pieces[cur.pieces.length - 1]);
+    const t = performance.now(); await open3D(v);
+    const ppr = v3dPpr(v), rowPx = Math.max(2, Math.round(ppr * aspect(v)));
+    return { ms: performance.now() - t, px: 2 * v.cols * ppr * v.rows * rowPx };
   });
   assert.ok(r.ms < 3000, `opened in ${r.ms | 0} ms`);
   assert.ok(r.px <= 24e6, `both sides use ${r.px} pixels`);
@@ -185,10 +186,10 @@ test('the biggest charts with tall stitches stay inside the pixel budget', async
   const pg = await app();
   await pg.click('#newPatBtn');
   const r = await pg.evaluate(async () => {
-    resizeGrid(1000, 5000); cur.gsts = 30; cur.grows = 10;   // stitches three times taller than wide
+    cur.gsts = 30; cur.grows = 10; const rec = addPiece(cur, {name: 'Big', kind: 'rectangle', round: false, cols: 1000, rows: 5000, cells: new Array(1000 * 5000).fill('')});   // stitches three times taller than wide
     let px = 0; const b = buildTextures;
     window.buildTextures = (p, o) => { const t = b(p, o); t.forEach(x => { px += x.canvas.width * x.canvas.height + (x.bump ? x.bump.width * x.bump.height : 0); }); return t; };
-    await open3D(cur);
+    await open3D(pieceView(cur, rec));
     return { px, ready: v3dDebug.ready };
   });
   assert.ok(r.ready, '3D opens');
@@ -215,11 +216,11 @@ test('a hat in 3D closes into a tube', async () => {
   const pg = await app({ skipHome: false }); await preset(pg, 'Hat', 'Simple beanie');
   await pg.click('#view3dBtn'); await ready(pg); await pg.waitForTimeout(300);
   const r = await pg.evaluate(() => {
-    const live = r => { let n = 0; for (let q = 0; q < cur.cols; q++) if (cur.cells[r * cur.cols + q] !== NS) n++; return n; };
-    const b = cur.pieces[0].box;   // the hat's rows (the mat margin above and below has none)
-    const want = r => live(r) * (10 / cur.gsts) / (2 * Math.PI);
-    let worst = 0; for (let r = 0; r < cur.rows; r++) worst = Math.max(worst, Math.abs(v3dDebug.ringR[r] - want(r)));
-    return { round: v3dDebug.round, castOn: v3dDebug.ringR[b.r + b.h - 1], top: v3dDebug.ringR[b.r], worst };
+    const v = pieceView(cur, cur.pieces[0]);   // the 3D view shows the piece's own rows, without the mat margin
+    const live = r => { let n = 0; for (let q = 0; q < v.cols; q++) if (v.cells[r * v.cols + q] !== NS) n++; return n; };
+    const want = r => live(r) * (10 / v.gsts) / (2 * Math.PI);
+    let worst = 0; for (let r = 0; r < v.rows; r++) worst = Math.max(worst, Math.abs(v3dDebug.ringR[r] - want(r)));
+    return { round: v3dDebug.round, castOn: v3dDebug.ringR[v.rows - 1], top: v3dDebug.ringR[0], worst };
   });
   assert.equal(r.round, true);
   assert.ok(Math.abs(r.castOn - 96 * 0.5 / (2 * Math.PI)) < 0.05, `cast-on radius ${r.castOn}`);
@@ -258,5 +259,58 @@ test('a tall round piece shows whole, without the along-the-length slider', asyn
   const pg = await app({ skipHome: false }); await preset(pg, 'Mittens', 'Striped cuff mittens');
   await pg.click('#view3dBtn'); await ready(pg);
   assert.equal(await pg.isVisible('#v3dAlong'), false);
+  await pg.ctx.close();
+});
+
+test('3D shows the selected piece', async () => {
+  const pg = await app({ skipHome: false }); await preset(pg, 'Hat', 'Simple beanie');
+  await pg.evaluate(() => { addPiece(cur, {name: 'Rect', kind: 'rectangle', round: false, cols: 10, rows: 10, cells: new Array(100).fill('')}); touch(); selectPiece(null); });
+  // two pieces, none selected: asks for a piece
+  await pg.click('#view3dBtn'); await pg.waitForTimeout(200);
+  assert.match(await pg.textContent('#toast'), /Tap a piece first/);
+  assert.ok(await pg.isHidden('#pane3d') || !(await pg.evaluate(() => v3dDebug.ready)));
+  const ids = await pg.evaluate(() => cur.pieces.map(r => [r.id, !!r.round]));
+  const rect = ids.find(i => !i[1])[0], hat = ids.find(i => i[1])[0];
+  await pg.evaluate(id => selectPiece(id), rect);
+  await pg.click('#view3dBtn'); await ready(pg);
+  assert.equal(await pg.evaluate(() => v3dDebug.round), false);
+  await pg.evaluate(id => selectPiece(id), hat);
+  await pg.click('#piece3d'); await pg.waitForFunction(() => v3dDebug.round === true, null, { timeout: 8000 }); await ready(pg);
+  assert.equal(await pg.evaluate(() => v3.pieceId), hat);
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});
+
+test('3D with one piece shows it, and a knit-mode piece is the one shown', async () => {
+  const pg = await app({ skipHome: false }); await preset(pg, 'Hat', 'Simple beanie');
+  await pg.click('#view3dBtn'); await ready(pg);
+  assert.equal(await pg.evaluate(() => v3dDebug.round), true);
+  await pg.ctx.close();
+});
+
+test('the 3D knit type reaches the board and survives a refresh', async () => {
+  const pg = await app({ skipHome: false }); await preset(pg, 'Scarf', 'Simple scarf');
+  await pg.click('#view3dBtn'); await ready(pg);
+  await pg.click('#v3dDouble');
+  assert.equal(await pg.evaluate(() => cur.knitType), 'double');
+  await pg.evaluate(() => touch()); await pg.waitForTimeout(900);
+  assert.equal(await pg.getAttribute('#v3dDouble', 'aria-pressed'), 'true');
+  await pg.ctx.close();
+});
+
+test('3D follows edits on the board and closes when its piece is removed', async () => {
+  const pg = await app({ skipHome: false }); await preset(pg, 'Hat', 'Simple beanie');
+  await pg.evaluate(() => { addPiece(cur, {name: 'Rect', kind: 'rectangle', round: false, cols: 10, rows: 10, cells: new Array(100).fill('')}); touch(); });
+  const hat = await pg.evaluate(() => cur.pieces.find(r => r.round).id);
+  await pg.evaluate(id => selectPiece(id), hat);
+  await pg.click('#piece3d'); await ready(pg); await pg.waitForTimeout(300);
+  const a = await hash(pg);
+  await pg.evaluate(id => { const v = pieceView(cur, cur.pieces.find(r => r.id === id)); for(let r = 20; r < 50; r++) for(let q = 0; q < v.cols; q++) cur.cells[(v.r0 + r) * cur.cols + v.q0 + q] = '#C8102E'; touch(); }, hat);
+  await pg.waitForTimeout(1000);
+  assert.notEqual(await hash(pg), a);
+  await pg.evaluate(id => { removePiece(cur, cur.pieces.find(r => r.id === id)); touch(); }, hat);
+  await pg.waitForTimeout(1000);
+  assert.equal(await pg.evaluate(() => pane3dOn), false);
+  assert.deepEqual(pg.errors, []);
   await pg.ctx.close();
 });

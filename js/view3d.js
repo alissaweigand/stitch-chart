@@ -46,7 +46,22 @@ function roundRings(p){
   return {R, y, ringR, H: y[0], maxR: Math.max(0.5, ...R)};
 }
 
+// Which piece the 3D button shows: the knitted piece (cur is its view), else the selected one, else the only one.
+// Returns a piece view, or null after asking for a piece. A view passed in is used as it is.
+function view3dTarget(p, rec){
+  if(p.board) return p;
+  rec = rec || selRec() || (p.pieces && p.pieces.length === 1 ? p.pieces[0] : null);
+  const v = rec && pieceView(p, rec);
+  if(!v) toast(PICK_MSG);
+  return v;
+}
+function show3D(rec){
+  if(!cur) return;
+  const v = view3dTarget(cur, rec); if(v) open3D(v);
+}
+
 async function open3D(p){
+  if(!p.board && p.pieces){ p = view3dTarget(p); if(!p) return; }   // a whole board: pick its piece
   const my = ++v3Open, stale = () => my !== v3Open || !pane3dOn;
   $('v3dName').textContent = p.name || '';
   v3dDebug.ready = false;
@@ -62,7 +77,7 @@ async function open3D(p){
     try { v3 = make3D(THREE); }
     catch(e){ $('v3dWait').textContent = "This device can't show 3D. The chart still works as usual."; return; }
   }
-  v3.p = p; v3.dims = null; v3.insideOut = false;
+  v3.p = p; v3.pieceId = p.piece ? p.piece.id : null; v3.dims = null; v3.insideOut = false;
   $('v3dFlip').textContent = p.round ? 'Turn inside out' : 'Flip over';
   const {W, L} = pieceSize(p);
   // how much of the piece fits on screen at once: all of it, or a stretch about two widths long
@@ -272,7 +287,7 @@ function setKnitButtons(){
 }
 function setKnitType(t){
   if(!v3 || defaultKnitType(v3.p) === t && v3.p.knitType) return;
-  v3.p.knitType = t; touch(); clearTimeout(v3Timer);
+  (v3.p.board || v3.p).knitType = t; touch(); clearTimeout(v3Timer);
   setKnitButtons(); buildPiece(); v3.render();
 }
 
@@ -285,9 +300,17 @@ function close3D(){
 
 // follow edits while the view is open
 touchHooks.push(() => {
-  if(!v3 || !v3.piece || !pane3dOn || v3.p !== cur) return;
+  const b = cur && (cur.board || cur);
+  if(!v3 || !v3.piece || !pane3dOn || !b || v3.p.board !== b) return;
   clearTimeout(v3Timer);
-  v3Timer = setTimeout(() => { if(v3.piece && pane3dOn){ buildPiece(); setKnitButtons(); v3.render(); } }, 400);
+  v3Timer = setTimeout(() => {
+    if(!v3.piece || !pane3dOn) return;
+    // rebuild the view from the board as it is now; its piece may have been removed (or undone away)
+    const rec = (b.pieces || []).find(r => r.id === v3.pieceId), v = rec && pieceView(b, rec);
+    if(!v){ close3D(); return; }
+    v3.p = v; v3.dims = null; $('v3dName').textContent = v.name || ''; $('v3dFlip').textContent = v.round ? 'Turn inside out' : 'Flip over';
+    buildPiece(); setKnitButtons(); v3.render();
+  }, 400);
 });
 
 /* ---------- turning and zooming ---------- */
@@ -325,10 +348,12 @@ touchHooks.push(() => {
   });
 })();
 
-$('view3dBtn').onclick = () => { if(cur) open3D(cur); };
+$('view3dBtn').onclick = () => show3D();
+$('piece3d').onclick = () => show3D(selRec());
 $('v3dClose').onclick = close3D;
 // the pane follows whichever pattern is open
-patternHooks.push(p => { if(!pane3dOn) return; if(p) open3D(p); else close3D(); });
+// a board with no clear piece (several, none chosen) has nothing to show: close rather than ask
+patternHooks.push(p => { if(!pane3dOn) return; if(p && p.pieces && p.pieces.length === 1) open3D(p); else close3D(); });
 $('v3dFlip').onclick = () => { if(v3 && v3.piece) flip3D(); };
 $('v3dDouble').onclick = () => setKnitType('double');
 $('v3dSingle').onclick = () => setKnitType('single');
