@@ -6,17 +6,19 @@ let selPiece = null;   // id of the selected piece record, or null (set by the P
 let pieceDrag = null;  // while a piece is being dragged: {id, dq, dr, ...}. Nothing is stored until the drop.
 
 // Which island is on cell (q, r), with the dragged piece shown at its offset and its old spot as mat.
-// Returns {occ, isl}: occ(q, r) -> island index or -1; isl the islands (the dragged one's box shifted).
+// Returns {occ, isl}: occ(q, r) -> island index, -2 for a stitch no cached island owns yet, or -1 for mat;
+// isl the islands (the dragged one's box shifted). Whether a cell is a stitch is read from the live cells, so a
+// Shape stroke shows while it is still being dragged; the island cache is only rebuilt when the stroke ends.
 function occupancy(p, c){
-  const C = p.cols, R = p.rows, owner = c.owner, dk = pieceDrag ? c.ids.indexOf(pieceDrag.id) : -1;
-  if(dk<0) return {dk, occ:(q, r) => q<0 || r<0 || q>=C || r>=R ? -1 : owner[r*C+q], isl:c.islands};
+  const C = p.cols, R = p.rows, cells = p.cells, fresh = c.owner.length===C*R, owner = fresh ? c.owner : new Int32Array(C*R).fill(-1), dk = pieceDrag && fresh ? c.ids.indexOf(pieceDrag.id) : -1;
+  if(dk<0) return {dk, occ:(q, r) => { if(q<0 || r<0 || q>=C || r>=R) return -1; const i = r*C+q; return cells[i]===NS ? -1 : owner[i]>=0 ? owner[i] : -2; }, isl:c.islands};
   const dq = pieceDrag.dq, dr = pieceDrag.dr, I = c.islands[dk];
   const isl = c.islands.map((J, i) => i===dk ? Object.assign({}, J, {q0:J.q0+dq, q1:J.q1+dq, r0:J.r0+dr, r1:J.r1+dr}) : J);
   const occ = (q, r) => {
     const sq = q-dq, sr = r-dr;
     if(sq>=0 && sr>=0 && sq<C && sr<R && owner[sr*C+sq]===dk) return dk;
     if(q<0 || r<0 || q>=C || r>=R) return -1;
-    const o = owner[r*C+q]; return o===dk ? -1 : o;
+    const i = r*C+q; if(cells[i]===NS) return -1; const o = owner[i]; return o===dk ? -1 : o>=0 ? o : -2;
   };
   return {dk, occ, isl};
 }
@@ -49,7 +51,7 @@ function drawPieceDecor(x, p, cw, ch, selId, q0=0, q1=p.cols-1, r0=0, r1=p.rows-
   for(let r=r0; r<=r1; r++){
     let s = -1;
     for(let q=q0; q<=q1+1; q++){
-      const on = q<=q1 && occ(q,r)>=0;
+      const on = q<=q1 && occ(q,r)!==-1;
       if(on && s<0) s = q;
       else if(!on && s>=0){ x.rect(s*cw, r*ch, (q-s)*cw, ch); s = -1; }
     }
@@ -101,12 +103,12 @@ function drawPieceGrid(x, p, cw, ch, q0, q1, r0, r1, minorColor, majorColor){
   const minor = new Path2D(), major = new Path2D();
   for(let r=r0; r<=r1+1; r++) for(let q=q0; q<=q1+1; q++){
     const here = q<=q1 && r<=r1 ? at(q,r) : -1, left = r<=r1 ? at(q-1,r) : -1, up = q<=q1 ? at(q,r-1) : -1;
-    if(here>=0 || up>=0){   // the edge above cell (q, r)
-      const I = isl[here>=0 ? here : up], P = M>0 && (r===I.r0 || (I.r1+1-r)%M===0) ? major : minor, Y = Math.round(r*ch)+0.5;
+    if(here!==-1 || up!==-1){   // the edge above cell (q, r)
+      const I = isl[here>=0 ? here : up], P = I && M>0 && (r===I.r0 || (I.r1+1-r)%M===0) ? major : minor, Y = Math.round(r*ch)+0.5;
       P.moveTo(Math.round(q*cw), Y); P.lineTo(Math.round((q+1)*cw), Y);
     }
-    if(here>=0 || left>=0){   // the edge left of cell (q, r)
-      const I = isl[here>=0 ? here : left], P = M>0 && (q===I.q0 || (I.q1+1-q)%M===0) ? major : minor, X = Math.round(q*cw)+0.5;
+    if(here!==-1 || left!==-1){   // the edge left of cell (q, r)
+      const I = isl[here>=0 ? here : left], P = I && M>0 && (q===I.q0 || (I.q1+1-q)%M===0) ? major : minor, X = Math.round(q*cw)+0.5;
       P.moveTo(X, Math.round(r*ch)); P.lineTo(X, Math.round((r+1)*ch));
     }
   }

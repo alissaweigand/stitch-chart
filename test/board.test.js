@@ -228,3 +228,63 @@ test('speed: a 30-cell stroke on the sweater board is under 50 ms of script', as
   assert.ok(med < 50, 'median ' + med.toFixed(1) + ' ms');
   await pg.ctx.close();
 });
+
+// ---- fix wave after the whole-branch review ----
+function twoIslands() {
+  const cols = 20, rows = 10, cells = new Array(cols * rows).fill('');
+  for (let r = 0; r < rows; r++) cells[r * cols + 12] = '-';
+  return oldPattern({ id: 'fw1', name: 'Fix wave', cols, rows, cells });
+}
+
+test('undo takes back the stroke but keeps names and knitting progress', async () => {
+  const pg = await appWith(twoIslands());
+  await pg.click('[data-tool=paint]');
+  const a = await cellPoint(pg, 15, 15); await pg.mouse.click(a.x, a.y);
+  assert.notEqual(await cellAtBoard(pg, 15, 15), '');
+  await pg.evaluate(() => { cur.pieces[0].name = 'Renamed'; cur.pieces[0].knit = { row: 6, done: { 1: 1, 2: 1 } }; cur.pieces[0].round = true; cur.pieces[0].note = 'n'; });
+  await pg.click('#undoBtn');
+  assert.equal(await cellAtBoard(pg, 15, 15), '', 'the stroke is gone');
+  const r = (await piecesOf(pg))[0];
+  assert.equal(r.name, 'Renamed'); assert.equal(r.knit.row, 6); assert.equal(r.round, true); assert.equal(r.note, 'n');
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});
+
+test('undoing a Remove brings the piece back with its name', async () => {
+  const pg = await appWith(twoIslands());
+  await pg.evaluate(() => { cur.pieces[1].name = 'Sleeve'; cur.pieces[1].knit = { row: 3, done: {} }; pieceEdit(() => { removePiece(cur, cur.pieces[1]); return true; }); });
+  assert.equal((await piecesOf(pg)).length, 1);
+  await pg.click('#undoBtn');
+  const recs = await piecesOf(pg);
+  assert.equal(recs.length, 2);
+  assert.equal(recs[1].name, 'Sleeve'); assert.equal(recs[1].knit.row, 3);
+  await pg.ctx.close();
+});
+
+test('zooming never re-floods the board; a stroke still updates the pieces', async () => {
+  const pg = await appWith(twoIslands());
+  await pg.evaluate(() => { window.__floods = 0; const f = findIslands; findIslands = p => { window.__floods++; return f(p); }; });
+  const zooms = await pg.evaluate(() => { const seen = new Set(); for (let i = 0; i < 20; i++) { zoomChartAt(i % 2 ? 1 / 1.3 : 1.3, 300, 300); seen.add(cur.zoom); } return seen.size; });
+  assert.ok(zooms > 1, 'the zoom really changed');
+  assert.equal(await pg.evaluate(() => window.__floods), 0, 'no flood on zoom');
+  await pg.click('[data-tool=shape]');
+  const a = await cellPoint(pg, 3, 3); await pg.mouse.click(a.x, a.y);
+  assert.equal((await piecesOf(pg)).length, 3, 'the carve made a third piece');
+  assert.ok(await pg.evaluate(() => window.__floods) > 0, 'a stroke re-floods');
+  await pg.ctx.close();
+});
+
+test('a Shape stroke that grows a piece into the margin gets its mat border back', async () => {
+  const pg = await appWith(oldPattern({ id: 'fw2', name: 'Grow', cols: 20, rows: 10 }));
+  const before = await pg.evaluate(() => ({ cols: cur.cols, left: cur.pieces[0].box.q }));
+  assert.equal(before.left, 12);
+  await pg.click('[data-tool=shape]');
+  const a = await cellPoint(pg, 11, 16), b = await cellPoint(pg, 8, 16);
+  await pg.mouse.move(a.x, a.y); await pg.mouse.down(); await pg.mouse.move(b.x, b.y, { steps: 6 }); await pg.mouse.up();
+  const s = await pg.evaluate(() => { let min = cur.cols; cur.cells.forEach((c, i) => { if (c !== NS && i % cur.cols < min) min = i % cur.cols; }); return { min, cols: cur.cols, n: cur.pieces.length }; });
+  assert.equal(s.n, 1);
+  assert.equal(s.min, 12, 'twelve cells of mat on the left again');
+  assert.equal(s.cols, before.cols + 4);
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});

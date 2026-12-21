@@ -134,3 +134,14 @@ test('closing while knitting', async () => {
   assert.deepEqual(pg.errors, []);
   await pg.ctx.close();
 });
+
+test('renaming the pattern while knitting is kept', async () => {
+  const pg = await appWith([twoPieces()]);
+  await pick(pg, 1); await knitIt(pg);
+  await pg.evaluate(() => { $('patName').value = 'New name'; $('patName').onchange(); });
+  await pg.click('#knitBack');
+  const s = await pg.evaluate(() => ({ board: !cur.board, name: cur.name, stored: store.patterns.find(p => p.id === 'bk1').name }));
+  assert.equal(s.board, true); assert.equal(s.name, 'New name'); assert.equal(s.stored, 'New name');
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});

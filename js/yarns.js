@@ -60,8 +60,8 @@ function linkSwatch(p, slot, yarnId){
   const old = p.palette[slot], tok = yarnToken(yarnId);
   const design = isYarn(old) ? (yarnOf(p, old) || {}).design || mixHex(y.colours) : old;
   p.cells = p.cells.map(c => c === old ? tok : c);
-  p.yarns = p.yarns || {};
-  p.yarns[yarnId] = {name: y.name, colours: y.colours, design};
+  const b = p.board || p; b.yarns = b.yarns || {};   // on a piece view the board owns the yarns
+  b.yarns[yarnId] = {name: y.name, colours: y.colours, design};
   p.palette[slot] = tok; p.updated = Date.now();
 }
 function unlinkSwatch(p, slot){

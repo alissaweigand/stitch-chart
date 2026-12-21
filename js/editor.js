@@ -159,7 +159,18 @@ function cellAt(ev){
   if(q<0||r<0||q>=cur.cols||r>=cur.rows) return null; return {q,r};
 }
 function snap(){ return {cells:cur.cells.slice(), cols:cur.cols, rows:cur.rows, pieces:JSON.parse(JSON.stringify(cur.pieces||[])), pos:cur.images.map(I => [I.id, I.x, I.y]), palette:cur.palette.slice(), yarns:JSON.parse(JSON.stringify(cur.yarns || {}))}; }
-function restore(s){ cur.cells = s.cells; cur.cols = s.cols; cur.rows = s.rows; if(s.pieces){ cur.pieces = JSON.parse(JSON.stringify(s.pieces)); forgetIslands(cur); refreshPieces(cur); } if(s.palette){ cur.palette = s.palette; cur.yarns = s.yarns; renderPalette(); } (s.pos||[]).forEach(([id,x,y]) => { const I = cur.images.find(i => i.id===id); if(I && x!=null){ I.x = x; I.y = y; } }); syncPieceFields(); }
+// Undo takes back cells and which pieces exist, never a name, knitting progress, round/flat or note: those
+// stay as they are now for every record that still exists. A record that was removed comes back as it was.
+const LIVE_FIELDS = ['name', 'knit', 'round', 'note', 'arm'];
+function keepLiveFields(snapRecs, liveRecs){
+  const live = new Map((liveRecs || []).map(r => [r.id, r]));
+  return snapRecs.map(r => {
+    const o = JSON.parse(JSON.stringify(r)), l = live.get(r.id);
+    if(l) for(const k of LIVE_FIELDS){ if(l[k]===undefined) delete o[k]; else o[k] = l[k]; }
+    return o;
+  });
+}
+function restore(s){ cur.cells = s.cells; cur.cols = s.cols; cur.rows = s.rows; if(s.pieces){ cur.pieces = keepLiveFields(s.pieces, cur.pieces); forgetIslands(cur); refreshPieces(cur); } if(s.palette){ cur.palette = s.palette; cur.yarns = s.yarns; renderPalette(); } (s.pos||[]).forEach(([id,x,y]) => { const I = cur.images.find(i => i.id===id); if(I && x!=null){ I.x = x; I.y = y; } }); syncPieceFields(); }
 function pushUndo(){ undo.push(snap()); const lim = Math.max(8, Math.min(60, Math.floor(4e6/(cur.cols*cur.rows)))); while(undo.length>lim) undo.shift(); redo = []; }
 function setCell(q,r,val){ const i = r*cur.cols+q; if(cur.cells[i]===NS && tool!=='shape') return false; if(cur.cells[i]!==val){ cur.cells[i]=val; return true; } return false; }
 function flood(q,r,val){
@@ -306,14 +317,16 @@ let lastCell = null, carveIds = null;
 // A Shape stroke that cut or filled the mat into new islands: select the biggest new piece and say so.
 // The board pads itself after piece edits, so a piece made inside the margin gets its margin back
 // (painting anywhere else never resizes the board).
-function announceCarve(){
+function announceCarve(changed){
   const ids = carveIds; carveIds = null;
-  if(!ids || !cur || !cur.pieces) return;
+  if(!ids || !changed || !cur || !cur.pieces) return;
+  // Every Shape stroke that changed cells gets its mat border back (a piece grown or cut at the edge too).
+  const cols = cur.cols, rows = cur.rows, sh = padBoard(cur);
+  if(sel && (sh.dq || sh.dr)){ sel.x += sh.dq; sel.y += sh.dr; }
+  if(sh.dq || sh.dr || cur.cols!==cols || cur.rows!==rows){ draw(); touch(); }
   const fresh = cur.pieces.filter(r => !ids.has(r.id)); if(!fresh.length) return;
   const sz = rec => { const I = pieceIsland(cur, rec); return I ? I.n : 0; };
   const best = fresh.reduce((a, b) => sz(b) > sz(a) ? b : a);
-  const sh = padBoard(cur);
-  if(sel && (sh.dq || sh.dr)){ sel.x += sh.dq; sel.y += sh.dr; }
   selectPiece(best.id); toast('New piece: ' + best.name);
 }
 const endStroke = ev => {
@@ -326,7 +339,7 @@ const endStroke = ev => {
     selDrag = null; draw();
   }
   if(ptrs.has(ev.pointerId)){ ptrs.delete(ev.pointerId); startGesture(); syncImageControls(); touch(); }
-  if(painting){ painting=false; if(!strokeChanged) undo.pop(); touch(); announceCarve(); renderTree(); }
+  if(painting){ painting=false; if(!strokeChanged) undo.pop(); touch(); announceCarve(strokeChanged); renderTree(); }
 };
 cv.addEventListener('pointerup', endStroke); cv.addEventListener('pointercancel', endStroke);
 cv.addEventListener('contextmenu', e => e.preventDefault());
@@ -381,40 +394,17 @@ document.addEventListener('keydown', ev => {
 document.querySelectorAll('.tools button[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
 $('layerBtn').onclick = () => { if(!cur || !cur.image){ toast('Add a picture first.'); return; } setLayer(layer==='picture' ? 'stitches' : 'picture'); };
 
-/* ---------- resize grid ---------- */
-function resizeGrid(nc, nr){
-  nc = Math.max(1, Math.min(1000, nc|0)); nr = Math.max(1, Math.min(5000, nr|0));
-  if(nc===cur.cols && nr===cur.rows) return;
-  pushUndo();
-  const old = cur.cells, oc = cur.cols, or = cur.rows, nw = new Array(nc*nr).fill(NS);   // on a board everything but a stitch is mat
-  // Treat everything drawn as one piece: find its bounding box, keep that box where it was
-  // (relative to the chart), and if the new edge would cut into it, slide the whole thing away from that edge.
-  let x0=oc, y0=or, x1=-1, y1=-1;
-  for(let r=0;r<or;r++) for(let q=0;q<oc;q++) if(old[r*oc+q]!==NS){ if(q<x0)x0=q; if(q>x1)x1=q; if(r<y0)y0=r; if(r>y1)y1=r; }
-  let dx=0, dy=0;
-  if(x1>=0){
-    const place = (start, size, oldN, newN) => {
-      let s = Math.round(((start+size/2)/oldN)*newN - size/2);
-      return size<=newN ? Math.max(0, Math.min(newN-size, s)) : Math.round((newN-size)/2);
-    };
-    dx = place(x0, x1-x0+1, oc, nc) - x0; dy = place(y0, y1-y0+1, or, nr) - y0;
-    for(let r=y0;r<=y1;r++) for(let q=x0;q<=x1;q++){ const v = old[r*oc+q]; if(v===NS) continue; const nq=q+dx, nq2=r+dy; if(nq>=0 && nq<nc && nq2>=0 && nq2<nr) nw[nq2*nc+nq] = v; }
-  }
-  cur.images.forEach(I => { if(I.w!=null){ I.x += dx; I.y += dy*aspect(cur); } }); // pictures ride along with the drawing
-  cur.cells = nw; cur.cols = nc; cur.rows = nr; draw(); touch(); renderTree();
-}
-
 /* ---------- side controls ---------- */
 $('zoom').oninput = () => { cur.zoom = +$('zoom').value; syncControls(); draw(); touch(); };
 $('cellWpx').onchange = () => { cur.zoom = Math.max(2, Math.min(80, +$('cellWpx').value || cur.zoom)); syncControls(); draw(); touch(); };
-$('cellHpx').onchange = () => { const h = Math.max(1, +$('cellHpx').value || 1); cur.grows = +(cur.gsts * cur.zoom / h).toFixed(2); cur.preset = 'custom'; syncControls(); draw(); touch(); };
-$('preset').onchange = () => { const v = $('preset').value; cur.preset = v; if(PRESETS[v]){ [cur.gsts, cur.grows] = PRESETS[v]; $('gsts').value = cur.gsts; $('grows').value = cur.grows; } updateRatioInfo(); draw(); touch(); };
-const gaugeChange = () => { cur.gsts = Math.max(1, +$('gsts').value||1); cur.grows = Math.max(1, +$('grows').value||1); cur.preset = 'custom'; $('preset').value = 'custom'; updateRatioInfo(); draw(); touch(); };
+$('cellHpx').onchange = () => { const h = Math.max(1, +$('cellHpx').value || 1), b = cur.board || cur; b.grows = +(b.gsts * b.zoom / h).toFixed(2); b.preset = 'custom'; syncControls(); draw(); touch(); };
+$('preset').onchange = () => { const v = $('preset').value, b = cur.board || cur; b.preset = v; if(PRESETS[v]){ [b.gsts, b.grows] = PRESETS[v]; $('gsts').value = b.gsts; $('grows').value = b.grows; } updateRatioInfo(); draw(); touch(); };
+const gaugeChange = () => { const b = cur.board || cur; b.gsts = Math.max(1, +$('gsts').value||1); b.grows = Math.max(1, +$('grows').value||1); b.preset = 'custom'; $('preset').value = 'custom'; updateRatioInfo(); draw(); touch(); };
 $('gsts').onchange = gaugeChange; $('grows').onchange = gaugeChange;
-$('major').onchange = () => { cur.major = +$('major').value; draw(); touch(); };
-$('numbers').onchange = () => { cur.numbers = $('numbers').checked; draw(); touch(); };
-$('patName').onchange = () => { cur.name = $('patName').value.trim() || 'Untitled pattern'; $('patName').value = cur.name; touch(); renderTree(); };
-$('moveTo').onchange = () => { cur.folderId = $('moveTo').value || null; const f = store.folders.find(x=>x.id===cur.folderId); $('crumb').textContent = (f?f.name:'Unfiled')+' /'; touch(); renderTree(); };
+$('major').onchange = () => { (cur.board || cur).major = +$('major').value; draw(); touch(); };
+$('numbers').onchange = () => { (cur.board || cur).numbers = $('numbers').checked; draw(); touch(); };
+$('patName').onchange = () => { const b = cur.board || cur; b.name = $('patName').value.trim() || 'Untitled pattern'; $('patName').value = b.name; touch(); renderTree(); };
+$('moveTo').onchange = () => { const b = cur.board || cur; b.folderId = $('moveTo').value || null; const f = store.folders.find(x=>x.id===b.folderId); $('crumb').textContent = (f?f.name:'Unfiled')+' /'; touch(); renderTree(); };
 $('dupBtn').onclick = () => { const c = JSON.parse(JSON.stringify(cur)); c.id = uid(); c.name = cur.name + ' copy'; c.updated = Date.now(); store.patterns.push(c); save(); openPattern(c); };
 $('clearBtn').onclick = () => confirm2('Clear every stitch in this chart?', () => { pushUndo(); cur.cells = cur.cells.map(c => c===NS ? NS : ''); draw(); touch(); renderTree(); }, 'Clear');
 $('delBtn').onclick = () => deletePattern(cur);

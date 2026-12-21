@@ -76,8 +76,17 @@ function ensurePieces(p){
 // After edits: records follow the cells they owned before the edit.
 function refreshPieces(p){
   if(!p || !Array.isArray(p.pieces)) return;
-  const isl = findIslands(p), old = islandCache.get(p);
-  if(!old || old.cols!==p.cols || old.rows!==p.rows || old.ids.some(id => !p.pieces.some(r => r.id===id))){ matchByBox(p, isl); return; }
+  const old = islandCache.get(p);
+  if(!old || old.cols!==p.cols || old.rows!==p.rows || old.ids.some(id => !p.pieces.some(r => r.id===id))){ matchByBox(p, findIslands(p)); return; }
+  // Only the stitch/mat pattern decides the islands, so when no cell changed between stitch and mat nothing needs
+  // working out (every zoom frame and name edit comes through here). Checked against the cached owners each time,
+  // so no edit can slip past it the way a forgotten version bump would.
+  if(old.owner.length===p.cells.length){
+    let same = true; const ow = old.owner, cs = p.cells;
+    for(let i=0, n = cs.length; i<n; i++) if((ow[i]>=0) !== (cs[i]!==NS)){ same = false; break; }
+    if(same) return;
+  }
+  const isl = findIslands(p);
   const byId = new Map(p.pieces.map(r => [r.id, r])), counts = isl.islands.map(() => new Map()), N = p.cols*p.rows;
   for(let i=0; i<N; i++){
     const a = isl.owner[i]; if(a<0) continue; const b = old.owner[i]; if(b<0) continue;

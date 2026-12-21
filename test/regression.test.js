@@ -128,3 +128,18 @@ test('presets: round hat crown gaps, Shape tool, whole sweater board', async () 
   assert.deepEqual(pg.errors, []);
   await pg.ctx.close();
 });
+
+test('a snapshot that differs only in a piece\u2019s knitting progress can be restored', async () => {
+  const pg = await openApp({ skipHome: true });
+  await pg.click('#newPatBtn'); await pg.waitForTimeout(300);
+  const r = await pg.evaluate(async () => {
+    const text = JSON.stringify(serialized(false)), o = JSON.parse(text);
+    o.patterns.forEach(p => { if (p.id === cur.id) p.pieces[0].knit = { row: 7, done: {} }; });
+    await idb.put('snap:2026-01-01', JSON.stringify(o));
+    const n = store.patterns.length; await restoreSnapshot('2026-01-01');
+    return { n, after: store.patterns.length };
+  });
+  assert.equal(r.after, r.n + 1);
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});

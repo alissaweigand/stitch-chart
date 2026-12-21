@@ -87,7 +87,7 @@ async function restoreSnapshot(day){
   s.patterns.forEach(p => {
     if(!p || !p.packed) return;
     const now = store.patterns.find(x => x.id===p.id);
-    if(now && JSON.stringify(packCells(now.cells))===JSON.stringify(p.packed) && JSON.stringify(now.knit||null)===JSON.stringify(p.knit||null)) return;
+    if(now && JSON.stringify(packCells(now.cells))===JSON.stringify(p.packed) && JSON.stringify(now.knit||null)===JSON.stringify(p.knit||null) && JSON.stringify(now.pieces||null)===JSON.stringify(p.pieces||null)) return;
     p.cells = unpackCells(p.packed, p.cols*p.rows); delete p.packed;
     p.id = uid(); p.name = `${p.name} (${label})`; p.updated = Date.now();
     if(p.folderId && !store.folders.some(f => f.id===p.folderId)) p.folderId = null;

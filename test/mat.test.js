@@ -112,3 +112,15 @@ test('numbers: cm on the margins, the selected piece counts its own rows', async
   assert.ok(r.sel.some(c => c[0] === '1' && Math.abs(c[1] - r.colX) < 1 && c[2] > r.belowY), 'stitch 1 under the rightmost column');
   await pg.ctx.close();
 });
+
+test('a Shape stroke shows live, before the pointer is released', async () => {
+  const pg = await newPattern(); await setup(pg);
+  await pg.click('[data-tool=shape]');
+  const a = await pg.evaluate(() => { const m = M(), r = $('cvWrap').getBoundingClientRect(); return { x: r.left + m.l + 2.5 * cellW(cur), y: r.top + m.t + 2.5 * cellH(cur), dx: cellW(cur) }; });
+  await pg.mouse.move(a.x, a.y); await pg.mouse.down(); await pg.mouse.move(a.x + 2 * a.dx, a.y, { steps: 4 });   // no pointerup
+  const st = await centre(pg, 4, 2);
+  assert.ok(!near(st, SAGE, 30), 'the new stitch is drawn while dragging: ' + st);
+  await pg.mouse.up();
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});
