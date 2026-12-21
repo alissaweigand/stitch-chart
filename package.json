@@ -1,5 +1,11 @@
 {
   "name": "stitch-chart",
   "private": true,
-  "scripts": { "test": "node --test --test-concurrency=1 test/*.test.js" }
+  "scripts": {
+    "test": "node --test --test-concurrency=1 test/*.test.js"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1",
+    "three": "0.160.0"
+  }
 }

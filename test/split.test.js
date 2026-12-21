@@ -3,10 +3,9 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { startServer, openApp, closeBrowser } = require('./helpers');
+const { startServer, openApp, closeBrowser, THREE_LOCAL } = require('./helpers');
 
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js';
-const THREE_LOCAL = path.join(__dirname, '..', '..', 'vendor', 'node_modules', 'three', 'build', 'three.module.min.js');
 let server;
 before(async () => { server = await startServer(); });
 after(async () => { await closeBrowser(); await server.close(); });

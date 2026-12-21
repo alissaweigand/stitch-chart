@@ -78,7 +78,7 @@ Yarn search helper (runs on Cloudflare, not on the site)
 
 ## Tests (`npm test`)
 
-- `test/helpers.js` — local server on port 8766, `openApp`, fake GitHub, `cellPoint(pg, q, r)` (page point of a board cell).
+- `test/helpers.js` — local server on port `TEST_PORT` (default 8766), `THREE_LOCAL` (three.js for 3D tests), `openApp`, fake GitHub, `cellPoint(pg, q, r)` (page point of a board cell).
 - `test/board.test.js` — islands → pieces, old patterns open as boards with the margin, split/merge keep records, undo, padding moves pictures, Select keeps mat as mat, old backup.
 - `test/board-knit.test.js` — knit one piece, progress saves, round per piece, no piece chosen, print a piece, Continue, closing while knitting.
 - `test/pieces.test.js` — Pieces tool: select, drag, refused move, rename, remove, size fields, undo, phone.
