@@ -291,7 +291,8 @@ test('the stepped shoulders lie along one smooth seam line', async () => {
 test('changing a body seam\'s roundness is quick', async () => {
   const pg = await app(); await sweater(pg); await build(pg);
   const ms = await pg.evaluate(() => { asm.setT(1); const t = []; for (let i = 0; i < 5; i++) { const t0 = performance.now(); asm.setRound('E-body', 0.2 + i * 0.1); t.push(performance.now() - t0); } return t.sort((a, b) => a - b)[2]; });
-  assert.ok(ms < 30,   // about 13 ms alone; the full suite loads the machine, and the old code took 18-21 ms `setRound took ${ms.toFixed(1)} ms`);
+  // about 13 ms alone; the full suite loads the machine (the old code took 18-21 ms), so the bound is 30
+  assert.ok(ms < 30, `setRound took ${ms.toFixed(1)} ms`);
   assert.ok(await pg.evaluate(() => asm.seamKeys.every(k => asm.seamGap(k) <= 0.3)));
   await pg.ctx.close();
 });
