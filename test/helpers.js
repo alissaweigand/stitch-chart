@@ -9,10 +9,10 @@ const ROOT = path.resolve(__dirname, '..');
 // TEST_PORT lets several workers (each in its own git worktree) run tests at the same time
 const PORT = +process.env.TEST_PORT || 8766;
 // three.js for the 3D tests, served in place of the CDN: THREE_PATH, else the project's own node_modules, else ../vendor
-const THREE_LOCAL = process.env.THREE_PATH || (() => {
-  try { return require.resolve('three/build/three.module.min.js', { paths: [ROOT] }); }
-  catch (e) { return path.join(ROOT, '..', 'vendor', 'node_modules', 'three', 'build', 'three.module.min.js'); }
-})();
+// (a plain path, not require.resolve: three's package "exports" hides build/three.module.min.js from resolve)
+const THREE_LOCAL = process.env.THREE_PATH || [ROOT, path.join(ROOT, '..', 'vendor')]
+  .map(d => path.join(d, 'node_modules', 'three', 'build', 'three.module.min.js'))
+  .find(f => fs.existsSync(f)) || path.join(ROOT, 'node_modules', 'three', 'build', 'three.module.min.js');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
 
 function startServer() {
