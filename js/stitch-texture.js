@@ -17,7 +17,8 @@ function buildTextures(p, opts){
   const side = opts.side || 'front', knitType = opts.knitType || 'single';
   let ppr = opts.ppr || 8;
   if(p.cols * ppr > TEX_MAX) ppr = Math.max(1, Math.floor(TEX_MAX / p.cols));
-  const rowPx = Math.max(2, Math.round(ppr * aspect(p)));
+  // opts.rowPx lets the 3D view squash rows when the biggest charts would not fit its pixel budget
+  const rowPx = opts.rowPx || Math.max(2, Math.round(ppr * aspect(p)));
   const perTile = Math.max(1, Math.floor(TEX_MAX / rowPx));
   // the back of double knitting swaps the two main colours
   let swap = null;

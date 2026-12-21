@@ -152,3 +152,61 @@ test('no-glide-reduced-motion', async () => {
   assert.equal(await pg.evaluate(() => v3dDebug.yaw), y0);
   await pg.ctx.close();
 });
+
+// three.js arrives late, as on a slow connection
+async function slowThree(pg, ms) {
+  await pg.ctx.route(THREE_URL, async r => { await new Promise(res => setTimeout(res, ms)); r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(THREE_LOCAL), headers: { 'Access-Control-Allow-Origin': '*' } }); });
+  await pg.evaluate(() => { window.builds = 0; const b = buildPiece; window.buildPiece = () => { window.builds++; b(); }; });
+}
+
+test('closing 3D while it loads builds nothing', async () => {
+  const pg = await app({ skipHome: false }); await preset(pg, 'Scarf', 'Double-knit hearts');
+  await slowThree(pg, 800);
+  await pg.click('#view3dBtn'); await pg.waitForTimeout(100); await pg.click('#v3dClose');
+  await pg.waitForTimeout(1500);
+  assert.equal(await pg.evaluate(() => window.builds), 0, 'no piece built after closing');
+  assert.equal(await pg.evaluate(() => v3dDebug.ready), false);
+  assert.ok(await pg.isHidden('#pane3d'));
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});
+
+test('closing and reopening while 3D loads builds the piece once', async () => {
+  const pg = await app({ skipHome: false }); await preset(pg, 'Scarf', 'Double-knit hearts');
+  await slowThree(pg, 800);
+  await pg.click('#view3dBtn'); await pg.waitForTimeout(100); await pg.click('#v3dClose');
+  await pg.click('#view3dBtn'); await ready(pg); await pg.waitForTimeout(300);
+  assert.equal(await pg.evaluate(() => window.builds), 1);
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});
+
+test('the biggest charts with tall stitches stay inside the pixel budget', async () => {
+  const pg = await app();
+  await pg.click('#newPatBtn');
+  const r = await pg.evaluate(async () => {
+    resizeGrid(1000, 5000); cur.gsts = 30; cur.grows = 10;   // stitches three times taller than wide
+    let px = 0; const b = buildTextures;
+    window.buildTextures = (p, o) => { const t = b(p, o); t.forEach(x => { px += x.canvas.width * x.canvas.height + (x.bump ? x.bump.width * x.bump.height : 0); }); return t; };
+    await open3D(cur);
+    return { px, ready: v3dDebug.ready };
+  });
+  assert.ok(r.ready, '3D opens');
+  assert.ok(r.px <= 24e6, `both sides use ${r.px} pixels`);
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});
+
+test('a lost 3D context says so and comes back when restored', async () => {
+  const pg = await app({ skipHome: false }); await preset(pg, 'Scarf', 'Simple scarf');
+  await pg.click('#view3dBtn'); await ready(pg);
+  await pg.evaluate(() => { window.loseExt = v3dDebug.canvas.getContext('webgl2').getExtension('WEBGL_lose_context'); loseExt.loseContext(); });
+  await pg.waitForFunction(() => !document.getElementById('v3dWait').hidden, null, { timeout: 3000 });
+  assert.match(await pg.textContent('#v3dWait'), /3D view stopped/);
+  assert.equal(await pg.evaluate(() => v3dDebug.ready), false);
+  await pg.evaluate(() => loseExt.restoreContext());
+  await ready(pg); await pg.waitForTimeout(300);
+  assert.ok(await pg.isHidden('#v3dWait'));
+  assert.ok(await coverage(pg) > 0.02, 'the piece is drawn again');
+  await pg.ctx.close();
+});

@@ -22,8 +22,8 @@ Scripts, in load order (classic scripts sharing globals)
 - `js/backup.js` — backup file and restore (`mergeBackup`), daily snapshots (`restoreSnapshot`).
 - `js/sync.js` — GitHub sync to the private data repo: `syncNow`, `putFile`, token in `stitchchart:ghtoken`.
 - `js/print.js` — print / PDF pages: `printPages`.
-- `js/view3d.js` — 3D view in `#pane3d` above the chart: `open3D`/`close3D`, `buildPiece`, `buildPlatform` (oak turntable + soft shadows), `placeCamera`, `flip3D`, `startGlide` (eases to a stop; off under reduced motion), knit type switch, live refresh via `touchHooks`, follows the open pattern via `patternHooks`, `v3dDebug` for tests.
-- `js/split.js` — the handle between 3D and chart: `setSplit`/`getSplit`, `showPane3d`, edge tab `#splitTab`, keyboard, remembered in `stitchchart:split`.
+- `js/view3d.js` — 3D view in `#pane3d` above the chart: `open3D`/`close3D` (`v3Open` counter: an open overtaken by a close or newer open while loading does nothing), pixel budget `v3dPpr`/`v3dRowPx` (rows squash down to 1 px on the biggest charts), lost graphics context message and redraw (`webglcontextlost`/`restored` in `make3D`), `buildPiece`, `buildPlatform` (oak turntable + soft shadows), `placeCamera`, `flip3D`, `startGlide` (eases to a stop; off under reduced motion), knit type switch, live refresh via `touchHooks`, follows the open pattern via `patternHooks`, `v3dDebug` for tests.
+- `js/split.js` — the handle between 3D and chart: `setSplit`/`getSplit` (snaps shut below `MIN_3D_PX` = 96 px), `aria-valuetext` in `layoutSplit`, `showPane3d`, edge tab `#splitTab`, keyboard, remembered in `stitchchart:split`.
 - `js/home.js` — splash (`runSplash`), home screen, 29 presets (`startPreset`, `patternFrom`, shape builders `grid`/`bodyPiece`).
 - `js/main.js` — startup, runs last.
 
@@ -70,8 +70,8 @@ Yarn search helper (runs on Cloudflare, not on the site)
 - `test/yarn-search.test.js` — the bought-yarn dialog and its messages.
 - `test/render.test.js` — multicolour, high contrast, B/W fill.
 - `test/texture.test.js` — 3D textures front/back, tiling, no-stitch, the V shape (meets at bottom, thin groove, stretches with the gauge), bump maps.
-- `test/view3d.test.js` — 3D opens, flips, big and shaped pieces, live refresh, speed.
-- `test/split.test.js` — 3D pane above the chart, handle drag, edges and tab, keyboard, remembered split, pattern switching, phone.
-- `test/look.test.js` — palette, contrast, button spacing and size, motion, no sideways scroll.
+- `test/view3d.test.js` — 3D opens, flips, big and shaped pieces, live refresh, speed, closing mid-load, the biggest charts' pixel budget, lost graphics context.
+- `test/split.test.js` — 3D pane above the chart, handle drag, edges and tab, keyboard, remembered split, pattern switching, phone, tiny pane snaps shut, handle screen-reader label, 3D focus ring.
+- `test/look.test.js` — palette, contrast (incl. High contrast button), button spacing and size, motion (incl. dialog backdrop), no sideways scroll.
 - `test/map.test.js` — this file stays complete.
 - `test/fixtures/backup-v1.json` — an old backup for restore tests.

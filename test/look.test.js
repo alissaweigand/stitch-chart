@@ -86,3 +86,24 @@ test('splash-uses-palette', async () => {
   assert.equal(await pg.evaluate(() => getComputedStyle(document.getElementById('splash')).backgroundColor), 'rgb(246, 240, 230)');
   await pg.ctx.close();
 });
+
+test('the High contrast button reads clearly when on', async () => {
+  const pg = await openApp();
+  const r = await pg.evaluate(() => {
+    const b = document.getElementById('contrastBtn'); b.classList.add('on');
+    const rgb = s => s.match(/\d+/g).slice(0, 3).map(Number);
+    const lum = c => { const v = c.map(x => x / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+    const [x, y] = [lum(rgb(getComputedStyle(b).color)), lum(rgb(getComputedStyle(b).backgroundColor))].sort((m, n) => n - m);
+    return (x + .05) / (y + .05);
+  });
+  assert.ok(r >= 4.5, `contrast ${r.toFixed(2)}:1`);
+  await pg.ctx.close();
+});
+
+test('the dialog backdrop does not fade in under reduced motion', async () => {
+  const pg = await openApp({ reducedMotion: 'reduce' });
+  await pg.evaluate(() => document.getElementById('ycdlg').showModal());
+  const a = await pg.evaluate(() => getComputedStyle(document.getElementById('ycdlg'), '::backdrop').animationName);
+  assert.equal(a, 'none');
+  await pg.ctx.close();
+});

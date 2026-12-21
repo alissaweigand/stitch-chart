@@ -2,6 +2,7 @@
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js';
 const V3D_BG = '#E4D8C6', V3D_PIXELS = 24e6;   // background; most texture pixels one view may use
 let threeP = null, v3 = null, v3Timer = 0;
+let v3Open = 0;   // counts opens and closes, so an open that was overtaken while loading does nothing
 const v3dDebug = window.v3dDebug = {ready: false};
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -16,20 +17,29 @@ function v3dPpr(p){
   while(ppr > 1 && cost(ppr) > V3D_PIXELS) ppr--;
   return ppr;
 }
+// texture pixels per row: the gauge's shape, unless even 1 px per stitch is over budget (the biggest charts
+// with tall stitches); then rows get squashed, down to 1 px, so the piece still shows at its real size
+function v3dRowPx(p, ppr){
+  const natural = Math.max(2, Math.round(ppr * aspect(p)));
+  return Math.max(1, Math.min(natural, Math.floor(V3D_PIXELS / ((ppr >= 6 ? 4 : 2) * p.cols * ppr * p.rows))));
+}
 
 // real size in cm, from the gauge (stitches and rows per 10 cm)
 function pieceSize(p){ return {W: p.cols / p.gsts * 10, L: p.rows / p.grows * 10}; }
 function waveZ(y, W, L){ return L / W > 4 ? 0.06 * L * Math.sin(2 * Math.PI * y / L * 1.5) : 0; }
 
 async function open3D(p){
+  const my = ++v3Open, stale = () => my !== v3Open || !pane3dOn;
   $('v3dName').textContent = p.name || '';
   v3dDebug.ready = false;
   showPane3d(true);
   await new Promise(r => requestAnimationFrame(r));   // let the pane take its size first
+  if(stale()) return;
   $('v3dWait').hidden = false; $('v3dWait').textContent = 'Loading 3D…';
   let THREE;
   try { THREE = await loadThree(); }
-  catch(e){ $('v3dWait').textContent = "Couldn't load the 3D view. Check your connection and try again."; return; }
+  catch(e){ if(!stale()) $('v3dWait').textContent = "Couldn't load the 3D view. Check your connection and try again."; return; }
+  if(stale()) return;   // closed, or opened again, while three.js was loading
   if(!v3){
     try { v3 = make3D(THREE); }
     catch(e){ $('v3dWait').textContent = "This device can't show 3D. The chart still works as usual."; return; }
@@ -63,6 +73,15 @@ function make3D(THREE){
     renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); s.renderNow();
   };
   new ResizeObserver(() => { if(!$('pane3d').hidden && stage.clientHeight > 1) s.resize(); }).observe(stage);
+  // the graphics card can drop the view (low memory, too many tabs); say so, and redraw when it comes back
+  renderer.domElement.addEventListener('webglcontextlost', e => {
+    e.preventDefault(); v3dDebug.ready = false;
+    $('v3dWait').hidden = false; $('v3dWait').textContent = '3D view stopped. It may come back on its own, or close it and open it again.';
+  });
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    if(!s.piece || !pane3dOn) return;
+    buildPiece(); s.resize(); $('v3dWait').hidden = true; v3dDebug.ready = true;
+  });
   v3dDebug.canvas = renderer.domElement;
   v3dDebug.project = (x, y) => {
     const v = new THREE.Vector3(x, y, waveZ(y, v3dDebug.W, v3dDebug.L)).project(camera), c = renderer.domElement;
@@ -76,8 +95,8 @@ function buildPiece(){
   const {THREE, scene} = v3, p = v3.p;
   if(v3.piece){ scene.remove(v3.piece); disposePiece(v3.piece); }
   const {W, L} = pieceSize(p);
-  const knitType = defaultKnitType(p), ppr = v3dPpr(p);
-  const front = buildTextures(p, {side: 'front', knitType, ppr}), back = buildTextures(p, {side: 'back', knitType, ppr});
+  const knitType = defaultKnitType(p), ppr = v3dPpr(p), rowPx = v3dRowPx(p, ppr);
+  const front = buildTextures(p, {side: 'front', knitType, ppr, rowPx}), back = buildTextures(p, {side: 'back', knitType, ppr, rowPx});
   const g = new THREE.Group(), wavy = L / W > 4;
   front.forEach((t, i) => {
     const h = t.rows / p.rows * L, yc = L / 2 - (t.row0 + t.rows / 2) / p.rows * L;
@@ -185,7 +204,7 @@ function setKnitType(t){
 }
 
 function close3D(){
-  clearTimeout(v3Timer);
+  v3Open++; clearTimeout(v3Timer);
   if(v3){ v3.spin = 0; if(v3.anim) cancelAnimationFrame(v3.anim); v3.anim = null; if(v3.piece){ v3.scene.remove(v3.piece); disposePiece(v3.piece); v3.piece = null; } }
   v3dDebug.ready = false;
   showPane3d(false);

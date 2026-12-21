@@ -155,3 +155,39 @@ test('handle and 3D labels are easy to see', async () => {
   assert.ok(r.name >= 4.5, `3D name ${r.name.toFixed(2)}:1`);
   await pg.ctx.close();
 });
+
+test('a pane too small for its controls snaps shut', async () => {
+  const pg = await scarf(); await open3d(pg);
+  const p = await box(pg, '#pane3d');
+  await dragHandle(pg, -(p.h - 60));   // leave about 60 px of 3D
+  const r = await pg.evaluate(() => {
+    const pane = document.getElementById('pane3d');
+    if (pane.hidden) return { hidden: true };
+    const pr = pane.getBoundingClientRect(), cr = document.getElementById('v3dClose').getBoundingClientRect();
+    return { hidden: false, h: pr.height, closeFits: cr.bottom <= pr.bottom };
+  });
+  assert.ok(r.hidden || (r.h >= 96 && r.closeFits), `pane ${JSON.stringify(r)}`);
+  assert.ok(r.hidden, 'snaps to hidden below 96 px');
+  assert.equal(await pg.textContent('#splitTab'), 'Show 3D');
+  await pg.ctx.close();
+});
+
+test('the handle tells screen readers what it controls', async () => {
+  const pg = await scarf(); await open3d(pg);
+  const a = await pg.evaluate(() => { const h = document.getElementById('splitHandle'); return { label: h.getAttribute('aria-label'), text: h.getAttribute('aria-valuetext'), controls: h.getAttribute('aria-controls') }; });
+  assert.equal(a.label, '3D view height');
+  assert.equal(a.controls, 'pane3d');
+  assert.match(a.text || '', /^3D view \d+% of the height$/);
+  await pg.focus('#splitHandle'); await pg.keyboard.press('ArrowDown');
+  const n = await pg.evaluate(() => document.getElementById('splitHandle').getAttribute('aria-valuenow'));
+  assert.equal(await pg.evaluate(() => document.getElementById('splitHandle').getAttribute('aria-valuetext')), `3D view ${n}% of the height`);
+  await pg.ctx.close();
+});
+
+test('the 3D view focus ring uses the accent colour', async () => {
+  const pg = await scarf(); await open3d(pg);
+  await pg.keyboard.press('Shift+Tab'); await pg.focus('#v3dStage');
+  const s = await pg.evaluate(() => { const c = getComputedStyle(document.getElementById('v3dStage')); return { style: c.outlineStyle, color: c.outlineColor, w: c.outlineWidth }; });
+  assert.equal(s.style, 'solid'); assert.equal(s.color, 'rgb(169, 83, 47)'); assert.equal(s.w, '2px');
+  await pg.ctx.close();
+});

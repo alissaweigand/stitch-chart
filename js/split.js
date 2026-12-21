@@ -3,12 +3,16 @@ const SPLIT_KEY = 'stitchchart:split';
 let split = 0;          // share of the height the 3D view gets: 0 = chart only, 1 = 3D only
 let lastSplit = Math.min(.94, Math.max(.06, +localStorage.getItem(SPLIT_KEY) || .55));
 let pane3dOn = false;   // the 3D view has been opened for this pattern
+const MIN_3D_PX = 96;   // below this the 3D view's close button and controls get cut off, so it snaps shut
 
 function getSplit(){ return split; }
 
 function setSplit(f, snap, remember = true){
   f = Math.max(0, Math.min(1, +f || 0));
-  if(snap) f = f < .06 ? 0 : f > .94 ? 1 : f;
+  if(snap){
+    const total = $('pane3d').offsetHeight + $('stage').offsetHeight, low = Math.max(.06, total ? MIN_3D_PX / total : 0);
+    f = f < low ? 0 : f > .94 ? 1 : f;
+  }
   split = f;
   if(remember && f > 0 && f < 1) rememberSplit(f);
   layoutSplit();
@@ -22,6 +26,7 @@ function layoutSplit(){
   $('pane3d').hidden = !pane3dOn || split <= 0;
   $('splitHandle').hidden = !pane3dOn || edge;
   $('splitHandle').setAttribute('aria-valuenow', Math.round(split * 100));
+  $('splitHandle').setAttribute('aria-valuetext', `3D view ${Math.round(split * 100)}% of the height`);
   const tab = $('splitTab');
   tab.hidden = !pane3dOn || !edge;
   tab.textContent = split <= 0 ? 'Show 3D' : 'Show chart';
