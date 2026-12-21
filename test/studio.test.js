@@ -71,13 +71,14 @@ test('Escape closes too', async () => {
 test('back to mat mid-move reverses from where it is', async () => {
   const pg = await sweater();
   await pg.click('#view3dBtn');
-  await tIs(pg, 't => t >= 0.28');
-  await pg.click('#studioBack');
-  const max = await pg.evaluate(() => new Promise(res => {
+  await tIs(pg, 't => t >= 0.28 && t < 0.9');
+  // read t at the press itself: on slow software graphics one frame can carry t a long way, so a fixed bound flakes
+  const [at, max] = await pg.evaluate(() => new Promise(res => {
+    const at = studioDebug.t; document.getElementById('studioBack').click();
     let m = 0; const t0 = performance.now();
-    (function tick() { m = Math.max(m, studioDebug.t); if (performance.now() - t0 > 1500) res(m); else requestAnimationFrame(tick); })();
+    (function tick() { m = Math.max(m, studioDebug.t); if (performance.now() - t0 > 1500) res([at, m]); else requestAnimationFrame(tick); })();
   }));
-  assert.ok(max <= 0.4, `t rose to ${max}`);
+  assert.ok(max <= at + 0.02, `t rose from ${at} to ${max}`);
   await pg.waitForFunction(() => document.getElementById('studio').hidden, null, { timeout: 4000 });
   await pg.ctx.close();
 });
@@ -94,10 +95,10 @@ test('opening twice quickly opens once', async () => {
 
 test('reduce motion fades straight to the end', async () => {
   const pg = await sweater({ reducedMotion: 'reduce' });
-  await pg.evaluate(() => { window.__t0 = performance.now(); openStudio(); });
-  await pg.waitForFunction(() => studioDebug.t >= 0.999, null, { timeout: 1500 });
-  const ms = await pg.evaluate(() => performance.now() - window.__t0);
-  assert.ok(ms < 400, `took ${ms | 0} ms`);
+  // no motion: the camera never shows an in-between point of the move (building the room may take a moment)
+  await pg.evaluate(() => { window.__mid = 0; (function tick() { const t = studioDebug.t; if (t > 0.02 && t < 0.98) window.__mid++; if (t < 0.999) requestAnimationFrame(tick); })(); openStudio(); });
+  await pg.waitForFunction(() => studioDebug.t >= 0.999, null, { timeout: 6000 });
+  assert.equal(await pg.evaluate(() => window.__mid), 0, 'the move played under reduced motion');
   await pg.ctx.close();
 });
 
