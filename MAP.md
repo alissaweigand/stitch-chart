@@ -17,6 +17,7 @@ Scripts, in load order (classic scripts sharing globals)
 - `js/stitch-texture.js` — 3D stitch textures: `buildTextures` (front/back tiles ≤4096 px, each with a `bump` map), `defaultKnitType`, `stitchSprites` (one shading stencil per stitch size), `drawKnitStitch` (two plump legs meeting at the bottom in a V, thin groove; drawn in a 1×1 box stretched to the gauge), `drawPurlStitch`, `fastTile` (stitches < 6 px, no bump).
 - `js/joins.js` — joins on pieces knit in the round, worked out from the cells (never stored): `joinEdges` (stitch edges beside a no-stitch gap, plus the chart's left and right edges), `drawJoins` (dashed teal `JOIN_COLOR`, called from `draw`, not in print/export).
 - `js/board.js` — the board model: every pattern is a board, pieces are the 4-connected islands of non-NS cells. `BOARD_MARGIN` (12), `PIECE_GAP` (6), `findIslands`, `ensurePieces` (on open: old patterns → one record per island, records matched by `box`, then `padBoard`), `refreshPieces` (after edits, from `touch`: records follow the cells they owned; bigger part keeps a split, bigger record wins a merge), `forgetIslands` (after undo), `pieceAt`, `pieceIsland`, `padBoard` (12 cells of mat all round; pictures and boxes shift with the stitches).
+- `js/board-draw.js` — how the board looks on screen (never in print/export/piece views): `selPiece` (selected record id), `drawMat` (sage `MAT`, 1 cm and 10 cm lines from gauge, visible range only), `drawPieceDecor` (soft shadows + blank-stitch fill per island, outline of the selected piece), `drawPieceGrid` (grid lines only on edges touching a stitch, major counted from each piece's bottom-right), `drawBoardNumbers` (cm along top/left; selected piece's own rows and stitches). Called from `draw` when `!forExport && !p.board`.
 - `js/library.js` — folders and patterns list: `renderTree`, `openPattern`/`closePattern`, `deletePattern`, `drawThumb`, gauge/ratio controls, picture list.
 - `js/editor.js` — the chart: `draw`, tools (`setTool`, `flood`, `setCell`), palette (`renderPalette`), select/move, undo (`snap`/`restore`/`pushUndo`/`doUndo`), `resizeGrid`, pointer gestures.
 - `js/pictures.js` — tracing pictures: `setImage`, crop (`openCrop`), fill from picture (`pixelate`, B/W uses darkest/lightest swatch).
@@ -51,6 +52,7 @@ Yarn search helper (runs on Cloudflare, not on the site)
 | Yarn shelf, linking yarns | `js/yarns.js` `renderYarns`, `linkSwatch` |
 | Add a yarn I bought (search, photo) | `js/yarns.js` `byQuery`, `readYarnPhoto`; `js/yarn-colours.js`; `helper/yarn-helper.js` |
 | Multicolour stitches, high contrast | `js/yarns.js` `paintCell`, `speckleHash`, `view.contrast` |
+| Mat, shadows, piece grid, cm numbers | `js/board-draw.js`; called from `js/editor.js` `draw` |
 | Joins on round pieces (chart lines) | `js/joins.js`; drawn in `js/editor.js` `draw` |
 | 3D view | `js/view3d.js` (round pieces: `roundRings`, `buildTube`); textures `js/stitch-texture.js`; split handle `js/split.js` |
 | Backup, restore, snapshots | `js/backup.js` |

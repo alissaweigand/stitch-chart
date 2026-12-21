@@ -82,14 +82,16 @@ function draw(forExport){
   const r0 = Math.max(0, Math.floor((oy-m.t)/ch)), r1 = Math.min(p.rows-1, Math.floor((oy+vh-m.t)/ch));
   const css = getComputedStyle(document.documentElement);
   const col = n => css.getPropertyValue(n).trim();
-  x.fillStyle = forExport ? '#FFFFFF' : col('--panel'); x.fillRect(0,0,W,H);
+  const mat = !forExport && !p.board;   // the board look: sage mat, shadows, piece-only grid (not in print, export or piece views)
+  x.fillStyle = forExport ? '#FFFFFF' : mat ? MAT : col('--panel'); x.fillRect(0,0,W,H);
   x.save(); x.translate(m.l, m.t);
-  x.fillStyle = forExport ? '#FFFFFF' : col('--cell-empty'); x.fillRect(0,0,p.cols*cw,p.rows*ch);
+  if(mat){ drawMat(x, p, cw, ch, q0, q1, r0, r1); drawPieceDecor(x, p, cw, ch, selPiece, q0, q1, r0, r1); }
+  else { x.fillStyle = forExport ? '#FFFFFF' : col('--cell-empty'); x.fillRect(0,0,p.cols*cw,p.rows*ch); }
   const ir = imageRect();
   if(!forExport){ x.save(); x.beginPath(); x.rect(0,0,p.cols*cw,p.rows*ch); x.clip();
     p.images.forEach(I => { const r2 = imageRectOf(I); if(r2 && I.visible){ x.globalAlpha = I.opacity; x.drawImage(refImgOf(I), r2.x, r2.y, r2.w, r2.h); } });
     x.restore(); }
-  for(let r=r0;r<=r1;r++) for(let q=q0;q<=q1;q++){ const cc0 = cellColor(r,q), cc = (sel && sel.lifted && inSrc(q,r) && cc0!==NS) ? '' : cc0; if(cc) paintCell(x, p, cc, q*cw, r*ch, cw+0.5, ch+0.5, q, r, {contrast: view.contrast && !forExport}); }
+  for(let r=r0;r<=r1;r++) for(let q=q0;q<=q1;q++){ const cc0 = cellColor(r,q); if(mat && cc0===NS) continue; const cc = (sel && sel.lifted && inSrc(q,r) && cc0!==NS) ? '' : cc0; if(cc) paintCell(x, p, cc, q*cw, r*ch, cw+0.5, ch+0.5, q, r, {contrast: view.contrast && !forExport}); }
   if(sel && !forExport){ // floating selection and its outline
     if(sel.lifted) for(let j=0;j<sel.h;j++) for(let i=0;i<sel.w;i++){ const cc = sel.cells[j*sel.w+i]; if(cc && cc!==NS) paintCell(x, p, cc, (sel.x+i)*cw, (sel.y+j)*ch, cw+0.5, ch+0.5, sel.x+i, sel.y+j, {contrast: view.contrast}); }
     x.save(); x.strokeStyle = col('--accent'); x.lineWidth = 2; x.setLineDash([5,3]); x.strokeRect(sel.x*cw+1, sel.y*ch+1, sel.w*cw-2, sel.h*ch-2); x.restore();
@@ -101,6 +103,8 @@ function draw(forExport){
     x.globalAlpha = 1; x.strokeStyle = col('--accent'); x.lineWidth = 3; x.strokeRect(1.5, ri*ch+1.5, p.cols*cw-3, ch-3);
   }
   // grid lines
+  if(mat) drawPieceGrid(x, p, cw, ch, q0, q1, r0, r1, col('--grid-minor'), col('--grid-major'));
+  else {
   x.lineWidth = 1; x.strokeStyle = forExport ? '#B8BEC9' : col('--grid-minor'); x.beginPath();
   const gy0 = r0*ch, gy1 = (r1+1)*ch, gx0 = q0*cw, gx1 = (q1+1)*cw;
   for(let q=q0;q<=q1+1;q++){ const X = Math.round(q*cw)+0.5; x.moveTo(X,gy0); x.lineTo(X,gy1); }
@@ -112,10 +116,12 @@ function draw(forExport){
     for(let r=r0;r<=r1+1;r++){ if(((p.rows-r)%p.major===0) || r===0){ const Y = Math.round(r*ch)+0.5; x.moveTo(gx0,Y); x.lineTo(gx1,Y); } }
     x.stroke();
   }
+  }
   if(!forExport) drawJoins(x, p, cw, ch, q0, q1, r0, r1);   // round pieces: where edges and gaps close up
   if(!forExport && layer==='picture' && ir && p.image.visible){ x.save(); x.strokeStyle = col('--accent'); x.lineWidth = 2; x.setLineDash([6,4]); x.strokeRect(ir.x, ir.y, ir.w, ir.h); x.restore(); }
   x.restore();
-  if(p.numbers || knit){
+  if(mat && !knit){ if(p.numbers) drawBoardNumbers(x, p, cw, ch, m, selPiece, q0, q1, r0, r1); }
+  else if(p.numbers || knit){
     const o = knit ? knitOpts() : {rowsFrom:'bottom', stitchFrom:'right'};
     x.fillStyle = forExport ? '#5B6475' : col('--ink2'); x.font = '11px Figtree, sans-serif'; x.textBaseline='middle';
     const step = p.major>0 ? p.major : (cw>=12?5:10);
