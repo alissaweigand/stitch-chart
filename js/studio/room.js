@@ -128,7 +128,8 @@ function goldFrame(THREE, w, h, mat){
 function buildRoom(THREE, renderer, layout, quality){
   const phone = quality === 'phone', shadows = !phone;
   const width = Math.max(500, layout.tableW + 160), xMin = -width / 2, xMax = width / 2;
-  const zBack = -Math.max(300, layout.tableD / 2 + 220), zFront = layout.tableD / 2 + 300;
+  // 460 deep (not 300): at framing B the left wall only comes into shot beyond z = -345, so the window needs the room this deep to show
+  const zBack = -Math.max(460, layout.tableD / 2 + 220), zFront = layout.tableD / 2 + 300;
   const length = zFront - zBack, wallH = ROOM_CEIL_Y - ROOM_FLOOR_Y, wallMidY = (ROOM_CEIL_Y + ROOM_FLOOR_Y) / 2;
   const group = new THREE.Group(); group.name = 'room';
   const ts = phone ? 256 : 512;
@@ -168,7 +169,8 @@ function buildRoom(THREE, renderer, layout, quality){
   }
 
   // left wall: the window, and a plain panelled wall around it
-  const win = {centre: [xMin + 0.5, 120, -80], w: 90, h: 160};
+  // as far forward as the back bookcase allows (its side panel is bookD deep), so it is the part of the left wall nearest the camera that still shows
+  const win = {centre: [xMin + 0.5, 120, zBack + bookD + 56], w: 90, h: 160};
   const winGroup = windowPane(THREE, win.w, win.h, woodMat, quality); winGroup.name = 'window'; winGroup.position.set(xMin + 0.5, win.centre[1], win.centre[2]); group.add(winGroup);
 
   // desk: top at y = 0 like the table, centred against the back wall

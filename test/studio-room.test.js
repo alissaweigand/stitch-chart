@@ -59,6 +59,17 @@ test('window is on the left wall', async () => {
   await pg.ctx.close();
 });
 
+test('window shows at eye level', async () => {
+  const pg = await app(); await setup(pg);
+  const [x, y] = await pg.evaluate(() => {
+    const cam = new T.THREE.PerspectiveCamera(35, 1100 / 700, 1, 2000); cam.position.set(0, 40, 160); cam.lookAt(0, 40, 0); cam.updateMatrixWorld(true);
+    const v = new T.THREE.Vector3(...T.room.window.centre).project(cam);
+    return [(v.x + 1) / 2 * 1100, (1 - v.y) / 2 * 700];
+  });
+  assert.ok(x >= 0 && x <= 1100 && y >= 0 && y <= 700, `window at ${x|0},${y|0}`);
+  await pg.ctx.close();
+});
+
 test('mirror refresh is throttled', async () => {
   const pg = await app(); await setup(pg, 'full');
   const n = await pg.evaluate(async () => {
@@ -121,7 +132,7 @@ for (const [name, vp] of [['lane2-room', {width: 1100, height: 700}], ['lane2-ro
       const w = new THREE.PointLight(0xffd9a0, 90000, 0, 2); w.position.set(-200, 120, -80); scene.add(w);
       const tm = new THREE.Mesh(new THREE.BoxGeometry(18, 14, 8), new THREE.MeshStandardMaterial({color: 0xaa4433})); tm.position.set(0, 12, 20); scene.add(tm);
       room.mirror.refresh(scene, [0, 12, 20]);
-      const cam = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 1, 1500); cam.position.set(0, 40, 160); cam.lookAt(0, 40, 0);
+      const cam = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 1, 1500); cam.position.set(0, 40, 160); cam.lookAt(0, 40, 0);
       renderer.render(scene, cam);
     });
     await pg.screenshot({path: path.join(__dirname, '..', 'docs', 'explore', 'studio', name + '.png')});
