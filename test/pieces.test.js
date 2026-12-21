@@ -295,3 +295,55 @@ test('undo after add and duplicate', async () => {
   assert.deepEqual(await boardOf(pg), start);
   await pg.ctx.close();
 });
+
+// ---- Free carving: a Shape stroke that makes a new island makes a new, selected piece ----
+const onePiece = over => twoPieces(Object.assign({ name: 'One piece', cells: new Array(200).fill('') }, over));
+
+test('shape on the mat makes a new piece', async () => {
+  const pg = await appWith(onePiece());
+  await pg.click('[data-tool=shape]');
+  const before = await state(pg);
+  await dragCell(pg, [4, 4], [8, 4]);   // inside the top margin; the board pads itself upward
+  let s = await state(pg);
+  assert.equal(s.recs.length, 2);
+  const fresh = s.recs[1];
+  assert.equal(fresh.name, 'Piece 2'); assert.equal(fresh.kind, 'other');
+  assert.equal(s.sel, fresh.id);
+  assert.match(await pg.textContent('#toast'), /New piece: Piece 2/);
+  assert.equal(s.rows, before.rows + 8, 'margin of 12 restored above the new piece');
+  assert.equal(s.cols, before.cols + 8, 'and to the left');
+  assert.deepEqual(await pg.evaluate(() => { const r = cur.rows, c = cur.cols; let top = r; for (let i = 0; i < r * c; i++) if (cur.cells[i] !== NS) { top = Math.min(top, Math.floor(i / c)); } return top; }), 12);
+  for (let r = 13; r <= 16; r++) await dragCell(pg, [12, r], [16, r]);   // the block is now at q 12..16, r 12; fill the rest, no more new pieces
+  s = await state(pg);
+  assert.equal(s.recs.length, 2);
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});
+
+test('cutting a piece in two', async () => {
+  const knit = { row: 3, done: [1, 2] };
+  const pg = await appWith(onePiece({ knit }));
+  const first = (await state(pg)).recs[0];
+  await pg.click('[data-tool=shape]');
+  await dragCell(pg, [18, 12], [18, 21]);   // a column of mat through the rectangle (q 12..31): 6 left, 13 right
+  const s = await state(pg);
+  assert.equal(s.recs.length, 2);
+  const big = s.recs.find(r => r.id === first.id), small = s.recs.find(r => r.id !== first.id);
+  assert.equal(big.name, 'One piece'); assert.deepEqual(big.knit, first.knit);
+  assert.equal(small.name, 'Piece 2');
+  assert.equal(s.sel, small.id);
+  assert.match(await pg.textContent('#toast'), /New piece: Piece 2/);
+  await pg.ctx.close();
+});
+
+test('joining two pieces', async () => {
+  const pg = await appWith(twoPieces());
+  const before = await state(pg);
+  await pg.click('[data-tool=shape]');
+  await dragCell(pg, [24, 12], [24, 21]);   // fill the gap of mat
+  const s = await state(pg);
+  assert.equal(s.recs.length, 1);
+  assert.equal(s.recs[0].id, before.recs[0].id, 'the bigger record wins');
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});

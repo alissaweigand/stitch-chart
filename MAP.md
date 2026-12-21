@@ -21,7 +21,7 @@ Scripts, in load order (classic scripts sharing globals)
 - `js/seams.js` — lettered seams A–F between sweater pieces, worked out from piece kinds, arms and shapes (never stored): `pieceEdges(view, kind)` (side/arm/shoulder or cap/under, view coords, hem/cuff or outer corner first), `boardSeams(p)` (pairing table, ticks via `seamTicks`; cached per island cache, `ticks` holds two lists per pair), `drawSeams` (terracotta A/B, plum C/D, teal E/F; board only, called from `draw` when `mat`, hidden while a piece is dragged).
 - `js/pieces-ui.js` — the Pieces tool and `#pieceBox`: `selectPiece`, `syncPieceFields` (size fields `#cols`/`#rows` show the selected piece and hide with none), `piecesDown/Move/Up` (drag preview is `pieceDrag`, drawn by `draw`/`board-draw.js`), `pieceEdit` (one undo step, refusal toast), rename, Remove, `fieldResize`. `#pieceKnit` calls `knitSelected`. `#pieceDup` is wired; `#piece3d` opens 3D for the selected piece.
 - `js/library.js` — folders and patterns list: `renderTree` (meta text: "n pieces" or the one piece's size), `openPattern`/`closePattern`, `deletePattern`, `drawThumb`, gauge/ratio controls, picture list.
-- `js/editor.js` — the chart: `draw`, tools (`setTool`, `flood`, `setCell`), palette (`renderPalette`), select/move, undo (`snap`/`restore`/`pushUndo`/`doUndo`), `resizeGrid`, pointer gestures.
+- `js/editor.js` — the chart: `draw`, tools (`setTool`, `flood`, `setCell`), palette (`renderPalette`), select/move, undo (`snap`/`restore`/`pushUndo`/`doUndo`), `resizeGrid`, pointer gestures; `announceCarve` (end of a Shape stroke: a new piece record is selected, toast "New piece: <name>", board padded if it was made in the margin).
 - `js/pictures.js` — tracing pictures: `setImage`, crop (`openCrop`), fill from picture (`pixelate`, B/W uses darkest/lightest swatch).
 - `js/knit.js` — knit mode, on one piece: `knitPiece(rec)` sets `cur` to the piece's view and `lastKnit`, `knitSelected` (`#knitBtn`; toasts `PICK_MSG` with no piece), `stopKnit` puts `cur` back to the board; `startKnit`, row flipping (`isMirrored`), front/back badge, done rows, skipped-row warning, wake lock, preview.
 - `js/backup.js` — backup file and restore (`mergeBackup`), daily snapshots (`restoreSnapshot`).
@@ -47,6 +47,7 @@ Yarn search helper (runs on Cloudflare, not on the site)
 | Paint, fill, erase, pick, no-stitch | `js/editor.js` `setTool`, `setCell`, `flood` |
 | Palette and swatches | `js/editor.js` `renderPalette`; yarn swatch menu `js/yarns.js` `openSwatchYarns` |
 | Select and move (mat stays mat; `vacate`) | `js/editor.js` `liftSel`, `commitSel`, `deleteSel`, `nudgeSel` |
+| Free carving (Shape makes/cuts/joins pieces) | `js/editor.js` `carveIds`, `announceCarve`; names from `js/board.js` `refreshPieces` |
 | Pieces tool (select, drag, rename, remove, size fields) | `js/pieces-ui.js`; moves in `js/board.js` |
 | Add piece (Front/Back/Sleeve/Rectangle) and Duplicate (mirror copy) | `js/pieces-ui.js` `addPieceOfKind`, `#addPieceDlg`, `#pieceDup`; `js/board.js` `placeFree`, `addPiece`, `duplicatePiece`, `nextArm` |
 | Pieces, islands, mat margin | `js/board.js`; records in `p.pieces`; opened by `js/library.js` `openPattern`; kept in step by `js/core.js` `touch` |

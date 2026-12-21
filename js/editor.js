@@ -261,6 +261,7 @@ cv.addEventListener('pointerdown', ev => {
   const c = cellAt(ev); if(!c) return;
   const under = pieceAt(cur, c.q, c.r); if(under && under.id!==selPiece) selectPiece(under.id);   // the last piece touched counts as selected
   if(tool==='pick'){ const v = cur.cells[c.r*cur.cols+c.q]; if(v && v!==NS){ cur.palette[5]=v; swatch=5; renderPalette(); setTool('paint'); touch(); toast('Color copied to the custom swatch.'); } return; }
+  carveIds = tool==='shape' && cur.pieces ? new Set(cur.pieces.map(r => r.id)) : null;   // to spot pieces this stroke makes
   pushUndo(); strokeLive = true; strokeChanged = false; painting = true; lastCell = c;
   strokeVal = tool==='erase' ? '' : tool==='shape' ? (cur.cells[c.r*cur.cols+c.q]===NS ? '' : NS) : cur.palette[swatch];
   if(tool==='bucket'){ flood(c.q,c.r,cur.palette[swatch]); strokeChanged = true; painting=false; }
@@ -301,7 +302,20 @@ cv.addEventListener('pointermove', ev => {
   for(let i=1;i<=steps;i++){ if(setCell(Math.round(a.q + (c.q-a.q)*i/steps), Math.round(a.r + (c.r-a.r)*i/steps), val)) ch2 = true; }
   lastCell = c; if(ch2){ strokeChanged = true; draw(); }
 });
-let lastCell = null;
+let lastCell = null, carveIds = null;
+// A Shape stroke that cut or filled the mat into new islands: select the biggest new piece and say so.
+// The board pads itself after piece edits, so a piece made inside the margin gets its margin back
+// (painting anywhere else never resizes the board).
+function announceCarve(){
+  const ids = carveIds; carveIds = null;
+  if(!ids || !cur || !cur.pieces) return;
+  const fresh = cur.pieces.filter(r => !ids.has(r.id)); if(!fresh.length) return;
+  const sz = rec => { const I = pieceIsland(cur, rec); return I ? I.n : 0; };
+  const best = fresh.reduce((a, b) => sz(b) > sz(a) ? b : a);
+  const sh = padBoard(cur);
+  if(sel && (sh.dq || sh.dr)){ sel.x += sh.dq; sel.y += sh.dr; }
+  selectPiece(best.id); toast('New piece: ' + best.name);
+}
 const endStroke = ev => {
   if(tps.delete(ev.pointerId) && tps.size<2) pinch = null;
   if(pinch) return;
@@ -312,7 +326,7 @@ const endStroke = ev => {
     selDrag = null; draw();
   }
   if(ptrs.has(ev.pointerId)){ ptrs.delete(ev.pointerId); startGesture(); syncImageControls(); touch(); }
-  if(painting){ painting=false; if(!strokeChanged) undo.pop(); touch(); renderTree(); }
+  if(painting){ painting=false; if(!strokeChanged) undo.pop(); touch(); announceCarve(); renderTree(); }
 };
 cv.addEventListener('pointerup', endStroke); cv.addEventListener('pointercancel', endStroke);
 cv.addEventListener('contextmenu', e => e.preventDefault());
