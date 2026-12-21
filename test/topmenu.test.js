@@ -52,9 +52,9 @@ test('menu items do their job', async () => {
   assert.ok(await pg.evaluate(() => document.getElementById('side').classList.contains('open')));
   assert.equal(await menuOpen(pg), false);
   await pg.evaluate(() => document.getElementById('side').classList.remove('open'));
+  await pg.evaluate(() => { window.studioOpens = 0; window.openStudio = () => { window.studioOpens++; }; });   // 3D view opens the studio
   await pg.click('#moreBtn'); await pg.click('#moreMenu >> text=3D view');
-  await pg.waitForFunction(() => v3dDebug.ready, null, { timeout: 8000 });
-  assert.ok(await pg.isVisible('#pane3d'));
+  assert.equal(await pg.evaluate(() => window.studioOpens), 1);
   assert.equal(await menuOpen(pg), false);
   assert.deepEqual(pg.errors, []);
   await pg.ctx.close();

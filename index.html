@@ -14,6 +14,8 @@
 <meta name="apple-mobile-web-app-title" content="Stitch Chart">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/studio.css">
+<link rel="stylesheet" href="css/studio-handles.css">
 </head>
 <body>
 <div class="app">
@@ -100,6 +102,18 @@
     <div class="knitruns" id="knitRuns" hidden></div>
     <div class="statusbar" id="status" hidden><span id="stPos"></span><span id="stCount"></span><span id="stSaved"></span></div>
   </main>
+
+  <section class="studio" id="studio" aria-label="3D studio" hidden>
+    <div class="studio-stage" id="studioStage" tabindex="0" aria-label="3D view of your pieces in a room. Drag or use the arrow keys to turn them."></div>
+    <p class="studio-wait" id="studioWait" hidden>Loading 3D…</p>
+    <button class="primary studio-back" id="studioBack">Back to mat</button>
+    <div class="studio-bar" id="studioBar">
+      <button id="studioFlip">Flip over</button>
+      <span class="seg" role="group" aria-label="How it's knitted"><button id="studioSingle" aria-pressed="false">Single layer</button><button id="studioDouble" aria-pressed="false">Double knit</button></span>
+      <button id="studioHandles" aria-pressed="true">Seam handles</button>
+    </div>
+    <div class="studio-handles" id="studioHandleLayer"></div>
+  </section>
 
   <aside class="side" id="side">
     <div id="sideEmpty" class="empty">Open a pattern to see its settings.</div>
@@ -361,6 +375,15 @@
 <script src="js/print.js"></script>
 <script src="js/view3d.js"></script>
 <script src="js/split.js"></script>
+<script src="js/studio/camera-move.js"></script>
+<script src="js/studio/mat.js"></script>
+<script src="js/studio/room.js"></script>
+<script src="js/studio/mirror.js"></script>
+<script src="js/studio/lighting.js"></script>
+<script src="js/studio/garment-shape.js"></script>
+<script src="js/studio/assembly.js"></script>
+<script src="js/studio/seam-handles.js"></script>
+<script src="js/studio/studio.js"></script>
 <script src="js/topmenu.js"></script>
 <script src="js/home.js"></script>
 <script src="js/main.js"></script>

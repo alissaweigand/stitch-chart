@@ -29,7 +29,7 @@ const hash = pg => pg.evaluate(() => { const s = v3dDebug.canvas.toDataURL(); le
 
 test('3d-opens-and-draws', async () => {
   const pg = await app({ skipHome: false }); await preset(pg, 'Scarf', 'Double-knit hearts');
-  await pg.click('#view3dBtn'); await ready(pg); await pg.waitForTimeout(300);
+  await pg.evaluate(() => show3D()); await ready(pg); await pg.waitForTimeout(300);
   assert.ok(await coverage(pg) > 0.05);
   assert.equal(await pg.evaluate(() => cur.knitType || defaultKnitType(cur)), 'double');
   assert.ok(await pg.isVisible('#v3dAlong'), 'a long scarf gets the slider');
@@ -39,7 +39,7 @@ test('3d-opens-and-draws', async () => {
 
 test('3d-flip-changes-view', async () => {
   const pg = await app({ skipHome: false }); await preset(pg, 'Scarf', 'Double-knit hearts');
-  await pg.click('#view3dBtn'); await ready(pg); await pg.waitForTimeout(300);
+  await pg.evaluate(() => show3D()); await ready(pg); await pg.waitForTimeout(300);
   const a = await hash(pg); await pg.click('#v3dFlip'); await pg.waitForTimeout(700);
   assert.notEqual(await hash(pg), a);
   assert.ok(Math.abs(await pg.evaluate(() => v3dDebug.facing)) === 1);
@@ -54,7 +54,7 @@ test('three-big-and-shaped', async () => {
   assert.ok(await pg.evaluate(() => v3dDebug.tiles >= 2));
   await pg.click('#v3dClose');
   await preset(pg, 'Triangle scarf', 'Bordered shawl');
-  await pg.click('#view3dBtn'); await ready(pg); await pg.waitForTimeout(300);
+  await pg.evaluate(() => show3D()); await ready(pg); await pg.waitForTimeout(300);
   // the chart's bottom corners are outside the triangle: no fabric there, the platform shows through
   const px = await pg.evaluate(() => {
     const c = document.createElement('canvas'); c.width = v3dDebug.canvas.width; c.height = v3dDebug.canvas.height; const x = c.getContext('2d'); x.drawImage(v3dDebug.canvas, 0, 0);
@@ -69,7 +69,7 @@ test('three-big-and-shaped', async () => {
 
 test('3d-live-refresh', async () => {
   const pg = await app({ skipHome: false }); await preset(pg, 'Hat', 'Simple beanie');
-  await pg.click('#view3dBtn'); await ready(pg); await pg.waitForTimeout(300);
+  await pg.evaluate(() => show3D()); await ready(pg); await pg.waitForTimeout(300);
   const a = await hash(pg);
   await pg.evaluate(() => { for(let r = 20; r < 50; r++) for(let q = 0; q < 96; q++) cur.cells[r * cur.cols + q] = '#C8102E'; touch(); });
   await pg.waitForTimeout(1000);
@@ -79,7 +79,7 @@ test('3d-live-refresh', async () => {
 
 test('the knit type switch is saved on the pattern', async () => {
   const pg = await app({ skipHome: false }); await preset(pg, 'Scarf', 'Simple scarf');
-  await pg.click('#view3dBtn'); await ready(pg);
+  await pg.evaluate(() => show3D()); await ready(pg);
   assert.equal(await pg.evaluate(() => cur.knitType || defaultKnitType(cur)), 'single');
   await pg.click('#v3dDouble');
   assert.equal(await pg.evaluate(() => cur.knitType), 'double');
@@ -90,7 +90,7 @@ test('the knit type switch is saved on the pattern', async () => {
 test('a device without 3D gets a clear message, not an endless wait', async () => {
   const pg = await app({ skipHome: false, init: { fn: () => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function(t, o){ return /webgl/.test(t) ? null : g.call(this, t, o); }; } } });
   await preset(pg, 'Scarf', 'Simple scarf');
-  await pg.click('#view3dBtn');
+  await pg.evaluate(() => show3D());
   await pg.waitForFunction(() => /can't show 3D/.test(document.getElementById('v3dWait').textContent), null, { timeout: 8000 });
   await pg.click('#v3dClose');
   assert.equal(await pg.evaluate(() => document.getElementById('pane3d').hidden), true);
@@ -115,7 +115,7 @@ test('a mid-size chart opens quickly and stays inside the pixel budget for both 
 test('piece-stands-on-platform', async () => {
   for (const [tile, card] of [['Scarf', 'Double-knit hearts'], ['Triangle scarf', 'Bordered shawl']]) {
     const pg = await app({ skipHome: false }); await preset(pg, tile, card);
-    await pg.click('#view3dBtn'); await ready(pg);
+    await pg.evaluate(() => show3D()); await ready(pg);
     const d = await pg.evaluate(() => ({ top: v3dDebug.platform && v3dDebug.platform.top, r: v3dDebug.platform && v3dDebug.platform.r, low: -v3dDebug.L / 2, W: v3dDebug.W, span: v3dDebug.span }));
     assert.ok(d.top !== undefined, `${tile}: no platform`);
     assert.ok(d.top <= d.low && d.low - d.top <= 1, `${tile}: platform top ${d.top} vs piece bottom ${d.low}`);
@@ -134,7 +134,7 @@ async function flick(pg) {
 
 test('glide-after-release', async () => {
   const pg = await app({ skipHome: false }); await preset(pg, 'Scarf', 'Double-knit hearts');
-  await pg.click('#view3dBtn'); await ready(pg);
+  await pg.evaluate(() => show3D()); await ready(pg);
   const y0 = await flick(pg);
   await pg.waitForTimeout(150);
   assert.notEqual(await pg.evaluate(() => v3dDebug.yaw), y0, 'keeps turning after release');
@@ -146,7 +146,7 @@ test('glide-after-release', async () => {
 
 test('no-glide-reduced-motion', async () => {
   const pg = await app({ skipHome: false, reducedMotion: 'reduce' }); await preset(pg, 'Scarf', 'Double-knit hearts');
-  await pg.click('#view3dBtn'); await ready(pg);
+  await pg.evaluate(() => show3D()); await ready(pg);
   const y0 = await flick(pg);
   await pg.waitForTimeout(150);
   assert.equal(await pg.evaluate(() => v3dDebug.yaw), y0);
@@ -162,7 +162,7 @@ async function slowThree(pg, ms) {
 test('closing 3D while it loads builds nothing', async () => {
   const pg = await app({ skipHome: false }); await preset(pg, 'Scarf', 'Double-knit hearts');
   await slowThree(pg, 800);
-  await pg.click('#view3dBtn'); await pg.waitForTimeout(100); await pg.click('#v3dClose');
+  await pg.evaluate(() => show3D()); await pg.waitForTimeout(100); await pg.click('#v3dClose');
   await pg.waitForTimeout(1500);
   assert.equal(await pg.evaluate(() => window.builds), 0, 'no piece built after closing');
   assert.equal(await pg.evaluate(() => v3dDebug.ready), false);
@@ -174,8 +174,8 @@ test('closing 3D while it loads builds nothing', async () => {
 test('closing and reopening while 3D loads builds the piece once', async () => {
   const pg = await app({ skipHome: false }); await preset(pg, 'Scarf', 'Double-knit hearts');
   await slowThree(pg, 800);
-  await pg.click('#view3dBtn'); await pg.waitForTimeout(100); await pg.click('#v3dClose');
-  await pg.click('#view3dBtn'); await ready(pg); await pg.waitForTimeout(300);
+  await pg.evaluate(() => show3D()); await pg.waitForTimeout(100); await pg.click('#v3dClose');
+  await pg.evaluate(() => show3D()); await ready(pg); await pg.waitForTimeout(300);
   assert.equal(await pg.evaluate(() => window.builds), 1);
   assert.deepEqual(pg.errors, []);
   await pg.ctx.close();
@@ -199,7 +199,7 @@ test('the biggest charts with tall stitches stay inside the pixel budget', async
 
 test('a lost 3D context says so and comes back when restored', async () => {
   const pg = await app({ skipHome: false }); await preset(pg, 'Scarf', 'Simple scarf');
-  await pg.click('#view3dBtn'); await ready(pg);
+  await pg.evaluate(() => show3D()); await ready(pg);
   await pg.evaluate(() => { window.loseExt = v3dDebug.canvas.getContext('webgl2').getExtension('WEBGL_lose_context'); loseExt.loseContext(); });
   await pg.waitForFunction(() => !document.getElementById('v3dWait').hidden, null, { timeout: 3000 });
   assert.match(await pg.textContent('#v3dWait'), /3D view stopped/);
@@ -213,7 +213,7 @@ test('a lost 3D context says so and comes back when restored', async () => {
 
 test('a hat in 3D closes into a tube', async () => {
   const pg = await app({ skipHome: false }); await preset(pg, 'Hat', 'Simple beanie');
-  await pg.click('#view3dBtn'); await ready(pg); await pg.waitForTimeout(300);
+  await pg.evaluate(() => show3D()); await ready(pg); await pg.waitForTimeout(300);
   const r = await pg.evaluate(() => {
     const v = pieceView(cur, cur.pieces[0]);   // the 3D view shows the piece's own rows, without the mat margin
     const live = r => { let n = 0; for (let q = 0; q < v.cols; q++) if (v.cells[r * v.cols + q] !== NS) n++; return n; };
@@ -234,7 +234,7 @@ test('a hat in 3D closes into a tube', async () => {
 
 test('flat pieces stay flat in 3D', async () => {
   const pg = await app({ skipHome: false }); await preset(pg, 'Scarf', 'Simple scarf');
-  await pg.click('#view3dBtn'); await ready(pg);
+  await pg.evaluate(() => show3D()); await ready(pg);
   assert.equal(await pg.evaluate(() => v3dDebug.round), false);
   assert.equal((await pg.textContent('#v3dFlip')).trim(), 'Flip over');
   await pg.ctx.close();
@@ -242,7 +242,7 @@ test('flat pieces stay flat in 3D', async () => {
 
 test('flip turns a round piece inside out', async () => {
   const pg = await app({ skipHome: false }); await preset(pg, 'Hat', 'Striped beanie');
-  await pg.click('#view3dBtn'); await ready(pg); await pg.waitForTimeout(300);
+  await pg.evaluate(() => show3D()); await ready(pg); await pg.waitForTimeout(300);
   assert.equal((await pg.textContent('#v3dFlip')).trim(), 'Turn inside out');
   const a = await hash(pg);
   await pg.click('#v3dFlip'); await pg.waitForTimeout(300);
@@ -256,7 +256,7 @@ test('flip turns a round piece inside out', async () => {
 
 test('a tall round piece shows whole, without the along-the-length slider', async () => {
   const pg = await app({ skipHome: false }); await preset(pg, 'Mittens', 'Striped cuff mittens');
-  await pg.click('#view3dBtn'); await ready(pg);
+  await pg.evaluate(() => show3D()); await ready(pg);
   assert.equal(await pg.isVisible('#v3dAlong'), false);
   await pg.ctx.close();
 });
@@ -265,13 +265,13 @@ test('3D shows the selected piece', async () => {
   const pg = await app({ skipHome: false }); await preset(pg, 'Hat', 'Simple beanie');
   await pg.evaluate(() => { addPiece(cur, {name: 'Rect', kind: 'rectangle', round: false, cols: 10, rows: 10, cells: new Array(100).fill('')}); touch(); selectPiece(null); });
   // two pieces, none selected: asks for a piece
-  await pg.click('#view3dBtn'); await pg.waitForTimeout(200);
+  await pg.evaluate(() => show3D()); await pg.waitForTimeout(200);
   assert.match(await pg.textContent('#toast'), /Tap a piece first/);
   assert.ok(await pg.isHidden('#pane3d') || !(await pg.evaluate(() => v3dDebug.ready)));
   const ids = await pg.evaluate(() => cur.pieces.map(r => [r.id, !!r.round]));
   const rect = ids.find(i => !i[1])[0], hat = ids.find(i => i[1])[0];
   await pg.evaluate(id => selectPiece(id), rect);
-  await pg.click('#view3dBtn'); await ready(pg);
+  await pg.evaluate(() => show3D()); await ready(pg);
   assert.equal(await pg.evaluate(() => v3dDebug.round), false);
   await pg.evaluate(id => selectPiece(id), hat);
   await pg.click('#piece3d'); await pg.waitForFunction(() => v3dDebug.round === true, null, { timeout: 8000 }); await ready(pg);
@@ -282,14 +282,14 @@ test('3D shows the selected piece', async () => {
 
 test('3D with one piece shows it, and a knit-mode piece is the one shown', async () => {
   const pg = await app({ skipHome: false }); await preset(pg, 'Hat', 'Simple beanie');
-  await pg.click('#view3dBtn'); await ready(pg);
+  await pg.evaluate(() => show3D()); await ready(pg);
   assert.equal(await pg.evaluate(() => v3dDebug.round), true);
   await pg.ctx.close();
 });
 
 test('the 3D knit type reaches the board and survives a refresh', async () => {
   const pg = await app({ skipHome: false }); await preset(pg, 'Scarf', 'Simple scarf');
-  await pg.click('#view3dBtn'); await ready(pg);
+  await pg.evaluate(() => show3D()); await ready(pg);
   await pg.click('#v3dDouble');
   assert.equal(await pg.evaluate(() => cur.knitType), 'double');
   await pg.evaluate(() => touch()); await pg.waitForTimeout(900);

@@ -348,7 +348,7 @@ touchHooks.push(() => {
   });
 })();
 
-$('view3dBtn').onclick = () => show3D();
+// the top-bar 3D button opens the studio (js/studio/studio.js); #piece3d still opens this pane
 $('piece3d').onclick = () => show3D(selRec());
 $('v3dClose').onclick = close3D;
 // the pane follows whichever pattern is open

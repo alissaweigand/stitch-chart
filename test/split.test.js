@@ -18,7 +18,7 @@ async function scarf(opts = {}) {
   return pg;
 }
 const box = (pg, sel) => pg.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: r.height, cx: r.left + r.width / 2, cy: r.top + r.height / 2 }; }, sel);
-const open3d = async pg => { await pg.click('#view3dBtn'); await pg.waitForFunction(() => v3dDebug.ready, null, { timeout: 8000 }); await pg.waitForTimeout(250); };
+const open3d = async pg => { await pg.evaluate(() => show3D()); await pg.waitForFunction(() => v3dDebug.ready, null, { timeout: 8000 }); await pg.waitForTimeout(250); };
 async function dragHandle(pg, dy) {
   const h = await box(pg, '#splitHandle');
   await pg.mouse.move(h.cx, h.cy); await pg.mouse.down();
@@ -107,7 +107,7 @@ test('switch-pattern-refreshes', async () => {
 
 test('phone-split-usable', async () => {
   const pg = await scarf({ viewport: { width: 390, height: 844 } });
-  await pg.click('#moreBtn'); await pg.click('#moreMenu >> text=3D view');   // on a phone 3D lives in the ⋯ menu
+  await pg.evaluate(() => show3D());   // the piece's own 3D button opens this pane (the ⋯ menu's 3D view opens the studio)
   await pg.waitForFunction(() => v3dDebug.ready, null, { timeout: 8000 }); await pg.waitForTimeout(250);
   assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth) <= 390);
   const h = await box(pg, '#splitHandle');
