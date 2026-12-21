@@ -16,8 +16,9 @@ Scripts, in load order (classic scripts sharing globals)
 - `js/yarn-colours.js` — colour maths and photo reading: `srgbToLab`, `deltaE00`, `extractYarnColours`.
 - `js/stitch-texture.js` — 3D stitch textures: `buildTextures` (front/back tiles ≤4096 px, each with a `bump` map), `defaultKnitType`, `stitchSprites` (one shading stencil per stitch size), `drawKnitStitch` (two plump legs meeting at the bottom in a V, thin groove; drawn in a 1×1 box stretched to the gauge), `drawPurlStitch`, `fastTile` (stitches < 6 px, no bump).
 - `js/joins.js` — joins on pieces knit in the round, worked out from the cells (never stored): `joinEdges` (stitch edges beside a no-stitch gap, plus the chart's left and right edges), `drawJoins` (dashed teal `JOIN_COLOR`, called from `draw`, not in print/export).
-- `js/board.js` — the board model: every pattern is a board, pieces are the 4-connected islands of non-NS cells. `BOARD_MARGIN` (12), `PIECE_GAP` (6), `findIslands`, `ensurePieces` (on open: old patterns → one record per island, records matched by `box`, then `padBoard`), `refreshPieces` (after edits, from `touch`: records follow the cells they owned; bigger part keeps a split, bigger record wins a merge), `forgetIslands` (after undo), `pieceAt`, `pieceIsland`, `padBoard` (12 cells of mat all round; pictures and boxes shift with the stitches).
+- `js/board.js` — the board model: every pattern is a board, pieces are the 4-connected islands of non-NS cells. `BOARD_MARGIN` (12), `PIECE_GAP` (6), `findIslands`, `ensurePieces` (on open: old patterns → one record per island, records matched by `box`, then `padBoard`), `refreshPieces` (after edits, from `touch`: records follow the cells they owned; bigger part keeps a split, bigger record wins a merge), `forgetIslands` (after undo), `pieceAt`, `pieceIsland`, `padBoard` (12 cells of mat all round; pictures and boxes shift with the stitches), `movePiece`/`removePiece`/`resizePiece` (work on a copy, refuse with false if the piece would touch another; resize adds/removes rows at the top and columns at the left).
 - `js/board-draw.js` — how the board looks on screen (never in print/export/piece views): `selPiece` (selected record id), `drawMat` (sage `MAT`, 1 cm and 10 cm lines from gauge, visible range only), `drawPieceDecor` (soft shadows + blank-stitch fill per island, outline of the selected piece), `drawPieceGrid` (grid lines only on edges touching a stitch, major counted from each piece's bottom-right), `drawBoardNumbers` (cm along top/left; selected piece's own rows and stitches). Called from `draw` when `!forExport && !p.board`.
+- `js/pieces-ui.js` — the Pieces tool and `#pieceBox`: `selectPiece`, `syncPieceFields` (size fields `#cols`/`#rows` show the selected piece and hide with none), `piecesDown/Move/Up` (drag preview is `pieceDrag`, drawn by `draw`/`board-draw.js`), `pieceEdit` (one undo step, refusal toast), rename, Remove, `fieldResize`. `#pieceDup`, `#pieceKnit`, `#piece3d` are in the markup, hidden until later tasks.
 - `js/library.js` — folders and patterns list: `renderTree`, `openPattern`/`closePattern`, `deletePattern`, `drawThumb`, gauge/ratio controls, picture list.
 - `js/editor.js` — the chart: `draw`, tools (`setTool`, `flood`, `setCell`), palette (`renderPalette`), select/move, undo (`snap`/`restore`/`pushUndo`/`doUndo`), `resizeGrid`, pointer gestures.
 - `js/pictures.js` — tracing pictures: `setImage`, crop (`openCrop`), fill from picture (`pixelate`, B/W uses darkest/lightest swatch).
@@ -45,6 +46,7 @@ Yarn search helper (runs on Cloudflare, not on the site)
 | Paint, fill, erase, pick, no-stitch | `js/editor.js` `setTool`, `setCell`, `flood` |
 | Palette and swatches | `js/editor.js` `renderPalette`; yarn swatch menu `js/yarns.js` `openSwatchYarns` |
 | Select and move (mat stays mat; `vacate`) | `js/editor.js` `liftSel`, `commitSel`, `deleteSel`, `nudgeSel` |
+| Pieces tool (select, drag, rename, remove, size fields) | `js/pieces-ui.js`; moves in `js/board.js` |
 | Pieces, islands, mat margin | `js/board.js`; records in `p.pieces`; opened by `js/library.js` `openPattern`; kept in step by `js/core.js` `touch` |
 | Undo / redo | `js/editor.js` `snap`, `restore`, `doUndo`, `doRedo` |
 | Pictures behind the chart | `js/pictures.js`; list in `js/library.js` `renderImgList` |
@@ -74,6 +76,7 @@ Yarn search helper (runs on Cloudflare, not on the site)
 
 - `test/helpers.js` — local server on port 8766, `openApp`, fake GitHub, `cellPoint(pg, q, r)` (page point of a board cell).
 - `test/board.test.js` — islands → pieces, old patterns open as boards with the margin, split/merge keep records, undo, padding moves pictures, Select keeps mat as mat, old backup.
+- `test/pieces.test.js` — Pieces tool: select, drag, refused move, rename, remove, size fields, undo, phone.
 - `test/regression.test.js` — core editing, restore old backup, sync, phone layout.
 - `test/yarns.test.js` — shelf, linking, undo, deleting used yarns.
 - `test/yarn-colours.test.js` — reading colours from photos.

@@ -57,6 +57,7 @@
         <button data-tool="erase" title="Erase (E)"><svg viewBox="0 0 24 24"><path d="M7 20h10"/><path d="M4 15l9-9 5 5-6 6H8z"/></svg>Erase</button>
         <button data-tool="pick" title="Pick color (I) — copies a stitch's color into the custom slot"><svg viewBox="0 0 24 24"><path d="M4 20l3-1 9-9-2-2-9 9z"/><path d="M14 6l2-2a2 2 0 013 3l-2 2"/></svg>Pick</button>
         <button data-tool="shape" title="Shape (X) — mark stitches that aren't knitted, like outside a triangle or a neckline. Use it again on grey stitches to bring them back."><svg viewBox="0 0 24 24"><path d="M4 20L12 4l8 16z" stroke-dasharray="2.5 2.5"/></svg>Shape</button>
+        <button data-tool="pieces" title="Pieces (P) — tap a piece to select it, drag it to move it, tap the mat to let go"><svg viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 013 0V11m0-3.5a1.5 1.5 0 013 0V11m0-2.5a1.5 1.5 0 013 0V13m0-2a1.5 1.5 0 013 0v5a6 6 0 01-6 6h-1.5a6 6 0 01-4.8-2.4L4 15.5a1.5 1.5 0 012.3-1.9L8 15.5"/></svg>Pieces</button>
         <button data-tool="select" title="Select (S) — drag a box around stitches, then drag the box to move them; click outside to drop them"><svg viewBox="0 0 24 24"><path d="M4 4h4M10 4h4M16 4h4M4 10v4M20 10v4M4 16v4M10 20h4M16 20h4M4 4v4M20 4v4"/></svg>Select</button>
       </div>
       <div class="tools"><button id="layerBtn" title="Picture layer (M) — select it, then drag the picture, or pinch / scroll over it to resize"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M4 16l5-5 4 4 3-3 4 4"/><circle cx="15" cy="9" r="1.5"/></svg>Picture layer</button>
@@ -120,6 +121,16 @@
       </section>
     </div>
     <div id="sideBody" hidden>
+      <section class="sec" id="pieceBox" hidden>
+        <h2>Piece</h2>
+        <div class="field"><label for="pieceName">Name</label><input type="text" id="pieceName" maxlength="60" autocomplete="off"></div>
+        <div class="inline">
+          <button id="pieceDup" hidden>Duplicate</button>
+          <button id="pieceKnit" hidden>Knit this piece</button>
+          <button id="piece3d" hidden>3D</button>
+          <button id="pieceRemove">Remove</button>
+        </div>
+      </section>
       <section class="sec" id="yarnSec">
         <h2>Yarns</h2>
         <div id="yarnList" class="ylist"></div>
@@ -128,7 +139,7 @@
       </section>
       <section class="sec">
         <h2>Chart size</h2>
-        <div class="grid2">
+        <div class="grid2" id="sizeFields" hidden>
           <div class="field"><label for="cols">Stitches wide</label><input type="number" id="cols" min="1" max="1000"></div>
           <div class="field"><label for="rows">Rows tall</label><input type="number" id="rows" min="1" max="5000"></div>
         </div>
@@ -329,6 +340,7 @@
 <script src="js/joins.js"></script>
 <script src="js/board-draw.js"></script>
 <script src="js/editor.js"></script>
+<script src="js/pieces-ui.js"></script>
 <script src="js/pictures.js"></script>
 <script src="js/knit.js"></script>
 <script src="js/backup.js"></script>

@@ -184,6 +184,10 @@ button.big{min-height:46px;padding:10px 22px;font-size:15px;font-weight:600;bord
 .stage canvas.layer{cursor:default}
 .stage canvas.select{cursor:crosshair}
 .stage canvas.select.over{cursor:move}
+.stage canvas.pieces{cursor:grab}
+.stage canvas.pieces:active{cursor:grabbing}
+#pieceBox .inline{flex-wrap:wrap}
+#pieceBox input[type=text]{width:100%}
 .stage canvas.knit{cursor:pointer}
 .knitruns{display:flex;gap:var(--space-2);flex-wrap:wrap;padding:var(--space-3) var(--space-4);border-top:1px solid var(--line);background:var(--bg);align-items:center}
 .knitruns .lbl{color:var(--ink2);font-size:12px;margin-right:4px}

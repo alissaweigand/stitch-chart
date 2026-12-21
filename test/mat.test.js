@@ -19,7 +19,7 @@ async function beanie() {
 }
 // Put the board's top-left in view and define pixel readers in board coordinates (px inside the chart, margins excluded).
 const setup = (pg, zoom = 8) => pg.evaluate(z => {
-  cur.zoom = z; $('stage').scrollTo(0, 0); draw();
+  cur.zoom = z; $('stage').scrollTo(0, 0); selPiece = null; draw();   // a one-piece board opens with its piece selected; these tests look at the unselected board
   window.rgbAt = (bx, by) => {   // board px -> canvas pixel
     const m = M(), c = cv, dpr = c.width / parseFloat(c.style.width), cr = c.getBoundingClientRect(), wr = $('cvWrap').getBoundingClientRect();
     const d = c.getContext('2d').getImageData(Math.round((m.l + bx - (cr.left - wr.left)) * dpr), Math.round((m.t + by - (cr.top - wr.top)) * dpr), 1, 1).data;

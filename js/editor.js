@@ -24,7 +24,7 @@ function setLayer(l){
   layer = (l==='picture' && cur && cur.image) ? 'picture' : 'stitches';
   $('layerBtn').classList.toggle('on', layer==='picture');
   document.querySelectorAll('.tools button[data-tool]').forEach(b => b.classList.toggle('on', layer==='stitches' && b.dataset.tool===tool));
-  $('cv').className = layer==='picture' ? 'layer' : (tool==='pick' ? 'pick' : (tool==='select' ? 'select' : ''));
+  $('cv').className = layer==='picture' ? 'layer' : (tool==='pick' ? 'pick' : (tool==='select' ? 'select' : (tool==='pieces' ? 'pieces' : '')));
   if(cur) draw();
 }
 function setTool(t){ if(sel) commitSel(); tool = t; setLayer('stitches'); }
@@ -91,7 +91,12 @@ function draw(forExport){
   if(!forExport){ x.save(); x.beginPath(); x.rect(0,0,p.cols*cw,p.rows*ch); x.clip();
     p.images.forEach(I => { const r2 = imageRectOf(I); if(r2 && I.visible){ x.globalAlpha = I.opacity; x.drawImage(refImgOf(I), r2.x, r2.y, r2.w, r2.h); } });
     x.restore(); }
-  for(let r=r0;r<=r1;r++) for(let q=q0;q<=q1;q++){ const cc0 = cellColor(r,q); if(mat && cc0===NS) continue; const cc = (sel && sel.lifted && inSrc(q,r) && cc0!==NS) ? '' : cc0; if(cc) paintCell(x, p, cc, q*cw, r*ch, cw+0.5, ch+0.5, q, r, {contrast: view.contrast && !forExport}); }
+  const dc = mat && pieceDrag ? cacheFor(p) : null, dk = dc ? dc.ids.indexOf(pieceDrag.id) : -1;
+  for(let r=r0;r<=r1;r++) for(let q=q0;q<=q1;q++){ const cc0 = cellColor(r,q); if(mat && cc0===NS) continue; if(dk>=0 && dc.owner[r*p.cols+q]===dk) continue; const cc = (sel && sel.lifted && inSrc(q,r) && cc0!==NS) ? '' : cc0; if(cc) paintCell(x, p, cc, q*cw, r*ch, cw+0.5, ch+0.5, q, r, {contrast: view.contrast && !forExport}); }
+  if(dk>=0){   // the piece being dragged, where it would land
+    const I = dc.islands[dk], dq = pieceDrag.dq, dr = pieceDrag.dr;
+    for(let r=I.r0;r<=I.r1;r++) for(let q=I.q0;q<=I.q1;q++){ if(dc.owner[r*p.cols+q]!==dk) continue; const cc = p.cells[r*p.cols+q]; if(cc && cc!==NS) paintCell(x, p, cc, (q+dq)*cw, (r+dr)*ch, cw+0.5, ch+0.5, q+dq, r+dr, {contrast: view.contrast}); }
+  }
   if(sel && !forExport){ // floating selection and its outline
     if(sel.lifted) for(let j=0;j<sel.h;j++) for(let i=0;i<sel.w;i++){ const cc = sel.cells[j*sel.w+i]; if(cc && cc!==NS) paintCell(x, p, cc, (sel.x+i)*cw, (sel.y+j)*ch, cw+0.5, ch+0.5, sel.x+i, sel.y+j, {contrast: view.contrast}); }
     x.save(); x.strokeStyle = col('--accent'); x.lineWidth = 2; x.setLineDash([5,3]); x.strokeRect(sel.x*cw+1, sel.y*ch+1, sel.w*cw-2, sel.h*ch-2); x.restore();
@@ -120,7 +125,7 @@ function draw(forExport){
   if(!forExport) drawJoins(x, p, cw, ch, q0, q1, r0, r1);   // round pieces: where edges and gaps close up
   if(!forExport && layer==='picture' && ir && p.image.visible){ x.save(); x.strokeStyle = col('--accent'); x.lineWidth = 2; x.setLineDash([6,4]); x.strokeRect(ir.x, ir.y, ir.w, ir.h); x.restore(); }
   x.restore();
-  if(mat && !knit){ if(p.numbers) drawBoardNumbers(x, p, cw, ch, m, selPiece, q0, q1, r0, r1); }
+  if(mat && !knit){ if(p.numbers) drawBoardNumbers(x, p, cw, ch, m, pieceDrag ? null : selPiece, q0, q1, r0, r1); }
   else if(p.numbers || knit){
     const o = knit ? knitOpts() : {rowsFrom:'bottom', stitchFrom:'right'};
     x.fillStyle = forExport ? '#5B6475' : col('--ink2'); x.font = '11px Figtree, sans-serif'; x.textBaseline='middle';
@@ -153,7 +158,7 @@ function cellAt(ev){
   if(q<0||r<0||q>=cur.cols||r>=cur.rows) return null; return {q,r};
 }
 function snap(){ return {cells:cur.cells.slice(), cols:cur.cols, rows:cur.rows, pieces:JSON.parse(JSON.stringify(cur.pieces||[])), pos:cur.images.map(I => [I.id, I.x, I.y]), palette:cur.palette.slice(), yarns:JSON.parse(JSON.stringify(cur.yarns || {}))}; }
-function restore(s){ cur.cells = s.cells; cur.cols = s.cols; cur.rows = s.rows; if(s.pieces){ cur.pieces = JSON.parse(JSON.stringify(s.pieces)); forgetIslands(cur); refreshPieces(cur); } if(s.palette){ cur.palette = s.palette; cur.yarns = s.yarns; renderPalette(); } (s.pos||[]).forEach(([id,x,y]) => { const I = cur.images.find(i => i.id===id); if(I && x!=null){ I.x = x; I.y = y; } }); $('cols').value = cur.cols; $('rows').value = cur.rows; }
+function restore(s){ cur.cells = s.cells; cur.cols = s.cols; cur.rows = s.rows; if(s.pieces){ cur.pieces = JSON.parse(JSON.stringify(s.pieces)); forgetIslands(cur); refreshPieces(cur); } if(s.palette){ cur.palette = s.palette; cur.yarns = s.yarns; renderPalette(); } (s.pos||[]).forEach(([id,x,y]) => { const I = cur.images.find(i => i.id===id); if(I && x!=null){ I.x = x; I.y = y; } }); syncPieceFields(); }
 function pushUndo(){ undo.push(snap()); const lim = Math.max(8, Math.min(60, Math.floor(4e6/(cur.cols*cur.rows)))); while(undo.length>lim) undo.shift(); redo = []; }
 function setCell(q,r,val){ const i = r*cur.cols+q; if(cur.cells[i]===NS && tool!=='shape') return false; if(cur.cells[i]!==val){ cur.cells[i]=val; return true; } return false; }
 function flood(q,r,val){
@@ -222,6 +227,7 @@ function zoomChartAt(factor, clientX, clientY){
 // Two fingers on the chart pinch-zoom it. A stroke the first finger already started is undone.
 const tps = new Map(); let pinch = null, strokeLive = false;
 function cancelStroke(){
+  if(pieceDrag){ pieceDrag = null; draw(); }
   if(strokeLive){ restore(undo.pop()); strokeLive = false; painting = false; draw(); touch(); renderTree(); }
   if(selDrag){ if(selDrag.kind==='move'){ sel.x = selDrag.x; sel.y = selDrag.y; } else if(sel && !sel.lifted) sel = (selDrag.had ? sel : null); selDrag = null; draw(); }
 }
@@ -244,6 +250,7 @@ cv.addEventListener('pointerdown', ev => {
     if(!gesture){ const i = imageAt(ev); if(i<0) return; if(i!==cur.active){ cur.active = i; syncControls(); draw(); } } // clicking empty chart does nothing on this layer
     ptrs.set(ev.pointerId, unitPos(ev)); startGesture(); return;
   }
+  if(tool==='pieces'){ piecesDown(ev); return; }
   if(tool==='select'){
     const c = cellClamp(ev);
     if(sel && sel.lifted && inSel(c)) selDrag = {kind:'move', q:c.q, r:c.r, x:sel.x, y:sel.y};
@@ -251,6 +258,7 @@ cv.addEventListener('pointerdown', ev => {
     draw(); return;
   }
   const c = cellAt(ev); if(!c) return;
+  const under = pieceAt(cur, c.q, c.r); if(under && under.id!==selPiece) selectPiece(under.id);   // the last piece touched counts as selected
   if(tool==='pick'){ const v = cur.cells[c.r*cur.cols+c.q]; if(v && v!==NS){ cur.palette[5]=v; swatch=5; renderPalette(); setTool('paint'); touch(); toast('Color copied to the custom swatch.'); } return; }
   pushUndo(); strokeLive = true; strokeChanged = false; painting = true; lastCell = c;
   strokeVal = tool==='erase' ? '' : tool==='shape' ? (cur.cells[c.r*cur.cols+c.q]===NS ? '' : NS) : cur.palette[swatch];
@@ -278,6 +286,7 @@ cv.addEventListener('pointermove', ev => {
     } else if(gesture.kind==='drag'){ const a = list[0]; I.x = gesture.ix + (a.x-gesture.x); I.y = gesture.iy + (a.y-gesture.y); }
     draw(); return;
   }
+  if(tool==='pieces'){ piecesMove(ev); return; }
   if(tool==='select'){
     if(!selDrag){ cv.classList.toggle('over', !!(sel && sel.lifted && inSel(cellClamp(ev)))); return; }
     const c2 = cellClamp(ev);
@@ -296,6 +305,7 @@ const endStroke = ev => {
   if(tps.delete(ev.pointerId) && tps.size<2) pinch = null;
   if(pinch) return;
   strokeLive = false;
+  if(pieceDrag) piecesUp();
   if(selDrag){
     if(selDrag.kind==='draw'){ if(sel.w===1 && sel.h===1 && selDrag.had) sel = null; else liftSel(); }
     selDrag = null; draw();
@@ -350,7 +360,7 @@ document.addEventListener('keydown', ev => {
     if(ev.key==='ArrowLeft'){ ev.preventDefault(); nudgeSel(-1,0); return; } if(ev.key==='ArrowRight'){ ev.preventDefault(); nudgeSel(1,0); return; }
     if(ev.key==='ArrowUp'){ ev.preventDefault(); nudgeSel(0,-1); return; } if(ev.key==='ArrowDown'){ ev.preventDefault(); nudgeSel(0,1); return; }
   }
-  if(k==='b') setTool('paint'); else if(k==='g') setTool('bucket'); else if(k==='e') setTool('erase'); else if(k==='i') setTool('pick'); else if(k==='s') setTool('select'); else if(k==='x') setTool('shape'); else if(k==='m') setLayer(layer==='picture' ? 'stitches' : 'picture');
+  if(k==='b') setTool('paint'); else if(k==='g') setTool('bucket'); else if(k==='e') setTool('erase'); else if(k==='i') setTool('pick'); else if(k==='s') setTool('select'); else if(k==='x') setTool('shape'); else if(k==='p' && !ev.ctrlKey && !ev.metaKey) setTool('pieces'); else if(k==='m') setLayer(layer==='picture' ? 'stitches' : 'picture');
   else if(/^[1-6]$/.test(k)){ swatch = +k-1; if(tool!=='bucket') setTool('paint'); renderPalette(); }
 });
 document.querySelectorAll('.tools button[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
@@ -380,8 +390,6 @@ function resizeGrid(nc, nr){
 }
 
 /* ---------- side controls ---------- */
-$('cols').onchange = () => resizeGrid(+$('cols').value, cur.rows);
-$('rows').onchange = () => resizeGrid(cur.cols, +$('rows').value);
 $('zoom').oninput = () => { cur.zoom = +$('zoom').value; syncControls(); draw(); touch(); };
 $('cellWpx').onchange = () => { cur.zoom = Math.max(2, Math.min(80, +$('cellWpx').value || cur.zoom)); syncControls(); draw(); touch(); };
 $('cellHpx').onchange = () => { const h = Math.max(1, +$('cellHpx').value || 1); cur.grows = +(cur.gsts * cur.zoom / h).toFixed(2); cur.preset = 'custom'; syncControls(); draw(); touch(); };

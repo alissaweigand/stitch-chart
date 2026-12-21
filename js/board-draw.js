@@ -3,6 +3,23 @@
 const MAT = '#8FA88A';
 const MAT_MINOR = 'rgba(255,255,255,.16)', MAT_MAJOR = 'rgba(255,255,255,.42)', MAT_TEXT = 'rgba(255,255,255,.85)';
 let selPiece = null;   // id of the selected piece record, or null (set by the Pieces tool)
+let pieceDrag = null;  // while a piece is being dragged: {id, dq, dr, ...}. Nothing is stored until the drop.
+
+// Which island is on cell (q, r), with the dragged piece shown at its offset and its old spot as mat.
+// Returns {occ, isl}: occ(q, r) -> island index or -1; isl the islands (the dragged one's box shifted).
+function occupancy(p, c){
+  const C = p.cols, R = p.rows, owner = c.owner, dk = pieceDrag ? c.ids.indexOf(pieceDrag.id) : -1;
+  if(dk<0) return {dk, occ:(q, r) => q<0 || r<0 || q>=C || r>=R ? -1 : owner[r*C+q], isl:c.islands};
+  const dq = pieceDrag.dq, dr = pieceDrag.dr, I = c.islands[dk];
+  const isl = c.islands.map((J, i) => i===dk ? Object.assign({}, J, {q0:J.q0+dq, q1:J.q1+dq, r0:J.r0+dr, r1:J.r1+dr}) : J);
+  const occ = (q, r) => {
+    const sq = q-dq, sr = r-dr;
+    if(sq>=0 && sr>=0 && sq<C && sr<R && owner[sr*C+sq]===dk) return dk;
+    if(q<0 || r<0 || q>=C || r>=R) return -1;
+    const o = owner[r*C+q]; return o===dk ? -1 : o;
+  };
+  return {dk, occ, isl};
+}
 
 // The mat under everything, with 1 cm and 10 cm lines. 1 cm = gsts/10 stitches wide and grows/10 rows tall.
 function drawMat(x, p, cw, ch, q0, q1, r0, r1){
@@ -25,14 +42,14 @@ function drawMat(x, p, cw, ch, q0, q1, r0, r1){
 // and a highlight outline just outside the selected piece.
 function drawPieceDecor(x, p, cw, ch, selId, q0=0, q1=p.cols-1, r0=0, r1=p.rows-1){
   const c = cacheFor(p); if(!c) return;
-  const C = p.cols, owner = c.owner, empty = getComputedStyle(document.documentElement).getPropertyValue('--cell-empty').trim() || '#FFFDF8';
+  const C = p.cols, {occ, isl} = occupancy(p, c), empty = getComputedStyle(document.documentElement).getPropertyValue('--cell-empty').trim() || '#FFFDF8';
   x.save();
   x.shadowColor = 'rgba(40,55,40,.30)'; x.shadowBlur = 7; x.shadowOffsetX = 1.5; x.shadowOffsetY = 3;
   x.fillStyle = empty; x.beginPath();
   for(let r=r0; r<=r1; r++){
     let s = -1;
     for(let q=q0; q<=q1+1; q++){
-      const on = q<=q1 && owner[r*C+q]>=0;
+      const on = q<=q1 && occ(q,r)>=0;
       if(on && s<0) s = q;
       else if(!on && s>=0){ x.rect(s*cw, r*ch, (q-s)*cw, ch); s = -1; }
     }
@@ -40,8 +57,8 @@ function drawPieceDecor(x, p, cw, ch, selId, q0=0, q1=p.cols-1, r0=0, r1=p.rows-
   x.fill(); x.restore();
   const rec = selId ? p.pieces.find(z => z.id===selId) : null, k = rec ? c.ids.indexOf(rec.id) : -1;
   if(k<0) return;
-  const t = 2.5, at = (q, r) => q>=0 && r>=0 && q<C && r<p.rows && owner[r*C+q]===k;
-  const qa = Math.max(q0, c.islands[k].q0), qb = Math.min(q1, c.islands[k].q1), ra = Math.max(r0, c.islands[k].r0), rb = Math.min(r1, c.islands[k].r1);
+  const t = 2.5, at = (q, r) => occ(q,r)===k;
+  const qa = Math.max(q0, isl[k].q0), qb = Math.min(q1, isl[k].q1), ra = Math.max(r0, isl[k].r0), rb = Math.min(r1, isl[k].r1);
   x.save(); x.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent-bright').trim() || '#C8102E'; x.globalAlpha = .95;
   for(let r=ra; r<=rb; r++) for(let q=qa; q<=qb; q++){
     if(!at(q,r)) continue;
@@ -80,8 +97,7 @@ function drawBoardNumbers(x, p, cw, ch, m, selId, q0=0, q1=p.cols-1, r0=0, r1=p.
 // counted from its piece's bottom-right (and on the piece's left and top edge), as stitches are counted.
 function drawPieceGrid(x, p, cw, ch, q0, q1, r0, r1, minorColor, majorColor){
   const c = cacheFor(p); if(!c) return;
-  const C = p.cols, R = p.rows, owner = c.owner, isl = c.islands, M = p.major;
-  const at = (q, r) => q>=0 && r>=0 && q<C && r<R ? owner[r*C+q] : -1;
+  const {occ, isl} = occupancy(p, c), M = p.major, at = occ;
   const minor = new Path2D(), major = new Path2D();
   for(let r=r0; r<=r1+1; r++) for(let q=q0; q<=q1+1; q++){
     const here = q<=q1 && r<=r1 ? at(q,r) : -1, left = r<=r1 ? at(q-1,r) : -1, up = q<=q1 ? at(q,r-1) : -1;

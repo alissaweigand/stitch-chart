@@ -77,7 +77,7 @@ function migrateImages(p){
     set(v){ if(v==null){ p.images.splice(p.active,1); p.active = Math.max(0, Math.min(p.active, p.images.length-1)); } else { v.id = v.id || uid(); if(p.images[p.active]) p.images[p.active] = v; else p.images.push(v); p.active = p.images.indexOf(v); } }});
 }
 function openPattern(p){
-  cur = p; migrateImages(p); ensurePieces(p); undo = []; redo = []; sel = null; selDrag = null;
+  cur = p; migrateImages(p); ensurePieces(p); undo = []; redo = []; sel = null; selDrag = null; pieceDrag = null; selPiece = p.pieces.length===1 ? p.pieces[0].id : null;   // a one-piece board starts with its piece selected
   $('welcome').hidden = true; $('cvWrap').hidden = false; $('toolbar').hidden = false; $('status').hidden = false;
   $('titleWrap').hidden = false; $('exportBtn').hidden = false; $('printBtn').hidden = false; $('view3dBtn').hidden = false; $('sideEmpty').hidden = true; $('sideBody').hidden = false;
   $('patName').value = p.name;
@@ -88,13 +88,13 @@ function openPattern(p){
 }
 function closePattern(){
   stopKnit(); $('knitBtn').hidden = true;
-  cur = null; $('welcome').hidden = false; $('cvWrap').hidden = true; $('toolbar').hidden = true; $('status').hidden = true;
+  cur = null; selPiece = null; pieceDrag = null; $('pieceBox').hidden = true; $('welcome').hidden = false; $('cvWrap').hidden = true; $('toolbar').hidden = true; $('status').hidden = true;
   $('titleWrap').hidden = true; $('exportBtn').hidden = true; $('printBtn').hidden = true; $('view3dBtn').hidden = true; $('sideEmpty').hidden = false; $('sideBody').hidden = true;
   patternHooks.forEach(f => f(null));
 }
 function syncControls(){
   const p = cur;
-  $('cols').value = p.cols; $('rows').value = p.rows; $('zoom').value = p.zoom; $('cellWpx').value = p.zoom; $('cellHpx').value = +cellH(p).toFixed(1);
+  syncPieceFields(); $('zoom').value = p.zoom; $('cellWpx').value = p.zoom; $('cellHpx').value = +cellH(p).toFixed(1);
   $('preset').value = p.preset; $('gsts').value = p.gsts; $('grows').value = p.grows; updateRatioInfo();
   $('major').value = p.major; $('numbers').checked = p.numbers;
   const has = !!p.image; $('imgHas').hidden = !has; renderImgList();
