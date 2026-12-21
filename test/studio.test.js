@@ -1,0 +1,152 @@
+// The studio shell: the cube button, the camera move from the mat to eye level, Back to mat, and the edge cases.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const { startServer, openApp, closeBrowser, THREE_LOCAL } = require('./helpers');
+
+const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js';
+const PHONE = { width: 390, height: 844 };
+let server;
+before(async () => { server = await startServer(); });
+after(async () => { await closeBrowser(); await server.close(); });
+
+async function sweater(opts = {}) {
+  const pg = await openApp({ skipHome: false, ...opts });
+  await pg.ctx.route(THREE_URL, r => r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(THREE_LOCAL), headers: { 'Access-Control-Allow-Origin': '*' } }));
+  await pg.locator('.tile', { hasText: /^Sweater/ }).first().click();
+  await pg.locator('.card', { hasText: 'Whole sweater' }).click(); await pg.waitForTimeout(300);
+  return pg;
+}
+const tIs = (pg, test, timeout = 5000) => pg.waitForFunction(`(${test})(window.studioDebug.t)`, null, { timeout });
+const atEnd = pg => tIs(pg, 't => t >= 0.999', 4000);
+const hidden = pg => pg.evaluate(() => document.getElementById('studio').hidden);
+
+test('cube button opens the studio', async () => {
+  const pg = await sweater();
+  await pg.click('#view3dBtn');
+  assert.equal(await hidden(pg), false);
+  await pg.waitForFunction(() => studioDebug.ready, null, { timeout: 8000 });
+  await atEnd(pg);
+  const primaries = await pg.evaluate(() => [...document.querySelectorAll('#studio .primary')].filter(b => b.offsetParent).map(b => b.id));
+  assert.deepEqual(primaries, ['studioBack']);
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});
+
+test('the move starts from above and ends at eye level', async () => {
+  const pg = await sweater();
+  const r = await pg.evaluate(() => {
+    const b = cur.board || cur;
+    const L = {matW: b.cols * 10 / b.gsts + 2, matD: b.rows * 10 / b.grows + 2, hoverY: 44, radius: 30, tableW: 200, tableD: 120};
+    return {L, a: studioCameraAt(0, L, 1.5), z: studioCameraAt(1, L, 1.5), mid: studioCameraAt(0.2, L, 1.5)};
+  });
+  assert.deepEqual(r.a.up.map(Math.abs), [0, 0, 1]); assert.equal(r.a.up[2], -1);
+  assert.ok(r.a.pos[1] > 3 * r.L.matD, `start height ${r.a.pos[1]} vs matD ${r.L.matD}`);
+  assert.ok(Math.abs(r.z.pos[1] - r.L.hoverY) <= 5, `end height ${r.z.pos[1]}`);
+  assert.ok(r.z.pos[2] > 0, 'ends on the +z side');
+  assert.ok(r.mid.pos[1] < r.a.pos[1] && r.mid.pos[1] > r.z.pos[1], 'steps down in between');
+  await pg.ctx.close();
+});
+
+test('back to mat reverses and returns to the chart', async () => {
+  const pg = await sweater();
+  await pg.click('#view3dBtn'); await atEnd(pg);
+  await pg.click('#studioBack');
+  await tIs(pg, 't => t <= 0.001', 4000);
+  await pg.waitForFunction(() => document.getElementById('studio').hidden, null, { timeout: 2000 });
+  assert.ok(await pg.isVisible('#cv'));
+  assert.equal(await pg.evaluate(() => studio.open), false);
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});
+
+test('Escape closes too', async () => {
+  const pg = await sweater();
+  await pg.click('#view3dBtn'); await atEnd(pg);
+  await pg.keyboard.press('Escape');
+  await pg.waitForFunction(() => document.getElementById('studio').hidden, null, { timeout: 4000 });
+  await pg.ctx.close();
+});
+
+test('back to mat mid-move reverses from where it is', async () => {
+  const pg = await sweater();
+  await pg.click('#view3dBtn');
+  await tIs(pg, 't => t >= 0.28');
+  await pg.click('#studioBack');
+  const max = await pg.evaluate(() => new Promise(res => {
+    let m = 0; const t0 = performance.now();
+    (function tick() { m = Math.max(m, studioDebug.t); if (performance.now() - t0 > 1500) res(m); else requestAnimationFrame(tick); })();
+  }));
+  assert.ok(max <= 0.4, `t rose to ${max}`);
+  await pg.waitForFunction(() => document.getElementById('studio').hidden, null, { timeout: 4000 });
+  await pg.ctx.close();
+});
+
+test('opening twice quickly opens once', async () => {
+  const pg = await sweater();
+  await pg.evaluate(() => { openStudio(); setTimeout(() => openStudio(), 50); });
+  await pg.waitForFunction(() => studioDebug.ready, null, { timeout: 8000 });
+  await atEnd(pg);
+  assert.equal(await pg.evaluate(() => document.querySelectorAll('#studioStage canvas').length), 1);
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});
+
+test('reduce motion fades straight to the end', async () => {
+  const pg = await sweater({ reducedMotion: 'reduce' });
+  await pg.evaluate(() => { window.__t0 = performance.now(); openStudio(); });
+  await pg.waitForFunction(() => studioDebug.t >= 0.999, null, { timeout: 1500 });
+  const ms = await pg.evaluate(() => performance.now() - window.__t0);
+  assert.ok(ms < 400, `took ${ms | 0} ms`);
+  await pg.ctx.close();
+});
+
+test('empty board says what to do', async () => {
+  const pg = await sweater();
+  await pg.evaluate(() => { (cur.board || cur).pieces = []; });
+  await pg.click('#view3dBtn');
+  await pg.waitForTimeout(200);
+  assert.equal(await hidden(pg), true);
+  assert.equal(await pg.textContent('#toast'), 'Add a piece to see it in 3D.');
+  await pg.ctx.close();
+});
+
+test('lost graphics context shows the message', async () => {
+  const pg = await sweater();
+  await pg.click('#view3dBtn'); await atEnd(pg);
+  await pg.evaluate(() => studioDebug.canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true })));
+  assert.match(await pg.textContent('#studioWait'), /3D view stopped/);
+  assert.equal(await pg.isVisible('#studioWait'), true);
+  await pg.click('#studioBack');
+  await pg.waitForFunction(() => document.getElementById('studio').hidden, null, { timeout: 4000 });
+  await pg.ctx.close();
+});
+
+test('phone', async () => {
+  const pg = await sweater({ viewport: PHONE });
+  await pg.evaluate(() => openStudio());
+  await atEnd(pg);
+  assert.equal(await pg.evaluate(() => studio.quality), 'phone');
+  const small = await pg.evaluate(() => [...document.querySelectorAll('#studio button')].filter(b => b.offsetParent).map(b => [b.id, b.getBoundingClientRect().height]).filter(([, h]) => h < 44));
+  assert.deepEqual(small, []);
+  await pg.ctx.close();
+});
+
+test('cube button', async () => {
+  const pg = await sweater();
+  assert.equal(await pg.evaluate(() => !!document.querySelector('#view3dBtn svg')), true);
+  assert.equal((await pg.textContent('#view3dBtn')).trim(), '3D');
+  assert.equal(await pg.evaluate(() => getComputedStyle(document.getElementById('view3dBtn')).backgroundColor), 'rgb(246, 227, 214)');
+  await pg.ctx.close();
+});
+
+test('mat texture is sage with no stitches', async () => {
+  const pg = await sweater();
+  const px = await pg.evaluate(() => {
+    const b = cur.board || cur, c = drawMatTexture(b, 4), x = c.getContext('2d');
+    return {w: c.width, h: c.height, px: [...x.getImageData(c.width >> 1, c.height >> 1, 1, 1).data].slice(0, 3), want: [(b.cols * 10 / b.gsts + 2) * 4, (b.rows * 10 / b.grows + 2) * 4]};
+  });
+  assert.ok(Math.abs(px.w - px.want[0]) <= 1 && Math.abs(px.h - px.want[1]) <= 1);
+  assert.ok(Math.abs(px.px[1] - 0xA8) < 40);
+  await pg.ctx.close();
+});
