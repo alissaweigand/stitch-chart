@@ -206,3 +206,44 @@ function resizePiece(p, rec, w, h){
   commitGrid(p, cells, nc, nr, ox, oy);
   return true;
 }
+
+// ---- Adding pieces: Add piece and Duplicate ----
+// Where a w x h piece lands: PIECE_GAP right of the rightmost piece, its bottom row level with that piece's
+// (or with `bottom`, a board row, if given). On a board with no pieces: at the margin. r may be negative; addPiece grows the grid.
+function placeFree(p, w, h, bottom){
+  let far = null;
+  (p.pieces||[]).forEach(rec => { const I = pieceIsland(p, rec); if(I && (!far || I.q1>far.q1)) far = I; });
+  if(!far) return {q:BOARD_MARGIN, r:BOARD_MARGIN};
+  return {q: far.q1 + 1 + PIECE_GAP, r: (bottom==null ? far.r1 : bottom) - h + 1};
+}
+// The first arm no sleeve on the board has taken, left first.
+function nextArm(p){
+  const used = new Set((p.pieces||[]).filter(r => r.kind==='sleeve' && r.arm).map(r => r.arm));
+  return used.has('left') && !used.has('right') ? 'right' : 'left';
+}
+const armName = arm => arm==='right' ? 'Right sleeve' : 'Left sleeve';
+
+// Stamp a piece (cells cols x rows, NS where it has no stitch) onto free mat and give it a record.
+// Grows the board to hold it, then pads the margin back.
+function addPiece(p, o, bottom){
+  const w = o.cols, h = o.rows, pos = placeFree(p, w, h, bottom);
+  const ox = Math.max(0, -pos.q), oy = Math.max(0, -pos.r), nc = Math.max(p.cols, pos.q + w) + ox, nr = Math.max(p.rows, pos.r + h) + oy;
+  const cells = new Array(nc*nr).fill(NS);
+  for(let i=0; i<p.cols*p.rows; i++) if(p.cells[i]!==NS){ const q = i % p.cols, r = (i - q) / p.cols; cells[(r+oy)*nc + q+ox] = p.cells[i]; }
+  for(let i=0; i<w*h; i++){ const q = i % w, r = (i - q) / w; cells[(pos.r+r+oy)*nc + pos.q+q+ox] = o.cells[i]; }
+  const rec = {id:uid(), name:o.name, kind:o.kind, round:!!o.round, note:o.note || '', box:{q:pos.q, r:pos.r, w, h}};
+  if(o.arm) rec.arm = o.arm;
+  // Boxes are in the old grid's terms here: commitGrid shifts every one (ours too) by (ox, oy).
+  p.pieces = (p.pieces||[]).concat(rec);
+  commitGrid(p, cells, nc, nr, ox, oy);
+  return p.pieces.find(r => r.id===rec.id) || rec;
+}
+
+// A left-right mirror copy beside the original (cells and colours mirrored). A sleeve's copy takes the other arm.
+function duplicatePiece(p, rec){
+  const idx = pieceCells(p, rec), I = pieceIsland(p, rec); if(!idx || !I) return null;
+  const w = I.q1-I.q0+1, h = I.r1-I.r0+1, cells = new Array(w*h).fill(NS);
+  idx.forEach(i => { const q = i % p.cols, r = (i - q) / p.cols; cells[(r-I.r0)*w + (w-1-(q-I.q0))] = p.cells[i]; });
+  const isSleeve = rec.kind==="sleeve", arm = isSleeve ? ((rec.arm || 'left')==='left' ? 'right' : 'left') : undefined;
+  return addPiece(p, {name: isSleeve ? armName(arm) : rec.name + ' copy', kind:rec.kind, arm, round:rec.round, note:rec.note, cells, cols:w, rows:h}, I.r1);
+}

@@ -60,3 +60,41 @@ function fieldResize(){
   syncPieceFields();
 }
 $('cols').onchange = fieldResize; $('rows').onchange = fieldResize;
+
+// ---- Add piece and Duplicate ----
+const clampInt = (v, lo, hi) => Math.min(hi, Math.max(lo, Number.isFinite(+v) ? Math.floor(+v) : lo));
+// What each choice builds, with the name it gets. Builders live in home.js (only called on click, so load order is fine).
+const PIECE_MAKERS = {
+  front:  () => ({kind:'front',  name:'Front',     g:bodyPiece(false)}),
+  back:   () => ({kind:'back',   name:'Back',      g:bodyPiece(true)}),
+  sleeve: () => ({kind:'sleeve', name:null,        g:sleeve()}),
+  rect:   () => ({kind:'rect',   name:'Rectangle', g:grid(clampInt($('rectW').value, 1, 976), clampInt($('rectH').value, 1, 4976))})
+};
+function addPieceOfKind(kind){
+  if(!cur) return;
+  if(sel) commitSel();
+  const m = PIECE_MAKERS[kind]();
+  pieceEdit(() => {
+    const arm = kind==='sleeve' ? nextArm(cur) : undefined;
+    const rec = addPiece(cur, {name: m.name || armName(arm), kind:m.kind, arm, round:false, cells:m.g.cells, cols:m.g.cols, rows:m.g.rows});
+    selPiece = rec.id; return true;
+  });
+}
+// Small drawn previews, built once the dialog first opens.
+let previewsDrawn = false;
+function drawChoicePreviews(){
+  if(previewsDrawn) return; previewsDrawn = true;
+  document.querySelectorAll('#addPieceDlg [data-kind]').forEach(b => {
+    const g = b.dataset.kind==='rect' ? grid(4, 5) : PIECE_MAKERS[b.dataset.kind]().g;
+    drawMini(b.querySelector('canvas'), g.cells, g.cols, g.rows, aspect(cur), 48, 56, cur);
+  });
+}
+$('addPieceBtn').onclick = () => { if(!cur) return; drawChoicePreviews(); $('addPieceDlg').showModal(); };
+document.querySelectorAll('#addPieceDlg [data-kind]').forEach(b => { b.onclick = () => { $('addPieceDlg').close(); addPieceOfKind(b.dataset.kind); }; });
+['rectW', 'rectH'].forEach(id => { $(id).onchange = () => { $(id).value = clampInt($(id).value, 1, id==='rectW' ? 976 : 4976); }; });
+
+$('pieceDup').onclick = () => {
+  const rec = selRec(); if(!rec) return;
+  if(sel) commitSel();
+  pieceEdit(() => { const c = duplicatePiece(cur, rec); if(!c) return false; selPiece = c.id; return true; });
+};

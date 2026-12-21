@@ -186,3 +186,112 @@ test('the phone layout still has no sideways scroll with a piece selected', asyn
   assert.equal(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await pg.ctx.close();
 });
+
+// ---- Add piece and Duplicate ----
+const recs = pg => pg.evaluate(() => JSON.parse(JSON.stringify(cur.pieces)));
+async function addKind(pg, kind) { await pg.click('#addPieceBtn'); await pg.click(`#addPieceDlg [data-kind=${kind}]`); await pg.waitForTimeout(150); }
+const boardOf = pg => pg.evaluate(() => ({ cells: cur.cells.slice(), cols: cur.cols, rows: cur.rows, pieces: JSON.parse(JSON.stringify(cur.pieces)) }));
+
+test('add a front, back, sleeve, rectangle', async () => {
+  const pg = await appWith(twoPieces({ cells: new Array(200).fill('') }));
+  const want = [['front', 'Front'], ['back', 'Back'], ['sleeve', 'Left sleeve'], ['rect', 'Rectangle']];
+  for (const [kind] of want) {
+    const before = await boardOf(pg);
+    const rightmost = await pg.evaluate(() => { let best = null; for (const r of cur.pieces) { const I = pieceIsland(cur, r); if (!best || I.q1 > best.q1) best = I; } return { q1: best.q1, r1: best.r1 }; });
+    await addKind(pg, kind);
+    const s = await state(pg), rec = s.recs[s.recs.length - 1];
+    assert.equal(s.recs.length, before.pieces.length + 1);
+    assert.equal(rec.kind, kind);
+    assert.equal(s.sel, rec.id, 'the new piece is selected');
+    const I = await pg.evaluate(id => { const r = cur.pieces.find(x => x.id === id); const i = pieceIsland(cur, r); return { q0: i.q0, q1: i.q1, r0: i.r0, r1: i.r1 }; }, rec.id);
+    // padBoard may shift everything, so measure the gap and the bottoms on the new board
+    const old = await pg.evaluate(id => { const out = []; for (const r of cur.pieces) { if (r.id === id) continue; const i = pieceIsland(cur, r); out.push({ q1: i.q1, r1: i.r1 }); } return out; }, rec.id);
+    const far = old.reduce((a, b) => (b.q1 > a.q1 ? b : a));
+    assert.equal(I.q0 - far.q1 - 1, 6, kind + ' sits PIECE_GAP right of the last piece');
+    assert.equal(I.r1, far.r1, kind + ' bottoms line up');
+    // the old stitches are all still there
+    const after = await boardOf(pg);
+    assert.equal(after.cells.filter(c => c !== '-').length >= before.cells.filter(c => c !== '-').length + 1, true);
+  }
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});
+
+test('add piece to an empty board lands at the margin', async () => {
+  const pg = await appWith(twoPieces({ cells: new Array(200).fill('-') }));
+  await addKind(pg, 'rect');
+  const s = await state(pg);
+  assert.equal(s.recs.length, 1);
+  assert.deepEqual([s.recs[0].box.q, s.recs[0].box.r, s.recs[0].box.w, s.recs[0].box.h], [12, 12, 40, 50]);
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});
+
+test('sleeves get arms in order', async () => {
+  const pg = await appWith(twoPieces());
+  await addKind(pg, 'sleeve'); await addKind(pg, 'sleeve');
+  const s = await state(pg), [a, b] = s.recs.slice(-2);
+  assert.deepEqual([a.name, a.arm, b.name, b.arm], ['Left sleeve', 'left', 'Right sleeve', 'right']);
+  await pg.ctx.close();
+});
+
+test('rectangle asks its size', async () => {
+  const pg = await appWith(twoPieces());
+  await pg.click('#addPieceBtn');
+  assert.equal(await pg.inputValue('#rectW'), '40'); assert.equal(await pg.inputValue('#rectH'), '50');
+  await pg.fill('#rectW', '30'); await pg.fill('#rectH', '20');
+  await pg.click('#addPieceDlg [data-kind=rect]'); await pg.waitForTimeout(150);
+  const s = await state(pg), rec = s.recs[s.recs.length - 1];
+  assert.equal(rec.box.w, 30); assert.equal(rec.box.h, 20);
+  // a zero or empty size is held at 1
+  await pg.click('#addPieceBtn'); await pg.fill('#rectW', '0'); await pg.fill('#rectH', '');
+  await pg.click('#addPieceDlg [data-kind=rect]'); await pg.waitForTimeout(150);
+  const t = await state(pg), r2 = t.recs[t.recs.length - 1];
+  assert.equal(r2.box.w, 1); assert.equal(r2.box.h, 1);
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});
+
+test('duplicate mirrors', async () => {
+  const pg = await appWith(twoPieces());
+  await pg.evaluate(() => { cur.cells[17 * cur.cols + 28] = '#C8102E'; });   // piece 2's left column (q 25..31 → a stitch at q 28 is not the edge)
+  await pg.evaluate(() => { cur.cells[17 * cur.cols + 25] = '#C8102E'; });
+  await clickCell(pg, 27, 16);
+  const before = await state(pg), orig = before.recs[1];
+  await pg.click('#pieceDup'); await pg.waitForTimeout(150);
+  const s = await state(pg), copy = s.recs[s.recs.length - 1];
+  assert.equal(s.recs.length, 3);
+  assert.equal(copy.name, 'Piece 2 copy');
+  assert.equal(s.sel, copy.id);
+  const I = await pg.evaluate(id => { const i = pieceIsland(cur, cur.pieces.find(x => x.id === id)); return { q0: i.q0, q1: i.q1, r0: i.r0, r1: i.r1 }; }, copy.id);
+  assert.equal(I.q1 - I.q0 + 1, 7);
+  assert.equal(await cellAtBoard(pg, I.q1, 17), '#C8102E', 'red is at the copy\'s right column');
+  assert.equal(await cellAtBoard(pg, I.q0, 17), '', 'and not at its left');
+  assert.equal(I.q0 - 31 - 1 >= 6 || I.q0 > 31, true, 'beside the original');
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});
+
+test('duplicating a sleeve swaps the arm', async () => {
+  const pg = await appWith(twoPieces());
+  await addKind(pg, 'sleeve');
+  await pg.click('#pieceDup'); await pg.waitForTimeout(150);
+  const s = await state(pg), [a, b] = s.recs.slice(-2);
+  assert.deepEqual([a.arm, a.name, b.arm, b.name], ['left', 'Left sleeve', 'right', 'Right sleeve']);
+  assert.notEqual(a.id, b.id);
+  await pg.ctx.close();
+});
+
+test('undo after add and duplicate', async () => {
+  const pg = await appWith(twoPieces());
+  const start = await boardOf(pg);
+  await addKind(pg, 'front');
+  const added = await boardOf(pg);
+  await pg.click('#pieceDup'); await pg.waitForTimeout(150);
+  assert.equal((await boardOf(pg)).pieces.length, 4);
+  await pg.click('#undoBtn'); await pg.waitForTimeout(150);
+  assert.deepEqual(await boardOf(pg), added);
+  await pg.click('#undoBtn'); await pg.waitForTimeout(150);
+  assert.deepEqual(await boardOf(pg), start);
+  await pg.ctx.close();
+});

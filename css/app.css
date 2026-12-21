@@ -318,3 +318,5 @@ dialog .acts{display:flex;justify-content:flex-end;gap:var(--space-3);margin-top
   .toolbar>*{min-width:0;max-width:100%}
 }
 @media (prefers-reduced-motion:reduce){ *,*::before,*::after,::backdrop{animation:none!important;transition:none!important} }
+.piecechoices{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--space-2)}
+.piecechoices button{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;padding:8px 4px;min-height:44px}

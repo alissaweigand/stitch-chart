@@ -47,6 +47,7 @@ Yarn search helper (runs on Cloudflare, not on the site)
 | Palette and swatches | `js/editor.js` `renderPalette`; yarn swatch menu `js/yarns.js` `openSwatchYarns` |
 | Select and move (mat stays mat; `vacate`) | `js/editor.js` `liftSel`, `commitSel`, `deleteSel`, `nudgeSel` |
 | Pieces tool (select, drag, rename, remove, size fields) | `js/pieces-ui.js`; moves in `js/board.js` |
+| Add piece (Front/Back/Sleeve/Rectangle) and Duplicate (mirror copy) | `js/pieces-ui.js` `addPieceOfKind`, `#addPieceDlg`, `#pieceDup`; `js/board.js` `placeFree`, `addPiece`, `duplicatePiece`, `nextArm` |
 | Pieces, islands, mat margin | `js/board.js`; records in `p.pieces`; opened by `js/library.js` `openPattern`; kept in step by `js/core.js` `touch` |
 | Undo / redo | `js/editor.js` `snap`, `restore`, `doUndo`, `doRedo` |
 | Pictures behind the chart | `js/pictures.js`; list in `js/library.js` `renderImgList` |

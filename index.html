@@ -60,6 +60,7 @@
         <button data-tool="pieces" title="Pieces (P) — tap a piece to select it, drag it to move it, tap the mat to let go"><svg viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 013 0V11m0-3.5a1.5 1.5 0 013 0V11m0-2.5a1.5 1.5 0 013 0V13m0-2a1.5 1.5 0 013 0v5a6 6 0 01-6 6h-1.5a6 6 0 01-4.8-2.4L4 15.5a1.5 1.5 0 012.3-1.9L8 15.5"/></svg>Pieces</button>
         <button data-tool="select" title="Select (S) — drag a box around stitches, then drag the box to move them; click outside to drop them"><svg viewBox="0 0 24 24"><path d="M4 4h4M10 4h4M16 4h4M4 10v4M20 10v4M4 16v4M10 20h4M16 20h4M4 4v4M20 4v4"/></svg>Select</button>
       </div>
+      <div class="tools"><button id="addPieceBtn" title="Add piece — drop a Front, Back, Sleeve or Rectangle onto the mat"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add piece</button></div>
       <div class="tools"><button id="layerBtn" title="Picture layer (M) — select it, then drag the picture, or pinch / scroll over it to resize"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M4 16l5-5 4 4 3-3 4 4"/><circle cx="15" cy="9" r="1.5"/></svg>Picture layer</button>
       </div>
       <div class="sep"></div>
@@ -125,7 +126,7 @@
         <h2>Piece</h2>
         <div class="field"><label for="pieceName">Name</label><input type="text" id="pieceName" maxlength="60" autocomplete="off"></div>
         <div class="inline">
-          <button id="pieceDup" hidden>Duplicate</button>
+          <button id="pieceDup">Duplicate</button>
           <button id="pieceKnit" hidden>Knit this piece</button>
           <button id="piece3d" hidden>3D</button>
           <button id="pieceRemove">Remove</button>
@@ -217,6 +218,17 @@
 
 <dialog id="dlg"><form method="dialog"><h2 id="dlgTitle"></h2><input type="text" id="dlgInput" autocomplete="off"><div class="acts"><button value="cancel">Cancel</button><button class="primary" value="ok" id="dlgOk">Save</button></div></form></dialog>
 <dialog id="cdlg"><form method="dialog"><p id="cdlgMsg" style="margin:0;line-height:1.5"></p><div class="acts"><button value="cancel">Cancel</button><button class="primary" value="ok" id="cdlgOk">Delete</button></div></form></dialog>
+<dialog id="addPieceDlg"><form method="dialog"><h2>Add piece</h2>
+  <p class="ratioinfo" style="margin:0 0 10px">It lands on free mat to the right, ready to trim with Shape.</p>
+  <div class="piecechoices">
+    <button type="button" data-kind="front"><canvas aria-hidden="true"></canvas>Front</button>
+    <button type="button" data-kind="back"><canvas aria-hidden="true"></canvas>Back</button>
+    <button type="button" data-kind="sleeve"><canvas aria-hidden="true"></canvas>Sleeve</button>
+    <button type="button" data-kind="rect"><canvas aria-hidden="true"></canvas>Rectangle</button>
+  </div>
+  <div class="inline" style="margin-top:12px"><div class="field"><label for="rectW">Rectangle wide</label><input type="number" id="rectW" value="40" min="1" max="976"></div>
+  <div class="field"><label for="rectH">Rectangle tall</label><input type="number" id="rectH" value="50" min="1" max="4976"></div></div>
+  <div class="acts"><button value="cancel">Cancel</button></div></form></dialog>
 <dialog id="kdlg"><form method="dialog"><h2>Knit this design</h2>
   <div class="field"><label>How are you knitting it?</label>
     <label class="toggle"><input type="radio" name="kHow" value="flat" checked> Flat, back and forth (scarves, shawls, sweater pieces)</label>
