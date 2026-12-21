@@ -1,9 +1,9 @@
 // Keeps Stitch Chart working offline. Your designs are not stored here;
 // they live in the browser's own storage (and on GitHub if sync is on).
-const CACHE = 'stitch-chart-v5';
+const CACHE = 'stitch-chart-v6';
 const SHELL = [
   './', './index.html', './css/app.css', './manifest.webmanifest',
-  './js/core.js', './js/yarns.js', './js/yarn-colours.js', './js/stitch-texture.js', './js/library.js', './js/editor.js', './js/pictures.js', './js/knit.js', './js/backup.js', './js/sync.js', './js/print.js', './js/view3d.js', './js/split.js', './js/home.js', './js/main.js',
+  './js/core.js', './js/yarns.js', './js/yarn-colours.js', './js/stitch-texture.js', './js/library.js', './js/editor.js', './js/pictures.js', './js/knit.js', './js/backup.js', './js/sync.js', './js/print.js', './js/view3d.js', './js/split.js', './js/topmenu.js', './js/home.js', './js/main.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'
 ];
 

@@ -107,7 +107,9 @@ test('switch-pattern-refreshes', async () => {
 });
 
 test('phone-split-usable', async () => {
-  const pg = await scarf({ viewport: { width: 390, height: 844 } }); await open3d(pg);
+  const pg = await scarf({ viewport: { width: 390, height: 844 } });
+  await pg.click('#moreBtn'); await pg.click('#moreMenu >> text=3D view');   // on a phone 3D lives in the ⋯ menu
+  await pg.waitForFunction(() => v3dDebug.ready, null, { timeout: 8000 }); await pg.waitForTimeout(250);
   assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth) <= 390);
   const h = await box(pg, '#splitHandle');
   assert.ok(h.h >= 24, 'handle is easy to grab');

@@ -24,6 +24,7 @@ Scripts, in load order (classic scripts sharing globals)
 - `js/print.js` — print / PDF pages: `printPages`.
 - `js/view3d.js` — 3D view in `#pane3d` above the chart: `open3D`/`close3D` (`v3Open` counter: an open overtaken by a close or newer open while loading does nothing), pixel budget `v3dPpr`/`v3dRowPx` (rows squash down to 1 px on the biggest charts), lost graphics context message and redraw (`webglcontextlost`/`restored` in `make3D`), `buildPiece`, `buildPlatform` (oak turntable + soft shadows), `placeCamera`, `flip3D`, `startGlide` (eases to a stop; off under reduced motion), knit type switch, live refresh via `touchHooks`, follows the open pattern via `patternHooks`, `v3dDebug` for tests.
 - `js/split.js` — the handle between 3D and chart: `setSplit`/`getSplit` (snaps shut below `MIN_3D_PX` = 96 px), `aria-valuetext` in `layoutSplit`, `showPane3d`, edge tab `#splitTab`, keyboard, remembered in `stitchchart:split`.
+- `js/topmenu.js` — phone top bar (under 600 px): the ⋯ menu `#moreMenu` with 3D view, Print / PDF, Export PNG, Settings (`MORE_ITEMS`, `openMoreMenu`/`closeMoreMenu`); each item clicks the real button and shows only when that button isn't hidden.
 - `js/home.js` — splash (`runSplash`), home screen, 29 presets (`startPreset`, `patternFrom`, shape builders `grid`/`bodyPiece`).
 - `js/main.js` — startup, runs last.
 
@@ -51,6 +52,7 @@ Yarn search helper (runs on Cloudflare, not on the site)
 | GitHub sync | `js/sync.js` |
 | Print / PDF | `js/print.js` |
 | Home, presets, splash | `js/home.js` |
+| Phone top bar ⋯ menu | `js/topmenu.js`; styles `#moreBtn`, `.moremenu` in `css/app.css` |
 | Offline / install | `sw.js`, `manifest.webmanifest` |
 
 ## Data
@@ -73,5 +75,6 @@ Yarn search helper (runs on Cloudflare, not on the site)
 - `test/view3d.test.js` — 3D opens, flips, big and shaped pieces, live refresh, speed, closing mid-load, the biggest charts' pixel budget, lost graphics context.
 - `test/split.test.js` — 3D pane above the chart, handle drag, edges and tab, keyboard, remembered split, pattern switching, phone, tiny pane snaps shut, handle screen-reader label, 3D focus ring.
 - `test/look.test.js` — palette, contrast (incl. High contrast button), button spacing and size, motion (incl. dialog backdrop), no sideways scroll.
+- `test/topmenu.test.js` — phone ⋯ menu: name has room, lists only what's available, items work, closing, arrow keys, touch size, wide screens unchanged.
 - `test/map.test.js` — this file stays complete.
 - `test/fixtures/backup-v1.json` — an old backup for restore tests.
