@@ -1,1 +1,14 @@
 /* seam roundness handles in the studio (lane 5) */
+/* The layer sits over the 3D view but lets drags through to it; only the handles take touches. */
+.studio-handles{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.seam-handle{position:absolute;left:0;top:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;
+  background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--seam-color);border-radius:var(--radius);
+  box-shadow:0 4px 14px rgba(0,0,0,.55),0 0 0 1px rgba(0,0,0,.25);padding:2px;touch-action:none;color:var(--ink)}
+.seam-handle:focus-visible{outline:3px solid var(--accent-bright);outline-offset:2px}
+.seam-handle button{width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:var(--radius-sm);background:transparent;
+  color:var(--seam-color);font-size:16px;line-height:1;display:flex;align-items:center;justify-content:center}
+.seam-handle button:hover{background:var(--accent-soft)}
+.seam-label{font-weight:700;font-size:13px;color:var(--seam-color);padding:2px 8px;white-space:nowrap;cursor:ns-resize;user-select:none;touch-action:none}
+.seam-handle.dragging{box-shadow:0 6px 20px rgba(0,0,0,.7),0 0 0 2px var(--seam-color)}
+@media (prefers-reduced-motion:no-preference){.seam-handle button{transition:background-color var(--dur) var(--ease-out)}}
+@media (prefers-reduced-motion:reduce){.seam-handle,.seam-handle button{transition:none}.seam-handle button:active{transform:none}}
