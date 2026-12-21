@@ -70,9 +70,10 @@ function serialized(forBackup){ const out = Object.assign({}, store, {patterns: 
 
 /* ---------- model ---------- */
 function newPattern(folderId){
-  const p = {id:uid(), folderId:folderId||null, name:'Untitled pattern', cols:40, rows:50, zoom:14,
+  const p = {id:uid(), folderId:folderId||null, name:'Untitled pattern', cols:0, rows:0, zoom:14,
     preset:'20x28', gsts:20, grows:28, major:10, numbers:true, palette:DEFAULT_PALETTE.slice(),
-    cells:new Array(40*50).fill(''), image:null, updated:Date.now()};
+    cells:[], pieces:[], image:null, updated:Date.now()};
+  addPiece(p, {name:'Untitled pattern', kind:'rect', round:false, note:'', cells:new Array(40*50).fill(''), cols:40, rows:50});
   store.patterns.push(p); return p;
 }
 function aspect(p){ return Math.max(.2, Math.min(3, p.gsts / p.grows)); }

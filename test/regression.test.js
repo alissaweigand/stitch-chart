@@ -100,7 +100,7 @@ test('old Claude-page storage loads, long charts print across pages, snapshots r
   await pg.ctx.close();
 });
 
-test('presets: round hat crown gaps, Shape tool, whole sweater folder', async () => {
+test('presets: round hat crown gaps, Shape tool, whole sweater board', async () => {
   const pg = await openApp({ skipHome: false });
   await pg.locator('.tile', { hasText: 'Hat' }).click(); await pg.locator('.card', { hasText: 'Snowflake beanie' }).click(); await pg.waitForTimeout(400);
   assert.equal(await pg.inputValue('#patName'), 'Snowflake beanie');
@@ -123,7 +123,8 @@ test('presets: round hat crown gaps, Shape tool, whole sweater folder', async ()
   assert.deepEqual([mid, end], [before - 1, before]);
 
   await pg.click('#homeBtn'); await pg.locator('.tile', { hasText: 'Sweater' }).click(); await pg.locator('.card', { hasText: 'Whole sweater' }).click(); await pg.waitForTimeout(300);
-  assert.match(await text(pg, '#tree'), /Sweater \(3\)/);
+  assert.match(await text(pg, '#tree'), /Sweater.*4 pieces/);
+  assert.equal(await pg.evaluate(() => store.folders.length), 0);
   assert.deepEqual(pg.errors, []);
   await pg.ctx.close();
 });

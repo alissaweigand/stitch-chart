@@ -162,3 +162,69 @@ test('old backup restores as boards, with knit progress on its piece', async () 
   assert.deepEqual(pg.errors, []);
   await pg.ctx.close();
 });
+
+// ---- Home and library make boards (Task 8) ----
+async function startFrom(tile, card) {
+  const pg = await openApp({ skipHome: false });
+  await pg.locator('.tile', { hasText: tile }).click(); await pg.locator('.card', { hasText: card }).click(); await pg.waitForTimeout(400);
+  return pg;
+}
+
+test('whole sweater is one board', async () => {
+  const pg = await startFrom('Sweater', 'Whole sweater');
+  assert.equal(await pg.locator('#tree .pat').count(), 1);
+  assert.match(await text(pg, '#tree'), /Sweater.*4 pieces/);
+  assert.doesNotMatch(await text(pg, '#tree'), /Sweater \(/);
+  const s = await pg.evaluate(() => ({ recs: cur.pieces.map(r => [r.name, r.kind, r.arm || null]), seams: boardSeams(cur).map(x => x.letter), folders: store.folders.length }));
+  assert.deepEqual(s.recs, [['Back', 'back', null], ['Front', 'front', null], ['Left sleeve', 'sleeve', 'left'], ['Right sleeve', 'sleeve', 'right']]);
+  assert.deepEqual(s.seams, ['A', 'B', 'C', 'D', 'E', 'F']);
+  assert.equal(s.folders, 0);
+  assert.match(await text(pg, '.toast, #toast'), /Back, front and both sleeves are on your Sweater board\./);
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});
+
+test('a single preset is a one-piece board', async () => {
+  const pg = await startFrom('Hat', 'Simple beanie');
+  const s = await pg.evaluate(() => ({ n: cur.pieces.length, round: cur.pieces[0].round, kind: cur.pieces[0].kind, name: cur.pieces[0].name }));
+  assert.deepEqual(s, { n: 1, round: true, kind: 'hat', name: 'Simple beanie' });
+  assert.match(await text(pg, '#tree'), /96×76/);
+  await pg.ctx.close();
+});
+
+test('sweater presets keep front, back and sleeve kinds', async () => {
+  const pg = await startFrom('Sweater', 'Plain front');
+  assert.equal(await pg.evaluate(() => cur.pieces[0].kind), 'front');
+  await pg.click('#homeBtn'); await pg.locator('.tile', { hasText: 'Sweater' }).click(); await pg.locator('.card', { hasText: /^Back/ }).click(); await pg.waitForTimeout(300);
+  assert.equal(await pg.evaluate(() => cur.pieces[0].kind), 'back');
+  await pg.ctx.close();
+});
+
+test('new pattern is one 40 x 50 rect piece', async () => {
+  const pg = await openApp({ skipHome: false });
+  await pg.locator('.tile', { hasText: 'Something else' }).click(); await pg.waitForTimeout(300);
+  const s = await pg.evaluate(() => ({ recs: cur.pieces.map(r => [r.name, r.kind, r.box.w, r.box.h]), cols: cur.cols, rows: cur.rows }));
+  assert.deepEqual(s.recs, [['Untitled pattern', 'rect', 40, 50]]);
+  assert.deepEqual([s.cols, s.rows], [64, 74]);
+  assert.match(await text(pg, '#tree'), /40×50/);
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});
+
+test('speed: a 30-cell stroke on the sweater board is under 50 ms of script', async () => {
+  const pg = await startFrom('Sweater', 'Whole sweater');
+  const ms = await pg.evaluate(() => {
+    const b = cur.pieces[1].box, out = [];
+    for (let k = 0; k < 5; k++) {   // the first run warms up; judge the median
+      const t0 = performance.now();
+      for (let i = 0; i < 30; i++) cur.cells[(b.r + b.h - 3 - k) * cur.cols + b.q + 30 + i] = '#C8102E';
+      draw(); touch();
+      out.push(performance.now() - t0);
+    }
+    return out;
+  });
+  const med = ms.slice().sort((a, b) => a - b)[2];
+  console.log('stroke ms', ms.map(x => x.toFixed(1)).join(' '));
+  assert.ok(med < 50, 'median ' + med.toFixed(1) + ' ms');
+  await pg.ctx.close();
+});

@@ -136,11 +136,11 @@ const PROJECTS = [
   ]},
   {id:'sweater', name:'Sweater', plural:'Sweaters', icon:'<path d="M17 7l-9 5-4 13 6 2 2-6v20h24V21l2 6 6-2-4-13-9-5c-1 3-4 5-7 5s-6-2-7-5z"/>',
    sub:'Knit flat in pieces, about 50 cm across. Grey shows the armholes, neck and shoulders.', presets:[
-    {name:'Whole sweater', desc:'A folder with the front, back and sleeve, ready to fill in.', set:true},
+    {name:'Whole sweater', desc:'One board with the back, front and both sleeves, ready to fill in.', set:true},
     {name:'Front with a heart', desc:'Scoop neck and a big heart across the chest.', make:() => bodyPiece(false).stamp(scaleMotif(MOTIF.heart, 4), 36, 134, YARN.red)},
     {name:'Plain front', desc:'Scoop neck, shaped armholes and shoulders.', make:() => bodyPiece(false)},
-    {name:'Back', desc:'Shallow back neck, same armholes as the front.', make:() => bodyPiece(true)},
-    {name:'Sleeve', desc:'Narrow at the cuff, widening to a rounded cap. Knit two.', note:'Knit two sleeves from this chart.', make:() => sleeve()}
+    {name:'Back', kind:'back', desc:'Shallow back neck, same armholes as the front.', make:() => bodyPiece(true)},
+    {name:'Sleeve', kind:'sleeve', desc:'Narrow at the cuff, widening to a rounded cap. Knit two.', note:'Knit two sleeves from this chart.', make:() => sleeve()}
   ]},
   {id:'mittens', name:'Mittens', plural:'Mittens', round:true, icon:'<path d="M16 41V21c0-8 3-14 9-14s9 6 9 14v20z"/><path d="M16 25c-5-1-8 1-8 6s3 6 8 5"/><path d="M16 35h18"/>',
    sub:'Knit in the round, 40 stitches: palm on one side, back of the hand on the other.', presets:[
@@ -185,26 +185,39 @@ const sizeText = (cols, rows, round) => {
   const w = Math.round(cols / 20 * 10), h = Math.round(rows / 28 * 10);
   return round ? `${cols} stitches around \u00b7 ${rows} rounds \u00b7 about ${w} cm around` : `${cols} \u00d7 ${rows} stitches \u00b7 about ${w} \u00d7 ${h} cm`;
 };
-function patternFrom(name, g, round, note, folderId, kind){
-  const colors = [...new Set(g.cells.filter(c => c && c !== NS))];
+// A board with the given parts laid left to right (PIECE_GAP apart, bottoms level, BOARD_MARGIN of mat round them).
+// part: {name, kind, arm?, round?, note?, g: {cols, rows, cells}, mirror?}
+function boardFrom(name, parts, folderId){
+  const colors = [...new Set(parts.flatMap(t => t.g.cells).filter(c => c && c !== NS))];
   const palette = colors.concat(DEFAULT_PALETTE.filter(c => !colors.includes(c))).slice(0, 6);
-  const avail = Math.max(240, ($('stage').clientWidth || innerWidth) - 120), zoom = Math.max(6, Math.min(16, Math.floor(avail / g.cols)));
-  const p = {id:uid(), folderId:folderId || null, name, cols:g.cols, rows:g.rows, zoom, preset:'20x28', gsts:20, grows:28, major:10, numbers:true, palette, cells:g.cells.slice(), updated:Date.now(), round:!!round, note:note || '', kind: kind || 'other', seams: []};
+  const wide = parts.reduce((a, t) => a + t.g.cols, 0) + PIECE_GAP * (parts.length - 1) + 2 * BOARD_MARGIN;
+  const avail = Math.max(240, ($('stage').clientWidth || innerWidth) - 120), zoom = Math.max(6, Math.min(16, Math.floor(avail / wide)));
+  const p = {id:uid(), folderId:folderId || null, name, cols:0, rows:0, zoom, preset:'20x28', gsts:20, grows:28, major:10, numbers:true, palette, cells:[], pieces:[], updated:Date.now()};
+  parts.forEach(t => {
+    let cells = t.g.cells.slice();
+    if(t.mirror){ cells = []; for(let r = 0; r < t.g.rows; r++) for(let q = 0; q < t.g.cols; q++) cells.push(t.g.cells[r * t.g.cols + t.g.cols - 1 - q]); }
+    addPiece(p, {name:t.name, kind:t.kind, arm:t.arm, round:!!t.round, note:t.note || '', cells, cols:t.g.cols, rows:t.g.rows});
+  });
   store.patterns.push(p); return p;
+}
+function patternFrom(name, g, round, note, folderId, kind){
+  return boardFrom(name, [{name, kind: kind || 'other', round, note, g}], folderId);
 }
 function startPreset(proj, d){
   let p;
   if(d.set){
-    const f = {id:uid(), name:'Sweater', updated:Date.now()}; store.folders.push(f);
-    p = patternFrom('Sweater front', bodyPiece(false), false, '', f.id, 'sweater-front');
-    patternFrom('Sweater back', bodyPiece(true), false, '', f.id, 'sweater-back');
-    patternFrom('Sweater sleeve', sleeve(), false, 'Knit two sleeves from this chart.', f.id, 'sleeve');
-    store.open[f.id] = true;
+    p = boardFrom('Sweater', [
+      {name:'Back', kind:'back', g:bodyPiece(true)},
+      {name:'Front', kind:'front', g:bodyPiece(false)},
+      {name:'Left sleeve', kind:'sleeve', arm:'left', g:sleeve()},
+      {name:'Right sleeve', kind:'sleeve', arm:'right', g:sleeve(), mirror:true}
+    ], null);
   } else {
-    p = patternFrom(d.name, { cols: presetGrid(d).cols, rows: presetGrid(d).rows, cells: presetGrid(d).cells }, d.round != null ? d.round : proj.round, d.note, null, d.kind || (proj.id === 'sweater' ? 'sweater-front' : proj.id));
+    const g = presetGrid(d);
+    p = patternFrom(d.name, { cols: g.cols, rows: g.rows, cells: g.cells }, d.round != null ? d.round : proj.round, d.note, null, d.kind || (proj.id === 'sweater' ? 'front' : proj.id));
   }
   save(); renderTree(); fillMoveTo(); hideHome(); openPattern(p);
-  toast(d.set ? 'Front, back and sleeve are in your Sweater folder.' : 'Paint on it, or tap Knit this design when you\u2019re ready.');
+  toast(d.set ? 'Back, front and both sleeves are on your Sweater board.' : 'Paint on it, or tap Knit this design when you\u2019re ready.');
 }
 function showPresets(proj){
   $('homePick').hidden = true; $('homeCont').hidden = true; $('homePresets').hidden = false;
@@ -218,7 +231,11 @@ function showPresets(proj){
     const meta = document.createElement('span'); meta.className = 'm';
     b.append(pv, nm, ds, meta); b.onclick = () => startPreset(proj, d); box.append(b);
     requestAnimationFrame(() => {
-      if(d.set){ const f = bodyPiece(false); drawMini(c, f.cells, f.cols, f.rows, 0.714, 200, 160); meta.textContent = 'Front, back and sleeve'; return; }
+      if(d.set){   // the four pieces side by side, as they sit on the board
+        const parts = [bodyPiece(true), bodyPiece(false), sleeve(), sleeve()], rows = Math.max(...parts.map(t => t.rows)), cols = parts.reduce((a, t) => a + t.cols, 0) + 3 * 6, cells = new Array(cols * rows).fill(NS);
+        let x0 = 0; parts.forEach(t => { for(let r = 0; r < t.rows; r++) for(let q = 0; q < t.cols; q++) cells[(rows - t.rows + r) * cols + x0 + q] = t.cells[r * t.cols + q]; x0 += t.cols + 6; });
+        drawMini(c, cells, cols, rows, 0.714, Math.max(120, pv.clientWidth - 24), 156); meta.textContent = 'Back, front and two sleeves'; return;
+      }
       const g = presetGrid(d); drawMini(c, g.cells, g.cols, g.rows, 0.714, Math.max(120, pv.clientWidth - 24), 156);
       meta.textContent = sizeText(g.cols, g.rows, d.round != null ? d.round : proj.round);
     });

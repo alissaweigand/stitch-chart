@@ -25,7 +25,7 @@ function renderTree(){
       const d = document.createElement('div'); d.className = 'pat' + (cur && (cur.board || cur).id===p.id ? ' active':'');
       const th = document.createElement('canvas'); th.className='thumb'; drawThumb(th, p);
       const nm = document.createElement('span'); nm.className='nm'; nm.textContent = p.name;
-      const meta = document.createElement('span'); meta.className='meta'; meta.textContent = `${p.cols}×${p.rows}`;
+      const meta = document.createElement('span'); meta.className='meta'; meta.textContent = (p.pieces || []).length > 1 ? `${p.pieces.length} pieces` : (p.pieces && p.pieces[0] && p.pieces[0].box ? `${p.pieces[0].box.w}×${p.pieces[0].box.h}` : `${p.cols}×${p.rows}`);
       const bb = document.createElement('span'); bb.className='rowbtns';
       bb.append(mkBtn('🗑','Delete pattern', ev => { ev.stopPropagation(); deletePattern(p); }));
       d.append(th, nm, meta, bb);
