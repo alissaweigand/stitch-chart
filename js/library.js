@@ -77,7 +77,7 @@ function migrateImages(p){
     set(v){ if(v==null){ p.images.splice(p.active,1); p.active = Math.max(0, Math.min(p.active, p.images.length-1)); } else { v.id = v.id || uid(); if(p.images[p.active]) p.images[p.active] = v; else p.images.push(v); p.active = p.images.indexOf(v); } }});
 }
 function openPattern(p){
-  cur = p; migrateImages(p); undo = []; redo = []; sel = null; selDrag = null;
+  cur = p; migrateImages(p); ensurePieces(p); undo = []; redo = []; sel = null; selDrag = null;
   $('welcome').hidden = true; $('cvWrap').hidden = false; $('toolbar').hidden = false; $('status').hidden = false;
   $('titleWrap').hidden = false; $('exportBtn').hidden = false; $('printBtn').hidden = false; $('view3dBtn').hidden = false; $('sideEmpty').hidden = true; $('sideBody').hidden = false;
   $('patName').value = p.name;

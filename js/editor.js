@@ -89,9 +89,9 @@ function draw(forExport){
   if(!forExport){ x.save(); x.beginPath(); x.rect(0,0,p.cols*cw,p.rows*ch); x.clip();
     p.images.forEach(I => { const r2 = imageRectOf(I); if(r2 && I.visible){ x.globalAlpha = I.opacity; x.drawImage(refImgOf(I), r2.x, r2.y, r2.w, r2.h); } });
     x.restore(); }
-  for(let r=r0;r<=r1;r++) for(let q=q0;q<=q1;q++){ const cc = (sel && sel.lifted && inSrc(q,r)) ? '' : cellColor(r,q); if(cc) paintCell(x, p, cc, q*cw, r*ch, cw+0.5, ch+0.5, q, r, {contrast: view.contrast && !forExport}); }
+  for(let r=r0;r<=r1;r++) for(let q=q0;q<=q1;q++){ const cc0 = cellColor(r,q), cc = (sel && sel.lifted && inSrc(q,r) && cc0!==NS) ? '' : cc0; if(cc) paintCell(x, p, cc, q*cw, r*ch, cw+0.5, ch+0.5, q, r, {contrast: view.contrast && !forExport}); }
   if(sel && !forExport){ // floating selection and its outline
-    if(sel.lifted) for(let j=0;j<sel.h;j++) for(let i=0;i<sel.w;i++){ const cc = sel.cells[j*sel.w+i]; if(cc) paintCell(x, p, cc, (sel.x+i)*cw, (sel.y+j)*ch, cw+0.5, ch+0.5, sel.x+i, sel.y+j, {contrast: view.contrast}); }
+    if(sel.lifted) for(let j=0;j<sel.h;j++) for(let i=0;i<sel.w;i++){ const cc = sel.cells[j*sel.w+i]; if(cc && cc!==NS) paintCell(x, p, cc, (sel.x+i)*cw, (sel.y+j)*ch, cw+0.5, ch+0.5, sel.x+i, sel.y+j, {contrast: view.contrast}); }
     x.save(); x.strokeStyle = col('--accent'); x.lineWidth = 2; x.setLineDash([5,3]); x.strokeRect(sel.x*cw+1, sel.y*ch+1, sel.w*cw-2, sel.h*ch-2); x.restore();
   }
   if(knit && !forExport){
@@ -146,8 +146,8 @@ function cellAt(ev){
   const q = Math.floor((ev.clientX-rect.left-m.l)/cellW(cur)), r = Math.floor((ev.clientY-rect.top-m.t)/cellH(cur));
   if(q<0||r<0||q>=cur.cols||r>=cur.rows) return null; return {q,r};
 }
-function snap(){ return {cells:cur.cells.slice(), cols:cur.cols, rows:cur.rows, pos:cur.images.map(I => [I.id, I.x, I.y]), palette:cur.palette.slice(), yarns:JSON.parse(JSON.stringify(cur.yarns || {}))}; }
-function restore(s){ cur.cells = s.cells; cur.cols = s.cols; cur.rows = s.rows; if(s.palette){ cur.palette = s.palette; cur.yarns = s.yarns; renderPalette(); } (s.pos||[]).forEach(([id,x,y]) => { const I = cur.images.find(i => i.id===id); if(I && x!=null){ I.x = x; I.y = y; } }); $('cols').value = cur.cols; $('rows').value = cur.rows; }
+function snap(){ return {cells:cur.cells.slice(), cols:cur.cols, rows:cur.rows, pieces:JSON.parse(JSON.stringify(cur.pieces||[])), pos:cur.images.map(I => [I.id, I.x, I.y]), palette:cur.palette.slice(), yarns:JSON.parse(JSON.stringify(cur.yarns || {}))}; }
+function restore(s){ cur.cells = s.cells; cur.cols = s.cols; cur.rows = s.rows; if(s.pieces){ cur.pieces = JSON.parse(JSON.stringify(s.pieces)); forgetIslands(cur); refreshPieces(cur); } if(s.palette){ cur.palette = s.palette; cur.yarns = s.yarns; renderPalette(); } (s.pos||[]).forEach(([id,x,y]) => { const I = cur.images.find(i => i.id===id); if(I && x!=null){ I.x = x; I.y = y; } }); $('cols').value = cur.cols; $('rows').value = cur.rows; }
 function pushUndo(){ undo.push(snap()); const lim = Math.max(8, Math.min(60, Math.floor(4e6/(cur.cols*cur.rows)))); while(undo.length>lim) undo.shift(); redo = []; }
 function setCell(q,r,val){ const i = r*cur.cols+q; if(cur.cells[i]===NS && tool!=='shape') return false; if(cur.cells[i]!==val){ cur.cells[i]=val; return true; } return false; }
 function flood(q,r,val){
@@ -162,16 +162,23 @@ function cellClamp(ev){ const rect = $('cvWrap').getBoundingClientRect(), m = M(
 function inSel(c){ return sel && c.q>=sel.x && c.q<sel.x+sel.w && c.r>=sel.y && c.r<sel.y+sel.h; }
 function inSrc(q,r){ return q>=sel.sx && q<sel.sx+sel.w && r>=sel.sy && r<sel.sy+sel.h; }
 function liftSel(){ sel.lifted = true; sel.sx = sel.x; sel.sy = sel.y; sel.cells = []; for(let j=0;j<sel.h;j++) for(let i=0;i<sel.w;i++) sel.cells.push(cur.cells[(sel.y+j)*cur.cols + sel.x+i] || ''); }
+// Select moves colours, never shapes: mat in the box stays mat and never lands on a stitch, and a stitch
+// left behind stays a (blank) stitch, so deleting inside a piece blanks it instead of cutting a hole.
+// Reshaping is the Shape tool's job; moving whole pieces is the Pieces tool's.
+function vacate(cells, vac){ for(const i of vac) cells[i] = ''; }
+function sourceStitches(){ const v = []; for(let j=0;j<sel.h;j++) for(let i=0;i<sel.w;i++){ const k = (sel.sy+j)*cur.cols + sel.sx+i; if(cur.cells[k]!==NS) v.push(k); } return v; }
 function commitSel(){
   if(sel && sel.lifted && (sel.x!==sel.sx || sel.y!==sel.sy)){
     pushUndo();
-    for(let j=0;j<sel.h;j++) for(let i=0;i<sel.w;i++) cur.cells[(sel.sy+j)*cur.cols + sel.sx+i] = '';
-    for(let j=0;j<sel.h;j++) for(let i=0;i<sel.w;i++){ const cc = sel.cells[j*sel.w+i]; if(cc) cur.cells[(sel.y+j)*cur.cols + sel.x+i] = cc; }
+    const vac = sourceStitches(), landed = new Set();
+    for(let j=0;j<sel.h;j++) for(let i=0;i<sel.w;i++){ const cc = sel.cells[j*sel.w+i], k = (sel.y+j)*cur.cols + sel.x+i; if(cc===NS) continue;
+      if(cc || cur.cells[k]===NS){ cur.cells[k] = cc; landed.add(k); } }   // a blank stitch only lands on mat (elsewhere it's see-through, as before)
+    vacate(cur.cells, vac.filter(k => !landed.has(k)));
     touch(); renderTree();
   }
   sel = null; selDrag = null; cv.classList.remove('over'); if(cur) draw();
 }
-function deleteSel(){ if(!sel || !sel.lifted) return; pushUndo(); for(let j=0;j<sel.h;j++) for(let i=0;i<sel.w;i++) cur.cells[(sel.sy+j)*cur.cols + sel.sx+i] = ''; sel = null; draw(); touch(); renderTree(); }
+function deleteSel(){ if(!sel || !sel.lifted) return; pushUndo(); vacate(cur.cells, sourceStitches()); sel = null; draw(); touch(); renderTree(); }
 function nudgeSel(dq, dr){ if(!sel || !sel.lifted) return; sel.x = Math.max(0, Math.min(cur.cols-sel.w, sel.x+dq)); sel.y = Math.max(0, Math.min(cur.rows-sel.h, sel.y+dr)); draw(); }
 // Picture layer: pointers are tracked so one finger drags and two fingers pinch, only when over the picture.
 const ptrs = new Map(); let gesture = null;
@@ -348,11 +355,11 @@ function resizeGrid(nc, nr){
   nc = Math.max(1, Math.min(1000, nc|0)); nr = Math.max(1, Math.min(5000, nr|0));
   if(nc===cur.cols && nr===cur.rows) return;
   pushUndo();
-  const old = cur.cells, oc = cur.cols, or = cur.rows, nw = new Array(nc*nr).fill('');
+  const old = cur.cells, oc = cur.cols, or = cur.rows, nw = new Array(nc*nr).fill(NS);   // on a board everything but a stitch is mat
   // Treat everything drawn as one piece: find its bounding box, keep that box where it was
   // (relative to the chart), and if the new edge would cut into it, slide the whole thing away from that edge.
   let x0=oc, y0=or, x1=-1, y1=-1;
-  for(let r=0;r<or;r++) for(let q=0;q<oc;q++) if(old[r*oc+q]){ if(q<x0)x0=q; if(q>x1)x1=q; if(r<y0)y0=r; if(r>y1)y1=r; }
+  for(let r=0;r<or;r++) for(let q=0;q<oc;q++) if(old[r*oc+q]!==NS){ if(q<x0)x0=q; if(q>x1)x1=q; if(r<y0)y0=r; if(r>y1)y1=r; }
   let dx=0, dy=0;
   if(x1>=0){
     const place = (start, size, oldN, newN) => {
@@ -360,7 +367,7 @@ function resizeGrid(nc, nr){
       return size<=newN ? Math.max(0, Math.min(newN-size, s)) : Math.round((newN-size)/2);
     };
     dx = place(x0, x1-x0+1, oc, nc) - x0; dy = place(y0, y1-y0+1, or, nr) - y0;
-    for(let r=y0;r<=y1;r++) for(let q=x0;q<=x1;q++){ const v = old[r*oc+q]; if(!v) continue; const nq=q+dx, nq2=r+dy; if(nq>=0 && nq<nc && nq2>=0 && nq2<nr) nw[nq2*nc+nq] = v; }
+    for(let r=y0;r<=y1;r++) for(let q=x0;q<=x1;q++){ const v = old[r*oc+q]; if(v===NS) continue; const nq=q+dx, nq2=r+dy; if(nq>=0 && nq<nc && nq2>=0 && nq2<nr) nw[nq2*nc+nq] = v; }
   }
   cur.images.forEach(I => { if(I.w!=null){ I.x += dx; I.y += dy*aspect(cur); } }); // pictures ride along with the drawing
   cur.cells = nw; cur.cols = nc; cur.rows = nr; draw(); touch(); renderTree();
@@ -380,7 +387,7 @@ $('numbers').onchange = () => { cur.numbers = $('numbers').checked; draw(); touc
 $('patName').onchange = () => { cur.name = $('patName').value.trim() || 'Untitled pattern'; $('patName').value = cur.name; touch(); renderTree(); };
 $('moveTo').onchange = () => { cur.folderId = $('moveTo').value || null; const f = store.folders.find(x=>x.id===cur.folderId); $('crumb').textContent = (f?f.name:'Unfiled')+' /'; touch(); renderTree(); };
 $('dupBtn').onclick = () => { const c = JSON.parse(JSON.stringify(cur)); c.id = uid(); c.name = cur.name + ' copy'; c.updated = Date.now(); store.patterns.push(c); save(); openPattern(c); };
-$('clearBtn').onclick = () => confirm2('Clear every stitch in this chart?', () => { pushUndo(); cur.cells.fill(''); draw(); touch(); renderTree(); }, 'Clear');
+$('clearBtn').onclick = () => confirm2('Clear every stitch in this chart?', () => { pushUndo(); cur.cells = cur.cells.map(c => c===NS ? NS : ''); draw(); touch(); renderTree(); }, 'Clear');
 $('delBtn').onclick = () => deletePattern(cur);
 $('newPatBtn').onclick = () => openPattern(newPattern(null));
 $('newFolderBtn').onclick = () => prompt2('New folder', '', v => { store.folders.push({id:uid(), name:v, updated:Date.now()}); save(); renderTree(); fillMoveTo(); });

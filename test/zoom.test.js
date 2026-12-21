@@ -2,6 +2,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { startServer, openApp, closeBrowser } = require('./helpers');
+const { cellPoint } = require('./helpers');
 
 let server;
 before(async () => { server = await startServer(); });
@@ -63,11 +64,14 @@ test('zoom stays between 2 and 80', async () => {
 test('two fingers pinch on a phone without painting', async () => {
   const pg = await scarf({ width: 390, height: 844 });
   const z0 = await zoom(pg), cells0 = await pg.evaluate(() => cur.cells.join('|')), undo0 = await pg.evaluate(() => undo.length);
-  await pg.evaluate(() => {
-    const cv = document.getElementById('cv'), r = cv.getBoundingClientRect(), y = r.top + 150, x = r.left + 150;
+  // the same piece cell the finger used to land on (150 px in), now inside the 12-cell mat margin
+  const at = await pg.evaluate(() => [Math.floor((150 - M().l) / cellW(cur)) + 12, Math.floor((150 - M().t) / cellH(cur)) + 12]);
+  const pt = await cellPoint(pg, at[0], at[1]);
+  await pg.evaluate(({ x, y }) => {
+    const cv = document.getElementById('cv');
     const ev = (type, id, dx) => cv.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', isPrimary: id === 1, clientX: x + dx, clientY: y, button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true }));
     ev('pointerdown', 1, 0); ev('pointerdown', 2, 30); ev('pointermove', 2, 120); ev('pointerup', 2, 120); ev('pointerup', 1, 0);
-  });
+  }, pt);
   await pg.waitForTimeout(60);
   assert.ok(await zoom(pg) > z0, 'zoom grew');
   assert.equal(await pg.evaluate(() => cur.cells.join('|')), cells0, 'no paint left behind');

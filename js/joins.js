@@ -7,11 +7,15 @@ const JOIN_COLOR = 'rgba(29,158,117,.6)';
 // the edges of stitch cells that close up, within the given stitch/row range
 function joinEdges(p, q0 = 0, q1 = p.cols - 1, r0 = 0, r1 = p.rows - 1){
   if(!p.round) return [];
-  const out = [], c = p.cells, C = p.cols, gap = (q, r) => r >= 0 && r < p.rows && c[r * C + q] === NS;
+  // On a board the piece's own box stands in for the chart: its left and right edges close up, and only mat
+  // inside the box is a gap (mat outside it is just the edge of the piece, as the chart's top and bottom were).
+  const out = [], c = p.cells, C = p.cols, info = p.pieces ? cacheFor(p) : null;
   for(let r = r0; r <= r1; r++) for(let q = q0; q <= q1; q++){
     if(c[r * C + q] === NS) continue;
-    if(q === 0 || gap(q - 1, r)) out.push({q, r, side: 'left'});
-    if(q === C - 1 || gap(q + 1, r)) out.push({q, r, side: 'right'});
+    const b = info ? info.islands[info.owner[r * C + q]] : {q0: 0, q1: C - 1, r0: 0, r1: p.rows - 1};
+    const gap = (a, d) => a >= b.q0 && a <= b.q1 && d >= b.r0 && d <= b.r1 && c[d * C + a] === NS;
+    if(q === b.q0 || gap(q - 1, r)) out.push({q, r, side: 'left'});
+    if(q === b.q1 || gap(q + 1, r)) out.push({q, r, side: 'right'});
     if(gap(q, r - 1)) out.push({q, r, side: 'top'});
     if(gap(q, r + 1)) out.push({q, r, side: 'bottom'});
   }

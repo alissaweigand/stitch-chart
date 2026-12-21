@@ -216,9 +216,10 @@ test('a hat in 3D closes into a tube', async () => {
   await pg.click('#view3dBtn'); await ready(pg); await pg.waitForTimeout(300);
   const r = await pg.evaluate(() => {
     const live = r => { let n = 0; for (let q = 0; q < cur.cols; q++) if (cur.cells[r * cur.cols + q] !== NS) n++; return n; };
+    const b = cur.pieces[0].box;   // the hat's rows (the mat margin above and below has none)
     const want = r => live(r) * (10 / cur.gsts) / (2 * Math.PI);
     let worst = 0; for (let r = 0; r < cur.rows; r++) worst = Math.max(worst, Math.abs(v3dDebug.ringR[r] - want(r)));
-    return { round: v3dDebug.round, castOn: v3dDebug.ringR[cur.rows - 1], top: v3dDebug.ringR[0], worst };
+    return { round: v3dDebug.round, castOn: v3dDebug.ringR[b.r + b.h - 1], top: v3dDebug.ringR[b.r], worst };
   });
   assert.equal(r.round, true);
   assert.ok(Math.abs(r.castOn - 96 * 0.5 / (2 * Math.PI)) < 0.05, `cast-on radius ${r.castOn}`);

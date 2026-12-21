@@ -12,13 +12,13 @@ async function preset(tile, card) {
   await pg.locator('.card', { hasText: card }).click(); await pg.waitForTimeout(300);
   return pg;
 }
-// teal pixels along the chart's left edge, rows 22-30 (the hat's body, just under the crown)
+// teal pixels along the piece's left edge, rows 22-30 of the piece (the hat's body, just under the crown)
 const tealOnLeftEdge = pg => pg.evaluate(() => {
   $('stage').scrollTo(0, 0); draw();
-  const c = cv, m = M(), ch = cellH(cur), dpr = c.width / parseFloat(c.style.width || c.width);
+  const c = cv, m = M(), cw = cellW(cur), ch = cellH(cur), b = cur.pieces[0].box, dpr = c.width / parseFloat(c.style.width || c.width);
   const x = c.getContext('2d'); let n = 0;
-  for (let y = m.t + 22 * ch; y < m.t + 31 * ch; y++) for (let dx = -1; dx <= 2; dx++) {
-    const d = x.getImageData(Math.round((m.l + dx) * dpr), Math.round(y * dpr), 1, 1).data;
+  for (let y = m.t + (b.r + 22) * ch; y < m.t + (b.r + 31) * ch; y++) for (let dx = -1; dx <= 2; dx++) {
+    const d = x.getImageData(Math.round((m.l + b.q * cw + dx) * dpr), Math.round(y * dpr), 1, 1).data;
     if (d[1] - d[0] > 40) n++;
   }
   return n;
@@ -27,11 +27,12 @@ const tealOnLeftEdge = pg => pg.evaluate(() => {
 test('round pieces list their closing edges', async () => {
   const pg = await preset('Hat', 'Simple beanie');
   const r = await pg.evaluate(() => {
-    const e = joinEdges(cur), live = (q, r) => cur.cells[r * cur.cols + q] !== NS;
+    // the hat is the one piece on the board: its box is where the chart used to be (inside the mat margin)
+    const e = joinEdges(cur), live = (q, r) => cur.cells[r * cur.cols + q] !== NS, b = cur.pieces[0].box;
     return {
       allLive: e.every(j => live(j.q, j.r)),
-      leftEveryRow: Array.from({ length: cur.rows }, (_, r) => e.some(j => j.q === 0 && j.r === r && j.side === 'left')).every(Boolean),
-      crownInner: e.some(j => j.r < 22 && (j.side === 'top' || (j.side === 'right' && j.q < cur.cols - 1))),
+      leftEveryRow: Array.from({ length: b.h }, (_, r) => e.some(j => j.q === b.q && j.r === b.r + r && j.side === 'left')).every(Boolean),
+      crownInner: e.some(j => j.r < b.r + 22 && (j.side === 'top' || (j.side === 'right' && j.q < b.q + b.w - 1))),
       outsideKinds: e.every(j => ['left', 'right', 'top', 'bottom'].includes(j.side)),
     };
   });

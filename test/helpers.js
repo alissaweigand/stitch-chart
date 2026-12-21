@@ -69,6 +69,15 @@ async function openApp(opts = {}) {
   page.ctx = ctx;
   return page;
 }
+// Page coordinates of the centre of board cell (q, r); scrolls the cell into view first.
+async function cellPoint(pg, q, r) {
+  return pg.evaluate(([q, r]) => new Promise(res => {
+    const m = M(), cx = m.l + (q + .5) * cellW(cur), cy = m.t + (r + .5) * cellH(cur), st = $('stage');
+    if (cx < st.scrollLeft + 24 || cx > st.scrollLeft + st.clientWidth - 24) st.scrollLeft = cx - st.clientWidth / 2;
+    if (cy < st.scrollTop + 24 || cy > st.scrollTop + st.clientHeight - 24) st.scrollTop = cy - st.clientHeight / 2;
+    requestAnimationFrame(() => requestAnimationFrame(() => { const w = $('cvWrap').getBoundingClientRect(); res({ x: w.left + cx, y: w.top + cy }); }));
+  }), [q, r]);
+}
 const text = async (page, sel) => (await page.textContent(sel)).replace(/\s+/g, ' ').trim();
 
-module.exports = { startServer, openApp, closeBrowser, fakeGitHub, text, ROOT };
+module.exports = { startServer, openApp, closeBrowser, fakeGitHub, text, cellPoint, ROOT };

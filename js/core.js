@@ -65,7 +65,7 @@ function save(noSync){
 }
 const touchHooks = [];   // other parts (the 3D view) follow edits through these
 const patternHooks = [];   // called with the pattern when one opens, or null when it closes
-function touch(){ if(cur) cur.updated = Date.now(); save(); touchHooks.forEach(f => f()); }
+function touch(){ if(cur && !cur.board) refreshPieces(cur); if(cur) cur.updated = Date.now(); save(); touchHooks.forEach(f => f()); }
 function serialized(forBackup){ const out = Object.assign({}, store, {patterns: store.patterns.map(p => { const o = Object.assign({}, p); o.packed = packCells(p.cells); delete o.cells; return o; })}); if(forBackup) delete out.sync; return out; }
 
 /* ---------- model ---------- */

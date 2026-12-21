@@ -16,6 +16,7 @@ Scripts, in load order (classic scripts sharing globals)
 - `js/yarn-colours.js` — colour maths and photo reading: `srgbToLab`, `deltaE00`, `extractYarnColours`.
 - `js/stitch-texture.js` — 3D stitch textures: `buildTextures` (front/back tiles ≤4096 px, each with a `bump` map), `defaultKnitType`, `stitchSprites` (one shading stencil per stitch size), `drawKnitStitch` (two plump legs meeting at the bottom in a V, thin groove; drawn in a 1×1 box stretched to the gauge), `drawPurlStitch`, `fastTile` (stitches < 6 px, no bump).
 - `js/joins.js` — joins on pieces knit in the round, worked out from the cells (never stored): `joinEdges` (stitch edges beside a no-stitch gap, plus the chart's left and right edges), `drawJoins` (dashed teal `JOIN_COLOR`, called from `draw`, not in print/export).
+- `js/board.js` — the board model: every pattern is a board, pieces are the 4-connected islands of non-NS cells. `BOARD_MARGIN` (12), `PIECE_GAP` (6), `findIslands`, `ensurePieces` (on open: old patterns → one record per island, records matched by `box`, then `padBoard`), `refreshPieces` (after edits, from `touch`: records follow the cells they owned; bigger part keeps a split, bigger record wins a merge), `forgetIslands` (after undo), `pieceAt`, `pieceIsland`, `padBoard` (12 cells of mat all round; pictures and boxes shift with the stitches).
 - `js/library.js` — folders and patterns list: `renderTree`, `openPattern`/`closePattern`, `deletePattern`, `drawThumb`, gauge/ratio controls, picture list.
 - `js/editor.js` — the chart: `draw`, tools (`setTool`, `flood`, `setCell`), palette (`renderPalette`), select/move, undo (`snap`/`restore`/`pushUndo`/`doUndo`), `resizeGrid`, pointer gestures.
 - `js/pictures.js` — tracing pictures: `setImage`, crop (`openCrop`), fill from picture (`pixelate`, B/W uses darkest/lightest swatch).
@@ -42,7 +43,8 @@ Yarn search helper (runs on Cloudflare, not on the site)
 | Grid size, gauge, stitch ratio | `js/library.js` ratio controls; `js/core.js` `aspect`; `js/editor.js` `resizeGrid` |
 | Paint, fill, erase, pick, no-stitch | `js/editor.js` `setTool`, `setCell`, `flood` |
 | Palette and swatches | `js/editor.js` `renderPalette`; yarn swatch menu `js/yarns.js` `openSwatchYarns` |
-| Select and move | `js/editor.js` `liftSel`, `commitSel`, `nudgeSel` |
+| Select and move (mat stays mat; `vacate`) | `js/editor.js` `liftSel`, `commitSel`, `deleteSel`, `nudgeSel` |
+| Pieces, islands, mat margin | `js/board.js`; records in `p.pieces`; opened by `js/library.js` `openPattern`; kept in step by `js/core.js` `touch` |
 | Undo / redo | `js/editor.js` `snap`, `restore`, `doUndo`, `doRedo` |
 | Pictures behind the chart | `js/pictures.js`; list in `js/library.js` `renderImgList` |
 | Knit mode | `js/knit.js` |
@@ -62,12 +64,14 @@ Yarn search helper (runs on Cloudflare, not on the site)
 
 - IndexedDB `stitchchart`, store `kv`, key `library` = the whole store (folders, patterns, yarns, deleted tombstones). Old localStorage `stitchchart:v1` is migrated once.
 - Snapshots: keys `snap:YYYY-MM-DD`, newest 14 kept.
+- `p.pieces`: one record per piece `{id, name, kind, round, note, box, knit?}`; `box` only finds the island again on open. Undo snapshots (`snap`) carry `pieces`. Old top-level `p.knit`/`p.round` stay in place (knit mode still reads them until piece views).
 - Pattern cells (packed runs): hex colour, `''` blank, `-` no stitch, `y:<yarnId>` a linked yarn. `p.yarns` keeps each pattern's own copy of its yarns.
 - localStorage: `stitchchart:ghtoken` (sync key, never backed up), `stitchchart:helper` (search helper address), `stitchchart:contrast`, `stitchchart:split` (last 3D share of the height).
 
 ## Tests (`npm test`)
 
-- `test/helpers.js` — local server on port 8766, `openApp`, fake GitHub.
+- `test/helpers.js` — local server on port 8766, `openApp`, fake GitHub, `cellPoint(pg, q, r)` (page point of a board cell).
+- `test/board.test.js` — islands → pieces, old patterns open as boards with the margin, split/merge keep records, undo, padding moves pictures, Select keeps mat as mat, old backup.
 - `test/regression.test.js` — core editing, restore old backup, sync, phone layout.
 - `test/yarns.test.js` — shelf, linking, undo, deleting used yarns.
 - `test/yarn-colours.test.js` — reading colours from photos.

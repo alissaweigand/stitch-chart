@@ -3,7 +3,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { startServer, openApp, closeBrowser, fakeGitHub, text } = require('./helpers');
+const { startServer, openApp, closeBrowser, fakeGitHub, text, cellPoint } = require('./helpers');
 
 let server;
 before(async () => { server = await startServer(); });
@@ -13,8 +13,9 @@ async function newPatternWithStroke(pg, name, folder) {
   if (folder) { await pg.click('#newFolderBtn'); await pg.fill('#dlgInput', folder); await pg.click('#dlgOk'); }
   await pg.click('#newPatBtn'); await pg.fill('#patName', name); await pg.press('#patName', 'Tab');
   if (folder) await pg.selectOption('#moveTo', { label: folder });
-  const b = await pg.locator('#cv').boundingBox();
-  await pg.mouse.move(b.x + 60, b.y + 60); await pg.mouse.down(); await pg.mouse.move(b.x + 300, b.y + 200, { steps: 30 }); await pg.mouse.up();
+  // piece cells (2,3) to (19,17); the piece sits inside the 12-cell mat margin
+  const a = await cellPoint(pg, 12 + 2, 12 + 3), b = await cellPoint(pg, 12 + 19, 12 + 17);
+  await pg.mouse.move(a.x, a.y); await pg.mouse.down(); await pg.mouse.move(b.x, b.y, { steps: 30 }); await pg.mouse.up();
 }
 async function startKnitting(pg) { await pg.click('#knitBtn'); await pg.click('#kdlg button[value=ok]'); await pg.waitForTimeout(200); }
 async function connectSync(pg, token = 'good') {
@@ -29,7 +30,7 @@ test('sync carries patterns, row progress, deletes and conflicts between devices
   await newPatternWithStroke(A, 'Bunny scarf', 'Scarves');
   await startKnitting(A);
   for (let i = 0; i < 3; i++) await A.click('#knitNext');
-  assert.match(await text(A, '#knitRowLabel'), /Row 4 of 50 \(3 done\)/);
+  assert.match(await text(A, '#knitRowLabel'), /Row 4 of 74 \(3 done\)/);
   await A.click('#knitBack');
   await connectSync(A, 'wrong');
   assert.match(await text(A, '#sMsg'), /didn.t accept that key/);
@@ -41,10 +42,10 @@ test('sync carries patterns, row progress, deletes and conflicts between devices
   await connectSync(B);
   assert.match(await text(B, '#tree'), /Scarves \(1\).*Bunny scarf/);
   await startKnitting(B);
-  assert.match(await text(B, '#knitRowLabel'), /Row 4 of 50 \(3 done\)/);
+  assert.match(await text(B, '#knitRowLabel'), /Row 4 of 74 \(3 done\)/);
   await B.click('#knitNext'); await B.waitForTimeout(5000);
   await syncNow(A); await startKnitting(A);
-  assert.match(await text(A, '#knitRowLabel'), /Row 5 of 50 \(4 done\)/);
+  assert.match(await text(A, '#knitRowLabel'), /Row 5 of 74 \(4 done\)/);
   await A.click('#knitBack');
 
   await A.click('#newPatBtn'); await A.fill('#patName', 'Test swatch'); await A.press('#patName', 'Tab'); await A.waitForTimeout(5000);
@@ -53,8 +54,8 @@ test('sync carries patterns, row progress, deletes and conflicts between devices
   await syncNow(B); assert.doesNotMatch(await text(B, '#tree'), /Test swatch/);
 
   await A.click('.pat >> text=Bunny scarf'); await B.click('#knitBack').catch(() => {});
-  let b = await A.locator('#cv').boundingBox(); await A.mouse.click(b.x + 500, b.y + 400);
-  b = await B.locator('#cv').boundingBox(); await B.mouse.click(b.x + 520, b.y + 420);
+  let b = await cellPoint(A, 12 + 33, 12 + 37); await A.mouse.click(b.x, b.y);
+  b = await cellPoint(B, 12 + 35, 12 + 39); await B.mouse.click(b.x, b.y);
   await new Promise(r => setTimeout(r, 5200)); await syncNow(A); await syncNow(B); await syncNow(A); await syncNow(B);
   for (const pg of [A, B]) assert.match(await text(pg, '#tree'), /Bunny scarf \(other device\)/);
   assert.deepEqual([...A.errors, ...B.errors], []);
@@ -75,7 +76,7 @@ test('backup downloads, and restore after a wipe brings everything back', async 
   assert.equal(await pg.isVisible('#rdlg'), false);
   assert.match(await text(pg, '#tree'), /Scarves \(1\).*Bunny scarf/);
   await startKnitting(pg);
-  assert.match(await text(pg, '#knitRowLabel'), /Row 6 of 50 \(5 done\)/);
+  assert.match(await text(pg, '#knitRowLabel'), /Row 6 of 74 \(5 done\)/);
   assert.deepEqual(pg.errors, []);
   await pg.ctx.close();
 });
@@ -84,7 +85,8 @@ test('old Claude-page storage loads, long charts print across pages, snapshots r
   const old = fs.readFileSync(path.join(__dirname, 'fixtures', 'backup-v1.json'), 'utf8');
   const pg = await openApp({ init: { fn: v => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('stitchchart:v1', v); sessionStorage.setItem('seeded', '1'); } }, arg: old } });
   assert.match(await text(pg, '#tree'), /Bunny scarf/);
-  await pg.fill('#rows', '1500'); await pg.press('#rows', 'Tab'); await pg.waitForTimeout(800);
+  await pg.fill('#rows', '2300');   // was 1500 for 19 pages at 40 columns; the board is 64 wide now, so rows are smaller and 2300 gives the same 19 pages
+  await pg.press('#rows', 'Tab'); await pg.waitForTimeout(800);
   await pg.evaluate(() => { window.print = () => { window.__printed = (window.__printed || 0) + 1; }; });
   await pg.click('#printBtn'); await pg.click('#pdlg button[value=ok]'); await pg.waitForTimeout(1500);
   assert.equal(await pg.locator('#printArea img').count(), 19);
@@ -105,16 +107,18 @@ test('presets: round hat crown gaps, Shape tool, whole sweater folder', async ()
   assert.equal(await pg.evaluate(() => document.querySelector('[name=kHow]:checked').value), 'round');
   await pg.click('#kdlg button[value=ok]'); await pg.waitForTimeout(200);
   assert.match(await text(pg, '#knitDir'), /In the round/);
-  for (let i = 0; i < 64; i++) await pg.keyboard.press('ArrowRight');
+  for (let i = 0; i < 64 + 12; i++) await pg.keyboard.press('ArrowRight');   // 12 more: the mat margin's rows come first
   assert.match(await text(pg, '#knitRuns'), /gap of 5/);
   await pg.click('#knitBack');
 
   await pg.click('#homeBtn'); await pg.locator('.tile', { hasText: 'Triangle scarf' }).click(); await pg.locator('.card', { hasText: 'Heart kerchief' }).click(); await pg.waitForTimeout(300);
   await pg.click('[data-tool=shape]');
   const count = async () => +(await text(pg, '#stCount')).match(/of (\d+)/)[1];
-  const before = await count(); const b = await pg.locator('#cv').boundingBox();
-  await pg.mouse.click(b.x + b.width / 2, b.y + 60); const mid = await count();
-  await pg.mouse.click(b.x + b.width / 2, b.y + 60); const end = await count();
+  const before = await count();
+  const cell = await pg.evaluate(() => { const b = cur.pieces[0].box; return [b.q + Math.floor(b.w / 2), b.r + 3]; });   // a stitch near the top middle of the piece
+  const b = await cellPoint(pg, cell[0], cell[1]);
+  await pg.mouse.click(b.x, b.y); const mid = await count();
+  await pg.mouse.click(b.x, b.y); const end = await count();
   assert.deepEqual([mid, end], [before - 1, before]);
 
   await pg.click('#homeBtn'); await pg.locator('.tile', { hasText: 'Sweater' }).click(); await pg.locator('.card', { hasText: 'Whole sweater' }).click(); await pg.waitForTimeout(300);
