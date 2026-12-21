@@ -189,8 +189,39 @@ function startGesture(){
   else if(list.length===1){ const a=list[0]; gesture = {kind:'drag', x:a.x, y:a.y, ix:I.x, iy:I.y}; }
   else gesture = null;
 }
+// Zoom the chart so the stitch under (clientX, clientY) stays under it. zExact keeps the unrounded
+// zoom so tiny pinch steps still add up at small sizes (cur.zoom itself is rounded to 0.1).
+let zExact = 0;
+function zoomChartAt(factor, clientX, clientY){
+  if(!cur || !(factor>0)) return;
+  if(Math.abs(Math.round(zExact*10)/10 - cur.zoom) > 0.001) zExact = cur.zoom;
+  const next = Math.max(2, Math.min(80, zExact*factor)), rounded = Math.round(next*10)/10;
+  zExact = next;
+  if(rounded===cur.zoom) return;                       // at the clamp (or no visible change): nothing moves
+  const wrap = $('cvWrap'), stage = $('stage'), m = M(), r0 = wrap.getBoundingClientRect();
+  const sx = (clientX-r0.left-m.l)/cellW(cur), sy = (clientY-r0.top-m.t)/cellH(cur);   // stitch under the point
+  cur.zoom = rounded; syncControls(); draw();            // draw resizes the wrapper so the scroll range is right
+  const r1 = wrap.getBoundingClientRect();
+  stage.scrollLeft += (r1.left + m.l + sx*cellW(cur)) - clientX;
+  stage.scrollTop  += (r1.top  + m.t + sy*cellH(cur)) - clientY;
+  draw(); touch();
+}
+// Two fingers on the chart pinch-zoom it. A stroke the first finger already started is undone.
+const tps = new Map(); let pinch = null, strokeLive = false;
+function cancelStroke(){
+  if(strokeLive){ restore(undo.pop()); strokeLive = false; painting = false; draw(); touch(); renderTree(); }
+  if(selDrag){ if(selDrag.kind==='move'){ sel.x = selDrag.x; sel.y = selDrag.y; } else if(sel && !sel.lifted) sel = (selDrag.had ? sel : null); selDrag = null; draw(); }
+}
 cv.addEventListener('pointerdown', ev => {
-  if(!cur || ev.button===2) return; cv.setPointerCapture(ev.pointerId);
+  if(!cur || ev.button===2) return;
+  try{ cv.setPointerCapture(ev.pointerId); }catch(e){}   // synthetic or already-gone pointers can't be captured
+  if(ev.pointerType==='touch'){
+    tps.set(ev.pointerId, {x:ev.clientX, y:ev.clientY});
+    if(tps.size>=2 && !gesture){                          // a picture pinch over the picture keeps its own path
+      if(!pinch){ cancelStroke(); const [a,b] = [...tps.values()]; pinch = {d:Math.hypot(a.x-b.x,a.y-b.y)||1, mx:(a.x+b.x)/2, my:(a.y+b.y)/2}; }
+      return;
+    }
+  }
   if(knit){
     const rect = $('cvWrap').getBoundingClientRect(), m = M(), px = ev.clientX-rect.left, py = ev.clientY-rect.top, r = Math.floor((py-m.t)/cellH(cur));
     if(r>=0 && r<cur.rows){ if(px < m.l) toggleDone(rowNum(r)); else if(px < m.l + cur.cols*cellW(cur)){ cur.knit.row = rowNum(r); updateKnit(); } touch(); }
@@ -208,7 +239,7 @@ cv.addEventListener('pointerdown', ev => {
   }
   const c = cellAt(ev); if(!c) return;
   if(tool==='pick'){ const v = cur.cells[c.r*cur.cols+c.q]; if(v && v!==NS){ cur.palette[5]=v; swatch=5; renderPalette(); setTool('paint'); touch(); toast('Color copied to the custom swatch.'); } return; }
-  pushUndo(); strokeChanged = false; painting = true; lastCell = c;
+  pushUndo(); strokeLive = true; strokeChanged = false; painting = true; lastCell = c;
   strokeVal = tool==='erase' ? '' : tool==='shape' ? (cur.cells[c.r*cur.cols+c.q]===NS ? '' : NS) : cur.palette[swatch];
   if(tool==='bucket'){ flood(c.q,c.r,cur.palette[swatch]); strokeChanged = true; painting=false; }
   else strokeChanged = setCell(c.q,c.r, strokeVal) || strokeChanged;
@@ -216,6 +247,13 @@ cv.addEventListener('pointerdown', ev => {
 });
 cv.addEventListener('pointermove', ev => {
   if(!cur) return;
+  if(pinch && tps.has(ev.pointerId)){
+    tps.set(ev.pointerId, {x:ev.clientX, y:ev.clientY});
+    const [a,b] = [...tps.values()], d = Math.hypot(a.x-b.x,a.y-b.y)||1, mx = (a.x+b.x)/2, my = (a.y+b.y)/2;
+    $('stage').scrollLeft -= mx-pinch.mx; $('stage').scrollTop -= my-pinch.my;   // two fingers also pan
+    zoomChartAt(d/pinch.d, mx, my); pinch.d = d; pinch.mx = mx; pinch.my = my; return;
+  }
+  if(tps.has(ev.pointerId)) tps.set(ev.pointerId, {x:ev.clientX, y:ev.clientY});
   const c = cellAt(ev); $('stPos').textContent = c ? `Stitch ${cur.cols-c.q}, row ${rowNum(c.r)} \u00b7 ${sideOf(rowNum(c.r))} facing you when knitting` : '';
   if(layer==='picture'){
     cv.classList.toggle('over', overImage(ev) || !!gesture);
@@ -242,6 +280,9 @@ cv.addEventListener('pointermove', ev => {
 });
 let lastCell = null;
 const endStroke = ev => {
+  if(tps.delete(ev.pointerId) && tps.size<2) pinch = null;
+  if(pinch) return;
+  strokeLive = false;
   if(selDrag){
     if(selDrag.kind==='draw'){ if(sel.w===1 && sel.h===1 && selDrag.had) sel = null; else liftSel(); }
     selDrag = null; draw();
@@ -251,14 +292,33 @@ const endStroke = ev => {
 };
 cv.addEventListener('pointerup', endStroke); cv.addEventListener('pointercancel', endStroke);
 cv.addEventListener('contextmenu', e => e.preventDefault());
-// scroll wheel (or trackpad pinch) resizes the picture only when its layer is selected and the pointer is over it
-cv.addEventListener('wheel', ev => {
-  if(!cur || layer!=='picture') return; const i = imageAt(ev); if(i<0) return;
-  ev.preventDefault(); if(i!==cur.active){ cur.active = i; syncControls(); }
-  const p = unitPos(ev);
-  scaleImage(ev.deltaY < 0 ? 1.08 : 1/1.08, p.x, p.y);
-  syncImageControls(); draw(); touch();
+// Scroll wheel / trackpad pinch (browsers send a pinch as wheel + ctrlKey). Over a selected picture it resizes the
+// picture; otherwise Ctrl/⌘ + wheel zooms the chart and plain scrolling scrolls.
+$('stage').addEventListener('wheel', ev => {   // the whole stage, so pinching beside a small chart still zooms it
+  if(!cur) return;
+  const i = layer==='picture' ? imageAt(ev) : -1;
+  if(i>=0){
+    ev.preventDefault(); if(i!==cur.active){ cur.active = i; syncControls(); }
+    const p = unitPos(ev);
+    scaleImage(ev.deltaY < 0 ? 1.08 : 1/1.08, p.x, p.y);
+    syncImageControls(); draw(); touch(); return;
+  }
+  if(!(ev.ctrlKey || ev.metaKey)) return;
+  ev.preventDefault();                                   // keeps the browser's own page zoom away from the chart
+  const dy = Math.max(-100, Math.min(100, ev.deltaY * (ev.deltaMode===1 ? 16 : 1)));
+  zoomChartAt(Math.exp(-dy*0.005), ev.clientX, ev.clientY);
 }, {passive:false});
+// Safari sends trackpad pinch as gesture events instead
+let gScale = 1;
+$('stage').addEventListener('gesturestart', ev => { ev.preventDefault(); gScale = 1; });
+$('stage').addEventListener('gesturechange', ev => {
+  ev.preventDefault(); if(!cur) return;
+  const f = ev.scale/gScale; gScale = ev.scale;
+  const i = layer==='picture' ? imageAt(ev) : -1;
+  if(i>=0){ const p = unitPos(ev); scaleImage(f, p.x, p.y); syncImageControls(); draw(); touch(); }
+  else zoomChartAt(f, ev.clientX, ev.clientY);
+});
+$('stage').addEventListener('gestureend', ev => ev.preventDefault());
 
 function doUndo(){ if(!undo.length) return; redo.push(snap()); restore(undo.pop()); draw(); touch(); renderTree(); }
 function doRedo(){ if(!redo.length) return; undo.push(snap()); restore(redo.pop()); draw(); touch(); renderTree(); }

@@ -37,6 +37,7 @@ Yarn search helper (runs on Cloudflare, not on the site)
 
 | Feature | Where |
 |---|---|
+| Zoom (pinch, Ctrl/⌘-scroll) | `js/editor.js` `zoomChartAt` (wheel, two-finger pointers, Safari gestures) |
 | Folders, patterns, thumbnails | `js/library.js` `renderTree`, `drawThumb` |
 | Grid size, gauge, stitch ratio | `js/library.js` ratio controls; `js/core.js` `aspect`; `js/editor.js` `resizeGrid` |
 | Paint, fill, erase, pick, no-stitch | `js/editor.js` `setTool`, `setCell`, `flood` |
@@ -79,5 +80,6 @@ Yarn search helper (runs on Cloudflare, not on the site)
 - `test/look.test.js` — palette, contrast (incl. High contrast button), button spacing and size, motion (incl. dialog backdrop), no sideways scroll.
 - `test/topmenu.test.js` — phone ⋯ menu: name has room, lists only what's available, items work, closing, arrow keys, touch size, wide screens unchanged.
 - `test/joins.test.js` — round pieces' closing edges, dashed lines on round charts only, none in print/export.
+- `test/zoom.test.js` — Ctrl-scroll, pinch, Safari gestures, clamp 2–80, no paint on a two-finger pinch, picture layer, knit mode.
 - `test/map.test.js` — this file stays complete.
 - `test/fixtures/backup-v1.json` — an old backup for restore tests.
