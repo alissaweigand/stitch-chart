@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Import a written pattern: three options</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap">
+<style>
+:root{--bg:#F6F0E6;--panel:#FFFDF8;--panel2:#F1E9DC;--sunken:#EFE6D8;--ink:#3B2F26;--ink2:#6E5F51;--line:#E6DCCB;
+ --accent:#A9532F;--accent-ink:#FFF6EE;--accent-soft:#F6E3D6;--mat:#B9C4A8;--amber:#C98A1B;--amber-soft:#FBEBC6;
+ --head:"Fraunces",Georgia,serif;--body:Figtree,system-ui,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#D9D0C1;color:var(--ink);font:14px/1.45 var(--body);-webkit-font-smoothing:antialiased;padding:24px}
+.panelwrap{width:1280px;height:800px;background:var(--bg);margin:0 0 32px;display:flex;flex-direction:column;overflow:hidden}
+.cap{height:66px;flex:none;padding:10px 20px;background:var(--ink);color:#FBF5EA;display:flex;gap:18px;align-items:center}
+.cap b{font:600 20px var(--head);white-space:nowrap}
+.cap p{font-size:14px;line-height:1.4}
+.top{height:52px;flex:none;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line)}
+.top h1{font:600 16px var(--head)}
+.top .crumb{color:var(--ink2)}
+.sp{flex:1}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font:500 14px var(--body);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.quiet{background:transparent;border-color:transparent;color:var(--ink2)}
+.main{flex:1;display:flex;min-height:0}
+h2{font:600 17px var(--head)}
+.muted{color:var(--ink2);font-size:13px}
+.mat{background:var(--mat);position:relative;min-width:0}
+.mat svg{display:block;width:100%;height:100%}
+.ln{padding:5px 10px 6px;border-radius:10px;border-left:3px solid transparent}
+.ln code{font:500 13px/1.4 ui-monospace,Menlo,monospace;display:block}
+.ln span{display:block;color:var(--ink2);font-size:13px}
+.ln.done{border-left-color:#7C8F65;background:var(--panel)}
+.ln.stuck{border-left-color:var(--amber);background:var(--amber-soft)}
+.ln.wait{opacity:.5}
+.sec{font:600 12px var(--body);color:var(--accent);margin:8px 0 3px;display:flex;justify-content:space-between}
+.q{background:var(--panel);border:2px solid var(--amber);border-radius:14px;padding:12px 14px;box-shadow:0 4px 12px rgba(59,47,38,.08)}
+.q h3{font:600 15px/1.35 var(--head);margin-bottom:6px}
+.q p{font-size:13px;color:var(--ink2);margin-bottom:10px}
+.q .row{display:flex;gap:8px;flex-wrap:wrap}
+.dot{width:20px;height:20px;border-radius:50%;background:var(--amber);color:#2b1d05;font:600 13px/20px var(--body);text-align:center;display:inline-block;flex:none}
+/* B */
+.steps{display:flex;justify-content:center;gap:6px;padding:12px 0 4px}
+.step{display:flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;color:var(--ink2)}
+.step i{font-style:normal;width:24px;height:24px;border-radius:50%;border:1px solid var(--line);background:var(--panel);text-align:center;line-height:22px;font-weight:600}
+.step.on{background:var(--accent-soft);color:var(--ink);font-weight:600}
+.step.past i{background:#7C8F65;border-color:#7C8F65;color:#fff}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:10px 24px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px;height:392px}
+.card .mat{height:150px;border-radius:10px;flex:none}
+.card ol{padding-left:18px;font-size:13px;line-height:1.5}
+.card li.bad{background:var(--amber-soft);border-radius:4px}
+.tag{font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:#E4EAD9;color:#46572F}
+.tag.w{background:var(--amber-soft);color:#70490A}
+/* C */
+.side{width:340px;flex:none;border-left:1px solid var(--line);padding:14px;display:flex;flex-direction:column;gap:10px}
+.item{display:flex;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-height:44px}
+.item code{font:12px ui-monospace,Menlo,monospace;color:var(--ink2);display:block}
+.rail{width:64px;flex:none;border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:10px}
+.rail .btn{width:48px;padding:0;font-size:12px}
+.rail .btn.on{background:var(--accent-soft);border-color:var(--accent-soft)}
+pre{font:12px/1.55 ui-monospace,Menlo,monospace;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;white-space:pre-wrap;width:1280px}
+/* phone */
+.phone{width:390px;height:844px;background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+.sheet{background:var(--panel);border-radius:18px 18px 0 0;padding:14px 16px 20px;box-shadow:0 -6px 24px rgba(59,47,38,.18)}
+</style>
+</head>
+<body>
+
+<!-- A -->
+<section class="panelwrap" id="a">
+ <div class="cap"><b>A · Read along</b><p>Your pattern on the left with plain English under each line; pieces appear as they're read.<br><em>Good:</em> you see where every shape comes from, and learn the words. <em>Trade-off:</em> a lot of text on screen.</p></div>
+ <div class="top"><h1>Stitch Chart</h1><span class="crumb">/ Import: Imported pullover · size M</span><span class="sp"></span><span class="btn quiet">Cancel</span><span class="btn">Open the board</span></div>
+ <div class="main">
+  <div style="width:600px;flex:none;padding:8px 14px;overflow:hidden">
+   <div class="sec"><span>BACK</span><span style="color:var(--ink2)">size M: the first number in ( )</span></div>
+   <div class="ln done"><code>Cast on 98 (106, 114) sts.</code><span>Start with 106 stitches on the needle.</span></div>
+   <div class="ln done"><code>Work k2, p2 rib for 5 cm.</code><span>Knit 2, purl 2, over and over, for 15 rows (the stretchy hem).</span></div>
+   <div class="ln stuck"><code><b class="dot">?</b> Change to stockinette and work even until piece measures 38 (39, 40) cm.</code><span>Switch to plain knit/purl rows. No stitches added or lost.</span></div>
+   <div class="q" style="margin:5px 0"><h3>How many rows is “until piece measures 39 cm”?</h3><p>At your gauge (30 rows = 10 cm) that's about 117 rows, counting the rib. So 102 rows after it.</p><div class="row"><span class="btn primary">Use 117 rows</span><span class="btn">Type a number</span><span class="btn quiet">The 39 cm starts after the rib</span></div></div>
+   <div class="ln done"><code>Bind off 4 sts at beg of next 2 rows,</code><span>Cast off 4 stitches at each underarm: 98 stitches left.</span></div>
+   <div class="ln done"><code>then dec 1 st each end every RS row 4 times.</code><span>Every front-side row, lose 1 stitch at both edges, 4 times: 90 left.</span></div>
+   <div class="ln wait"><code>Work even until armhole measures 20 cm. Bind off.</code><span>Knit straight to 60 rows of armhole, then cast off.</span></div>
+   <div class="sec"><span>FRONT</span></div>
+   <div class="ln wait"><code>Work as for Back until armhole measures 14 cm. Shape neck: …</code></div>
+  </div>
+  <div class="mat" style="flex:1"><svg data-scene="a" viewBox="0 0 680 682"></svg></div>
+ </div>
+</section>
+
+<!-- B -->
+<section class="panelwrap" id="b">
+ <div class="cap"><b>B · Step by step</b><p>Four small screens in a row. You check one card per piece and answer questions one at a time.<br><em>Good:</em> hardest to get lost in. <em>Trade-off:</em> more taps, and your original wording is tucked away.</p></div>
+ <div class="top"><h1>Stitch Chart</h1><span class="crumb">/ Import a written pattern</span><span class="sp"></span><span class="btn quiet">Cancel</span></div>
+ <div class="steps"><div class="step past"><i>✓</i>Add pattern</div><div class="step past"><i>✓</i>Pick size · M</div><div class="step on"><i>3</i>Check what I read</div><div class="step"><i>4</i>Open the board</div></div>
+ <div class="cards">
+  <div class="card"><div style="display:flex;justify-content:space-between"><h2>Back</h2><span class="tag w">1 question</span></div><div class="mat"><svg data-scene="back" viewBox="0 0 260 150"></svg></div>
+   <ol><li>Cast on 106 stitches</li><li>15 rows of rib (knit 2, purl 2)</li><li class="bad">Plain rows up to the armhole</li><li>Cast off 4 at each underarm</li><li>Lose 1 at both edges, 4 times</li><li>Straight for the armhole, cast off</li></ol><span class="sp"></span><span class="btn quiet">See the original words</span></div>
+  <div class="card"><div style="display:flex;justify-content:space-between"><h2>Front</h2><span class="tag w">1 question</span></div><div class="mat"><svg data-scene="front" viewBox="0 0 260 150"></svg></div>
+   <ol><li>Same as the Back to 14 cm up the armhole</li><li class="bad">Shape the neck</li></ol><p class="muted">The neck instructions stop at “…”.</p><span class="sp"></span><span class="btn quiet">See the original words</span></div>
+  <div class="card"><div style="display:flex;justify-content:space-between"><h2>Left sleeve</h2><span class="tag w">1 question</span></div><div class="mat"><svg data-scene="sleeve" viewBox="0 0 260 150"></svg></div>
+   <ol><li>Cast on 46 stitches</li><li>15 rows of rib</li><li>Gain 1 at both edges every 8th row, 12 times: 70</li><li>Straight to 45 cm (135 rows)</li><li class="bad">Shape the cap (top curve)</li></ol><span class="sp"></span><span class="btn quiet">See the original words</span></div>
+  <div class="card"><div style="display:flex;justify-content:space-between"><h2>Right sleeve</h2><span class="tag">Mirror of left</span></div><div class="mat"><svg data-scene="sleeve2" viewBox="0 0 260 150"></svg></div>
+   <p class="muted">The pattern says “Sleeves”, so you knit two. This one follows the left sleeve, flipped.</p><span class="sp"></span><span class="btn quiet">See the original words</span></div>
+ </div>
+ <div style="padding:2px 24px 0;display:flex;gap:16px"><div class="q" style="flex:1;display:flex;align-items:center;gap:16px">
+   <div style="flex:1"><div class="muted">Question 1 of 3 · Back</div><h3>How many rows is “until piece measures 39 cm”?</h3><p style="margin:0">At your gauge that's about 117 rows, counting the rib. Use that?</p></div>
+   <span class="btn primary">Use 117 rows</span><span class="btn">Type a number</span><span class="btn quiet">Skip for now</span></div></div>
+</section>
+
+<!-- C -->
+<section class="panelwrap" id="c">
+ <div class="cap"><b>C · Straight to the board</b><p>All four pieces are laid out at once; unsure lines wait in a side list and light up the part they affect.<br><em>Good:</em> fastest, and it's the board you know. <em>Trade-off:</em> pieces may be wrong until you answer, and translations are one tap away.</p></div>
+ <div class="top"><h1>Stitch Chart</h1><span class="crumb">/ Sweaters / Imported pullover, size M</span><span class="sp"></span><span class="btn">Knit this design</span><span class="btn">3D</span></div>
+ <div class="main">
+  <div class="rail"><span class="btn">Paint</span><span class="btn">Fill</span><span class="btn">Shape</span><span class="btn on">Pieces</span></div>
+  <div class="mat" style="flex:1"><svg data-scene="c" viewBox="0 0 876 682"></svg></div>
+  <div class="side">
+   <h2>Questions from the reader</h2><p class="muted" style="margin-top:-6px">3 lines I couldn't follow. Tap one to see where it goes.</p>
+   <div class="q"><div class="muted">Back · line 3</div><h3 style="margin-top:2px">How many rows is “until piece measures 39 cm”?</h3><p>About 117 rows at your gauge, counting the rib. That's the dashed band on the Back.</p><div class="row"><span class="btn primary">Use 117 rows</span><span class="btn">Type a number</span></div></div>
+   <div class="item"><b class="dot">?</b><div><b>Front: how deep is the neck?</b><code>“Shape neck: …”</code></div></div>
+   <div class="item"><b class="dot">?</b><div><b>Sleeves: how is the top shaped?</b><code>“Shape cap …”</code></div></div>
+   <span class="sp"></span>
+   <span class="btn">Show the pattern in plain English</span>
+  </div>
+ </div>
+</section>
+
+<!-- phone: A's stuck moment -->
+<section class="phone" id="phone">
+ <div class="top"><h1>Import · Back</h1><span class="sp"></span><span class="btn quiet">Close</span></div>
+ <div class="mat" style="height:300px;flex:none"><svg data-scene="phone" viewBox="0 0 390 300"></svg></div>
+ <div style="flex:1;padding:8px 12px;overflow:hidden;min-height:0">
+  <div class="ln done"><code>Work k2, p2 rib for 5 cm.</code><span>Knit 2, purl 2 for 15 rows.</span></div>
+  <div class="ln stuck" style="margin-top:6px"><code><b class="dot">?</b> Change to stockinette and work even until piece measures 38 (39, 40) cm.</code><span>Plain rows, no stitches added or lost.</span></div>
+ </div>
+ <div class="sheet"><h2 style="margin-bottom:6px">How many rows is “until piece measures 39 cm”?</h2><p class="muted" style="margin-bottom:12px">At your gauge that's about 117 rows, counting the rib. Use that?</p>
+  <div style="display:flex;flex-direction:column;gap:8px"><span class="btn primary">Use 117 rows</span><span class="btn">Type a number</span></div></div>
+</section>
+
+<h2 style="margin:32px 0 8px">Sample pattern used above</h2>
+<pre>Sizes: S (M, L). Gauge: 22 sts and 30 rows = 10 cm in stockinette.
+BACK: Cast on 98 (106, 114) sts. Work k2, p2 rib for 5 cm. Change to stockinette and work even until piece measures 38 (39, 40) cm. Shape armholes: bind off 4 sts at beg of next 2 rows, then dec 1 st each end every RS row 4 times. Work even until armhole measures 20 cm. Bind off.
+FRONT: Work as for Back until armhole measures 14 cm. Shape neck: ...
+SLEEVES: Cast on 46 sts. Rib 5 cm. Inc 1 st each end every 8th row 12 times. Work even until sleeve measures 45 cm. Shape cap ...</pre>
+
+<script>
+/* Shapes are in cm (size M). x from the piece's centre, y up from the hem. */
+const hw=24.1, a=1.8;
+const body=[[-hw,0],[hw,0],[hw,39],[hw-a,39],[hw-a-.6,40],[hw-a*2,41.7],[hw-a*2,59],[-(hw-a*2),59],[-(hw-a*2),41.7],[-(hw-a-.6),40],[-(hw-a),39],[-hw,39]];
+const front=[[-hw,0],[hw,0],[hw,39],[hw-a,39],[hw-a-.6,40],[hw-a*2,41.7],[hw-a*2,59],[9,59],[7,54],[3,52.5],[-3,52.5],[-7,54],[-9,59],[-(hw-a*2),59],[-(hw-a*2),41.7],[-(hw-a-.6),40],[-(hw-a),39],[-hw,39]];
+const sleeve=[[-10.5,0],[10.5,0],[15.9,37],[15.9,45],[14,45],[10,50],[5,56],[-5,56],[-10,50],[-14,45],[-15.9,45],[-15.9,37]];
+const NS='http://www.w3.org/2000/svg';
+let n=0;
+function el(p,t,at,txt){const e=document.createElementNS(NS,t);for(const k in at)e.setAttribute(k,at[k]);if(txt!=null)e.textContent=txt;p.appendChild(e);return e}
+/* cx = centre, by = hem line, s = px per cm */
+function piece(svg,pts,cx,by,s,o={}){
+  const P=([x,y])=>[cx+x*s,by-y*s], d='M'+pts.map(p=>P(p).join(' ')).join('L')+'Z', id='p'+(n++);
+  const defs=el(svg,'defs',{}), g=el(defs,'pattern',{id,patternUnits:'userSpaceOnUse',width:Math.max(4,s*1.6),height:Math.max(4,s*1.35)});
+  el(g,'path',{d:`M0 0H${Math.max(4,s*1.6)}M0 0V${Math.max(4,s*1.35)}`,stroke:'#DCCFBB','stroke-width':1,fill:'none'});
+  el(svg,'path',{d,fill:'#3B2F26',opacity:.13,transform:'translate(2 4)'});
+  el(svg,'path',{d,fill:o.ghost?'#F1ECDF':'#FFFDF8'});
+  el(svg,'path',{d,fill:`url(#${id})`,stroke:o.ghost?'#8A8C74':'#9C8B78','stroke-width':1.2,'stroke-dasharray':o.ghost?'5 4':'none','stroke-linejoin':'round'});
+  if(o.rib){const top=Math.max(...[5]);for(let x=pts[0][0]+1;x<pts[1][0]-.4;x+=1.82){const [X,Y]=P([x,top]);el(svg,'line',{x1:X,x2:X,y1:Y,y2:by-2,stroke:'#C3B196','stroke-width':Math.max(1,s*.55)})}}
+  return P;
+}
+function seam(svg,P,line,letter,c){
+  el(svg,'polyline',{points:line.map(p=>P(p).join(',')).join(' '),fill:'none',stroke:c,'stroke-width':3.5,'stroke-linecap':'round'});
+  const m=line.length>2?P(line[1]):[(P(line[0])[0]+P(line[1])[0])/2,(P(line[0])[1]+P(line[1])[1])/2];
+  el(svg,'circle',{cx:m[0],cy:m[1],r:9,fill:c});el(svg,'text',{x:m[0],y:m[1]+4,'text-anchor':'middle',fill:'#fff','font-size':11,'font-weight':600},letter);
+}
+const RED='#A9532F',PLUM='#7A4468',TEAL='#2F6F6A';
+function seams(svg,P,kind){
+  if(kind==='sleeve'){seam(svg,P,[[-10.5,0],[-15.9,37],[-15.9,45]],'E',TEAL);seam(svg,P,[[10.5,0],[15.9,37],[15.9,45]],'E',TEAL);return}
+  seam(svg,P,[[-hw,0],[-hw,39]],'A',RED);seam(svg,P,[[hw,0],[hw,39]],'B',RED);
+  seam(svg,P,[[-(hw-a*2),59],[-9,59]],'C',PLUM);seam(svg,P,[[9,59],[hw-a*2,59]],'D',PLUM);
+}
+function label(svg,x,y,t){const w=t.length*7+18;el(svg,'rect',{x:x-w/2,y:y-14,width:w,height:21,rx:10,fill:'#FFFDF8'});el(svg,'text',{x,y:y+1,'text-anchor':'middle',fill:'#3B2F26','font-size':12,'font-weight':600,'font-family':'Figtree'},t)}
+/* amber dashed band: rib top (5 cm) to armhole (39 cm) */
+function band(svg,P,s,t){const [x,y]=P([-hw,39]),h=34*s,w=hw*2*s;el(svg,'rect',{x,y,width:w,height:h,fill:'#E9B23E','fill-opacity':.24,stroke:'#8F600C','stroke-width':2,'stroke-dasharray':'7 5'});label(svg,x+w/2,y+h/2,t)}
+
+document.querySelectorAll('svg[data-scene]').forEach(svg=>{
+  const k=svg.dataset.scene;
+  if(k==='a'){
+    let P=piece(svg,body,195,312,4.6,{rib:1});band(svg,P,4.6,'rows 16–117: checking');seams(svg,P,'body');label(svg,195,342,'Back · 106 sts');
+    P=piece(svg,front,495,312,4.6,{ghost:1});label(svg,495,342,'Front · not read yet');
+    P=piece(svg,sleeve,195,650,4.6,{ghost:1});P=piece(svg,sleeve,495,650,4.6,{ghost:1});label(svg,345,670,'Sleeves · not read yet');
+  } else if(k==='c'){
+    let P=piece(svg,body,235,328,4.9,{rib:1});band(svg,P,4.9,'rows 16–117?');seams(svg,P,'body');label(svg,235,356,'Back');
+    P=piece(svg,front,640,328,4.9,{rib:1});seams(svg,P,'body');label(svg,640,356,'Front');
+    P=piece(svg,sleeve,235,646,4.9,{rib:1});seams(svg,P,'sleeve');label(svg,235,670,'Left sleeve');
+    P=piece(svg,sleeve,640,646,4.9,{rib:1});seams(svg,P,'sleeve');label(svg,640,670,'Right sleeve');
+  } else if(k==='phone'){
+    const P=piece(svg,body,195,282,4.5,{rib:1});band(svg,P,4.5,'this part: rows 16–117');
+  } else {
+    const sh=k==='back'?body:k==='front'?front:sleeve;
+    const P=piece(svg,sh,130,142,2.25,{rib:1});
+    seams(svg,P,sh===sleeve?'sleeve':'body');
+  }
+});
+</script>
+</body>
+</html>
