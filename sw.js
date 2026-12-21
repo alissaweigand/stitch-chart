@@ -1,6 +1,6 @@
 // Keeps Stitch Chart working offline. Your designs are not stored here;
 // they live in the browser's own storage (and on GitHub if sync is on).
-const CACHE = 'stitch-chart-v11';
+const CACHE = 'stitch-chart-v12';
 const SHELL = [
   './', './index.html', './css/app.css', './manifest.webmanifest',
   './js/core.js', './js/yarns.js', './js/yarn-colours.js', './js/stitch-texture.js', './js/board.js', './js/joins.js', './js/board-draw.js', './js/library.js', './js/editor.js', './js/pieces-ui.js', './js/pictures.js', './js/knit.js', './js/backup.js', './js/sync.js', './js/print.js', './js/view3d.js', './js/split.js', './js/topmenu.js', './js/home.js', './js/main.js',

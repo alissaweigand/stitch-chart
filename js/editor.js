@@ -343,8 +343,8 @@ $('stage').addEventListener('gesturechange', ev => {
 });
 $('stage').addEventListener('gestureend', ev => ev.preventDefault());
 
-function doUndo(){ if(!undo.length) return; redo.push(snap()); restore(undo.pop()); draw(); touch(); renderTree(); }
-function doRedo(){ if(!redo.length) return; undo.push(snap()); restore(redo.pop()); draw(); touch(); renderTree(); }
+function doUndo(){ if(!undo.length || cur.board) return; redo.push(snap()); restore(undo.pop()); draw(); touch(); renderTree(); }
+function doRedo(){ if(!redo.length || cur.board) return; undo.push(snap()); restore(redo.pop()); draw(); touch(); renderTree(); }
 $('undoBtn').onclick = doUndo; $('redoBtn').onclick = doRedo;
 
 document.addEventListener('keydown', ev => {

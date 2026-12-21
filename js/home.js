@@ -226,15 +226,27 @@ function showPresets(proj){
   $('home').scrollTop = 0;
 }
 function showPick(){ $('homePresets').hidden = true; $('homePick').hidden = false; renderContinue(); $('home').scrollTop = 0; }
+// Which piece Continue resumes: the one last knitted, else any with progress; none for a pattern not yet opened as a board.
+function continuePiece(p){
+  const recs = Array.isArray(p.pieces) ? p.pieces : []; if(!recs.length) return null;
+  return recs.find(r => r.id===p.lastKnit && r.knit && r.knit.opts) || recs.find(r => r.knit && r.knit.opts) || (recs.length===1 ? recs[0] : null);
+}
 function renderContinue(){
   const p = store.patterns.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0))[0], box = $('homeCont');
   box.hidden = !p; if(!p) return;
   drawMini($('contThumb'), p.cells, p.cols, p.rows, aspect(p), 64, 64, p);
   $('contName').textContent = p.name;
-  const k = p.knit; let done = 0; if(k && k.done) done = Object.keys(k.done).length;
-  $('contRow').textContent = k && k.opts ? `Row ${k.row} of ${p.rows} \u00b7 ${done} done` : `${p.cols} \u00d7 ${p.rows} stitches \u00b7 not started yet`;
+  // the piece last knitted; a pattern not opened since boards came in still has its progress on the pattern itself
+  const rec = continuePiece(p), k = rec ? rec.knit : p.knit, rows = rec && rec.box ? rec.box.h : p.rows, cols = rec && rec.box ? rec.box.w : p.cols;
+  let done = 0; if(k && k.done) done = Object.keys(k.done).length;
+  const many = (p.pieces || []).length > 1;
+  $('contRow').textContent = k && k.opts ? `Row ${k.row} of ${rows} \u00b7 ${done} done${many ? ' \u00b7 ' + rec.name : ''}` : `${cols} \u00d7 ${rows} stitches \u00b7 not started yet`;
   $('contKnit').textContent = k && k.opts ? 'Keep knitting' : 'Start knitting';
-  $('contKnit').onclick = () => { hideHome(); openPattern(p); if(k && k.opts) startKnit(k.opts); else openKnitDialog(); };
+  $('contKnit').onclick = () => {
+    hideHome(); openPattern(p);
+    const r = continuePiece(p) || (p.pieces.length===1 ? p.pieces[0] : null);
+    if(r) knitPiece(r); else toast(PICK_MSG);
+  };
   $('contEdit').onclick = () => { hideHome(); openPattern(p); };
 }
 function showHome(){

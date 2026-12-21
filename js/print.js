@@ -1,13 +1,21 @@
 // Printing or saving the chart as PDF, and exporting a PNG.
 /* ---------- print or save as PDF ---------- */
+// Prints the knitted piece, or the selected one, or every piece in turn (each page headed with its name).
 function printPages(opt){
+  const out = $('printArea'); out.textContent = '';
+  const b = cur.board || cur, recs = cur.board ? [cur.piece] : selRec() ? [selRec()] : (b.pieces || []), saved = cur, imgs = [];
+  try{ recs.forEach(rec => { const v = cur.board && cur.piece===rec ? cur : pieceView(b, rec); if(v){ cur = v; imgs.push(...printPiecePages(opt, out)); } }); }
+  finally{ cur = saved; }
+  return imgs;
+}
+function printPiecePages(opt, out){
   const p = cur, a = aspect(p), o = knitOpts(), PW = 680, PH = 900, head = 36, numW = 34, sideW = opt.marks ? 14 : 0;
   let cw = Math.min(18, (PW - 2*numW - sideW) / p.cols), ch = cw * a;
   if(ch < 4){ ch = 4; cw = ch / a; }
   const lo = Math.max(1, Math.min(p.rows, opt.from || 1)), hi = Math.max(lo, Math.min(p.rows, opt.to || p.rows));
   const per = Math.max(1, Math.floor((PH - head - 20) / ch)), pages = [];
   for(let s0 = lo; s0 <= hi; s0 += per) pages.push([s0, Math.min(hi, s0 + per - 1)]);
-  const knitView = opt.view === 'knit', out = $('printArea'); out.textContent = '';
+  const knitView = opt.view === 'knit';
   const fs = Math.min(10, Math.max(7, ch - 1)), every = ch >= 9 ? 1 : (ch >= 5 ? 5 : 10);
   return pages.map(([s0, e0], k) => {
     const n = e0 - s0 + 1, gx = numW, gy = head, GW = p.cols*cw, W = numW*2 + sideW + GW, H = head + n*ch + 14, sc = 2;
@@ -48,7 +56,10 @@ function printPages(opt){
 }
 $('printBtn').onclick = () => {
   if(!cur) return;
-  $('pFrom').value = 1; $('pTo').value = cur.rows; $('pFrom').max = cur.rows; $('pTo').max = cur.rows;
+  const recs = cur.board ? [cur.piece] : selRec() ? [selRec()] : (cur.pieces || []);
+  if(!recs.length){ toast(PICK_MSG); return; }
+  const most = Math.max(...recs.map(r => r.box.h));   // with no piece chosen the range is clamped to each piece's own rows
+  $('pFrom').value = 1; $('pTo').value = most; $('pFrom').max = most; $('pTo').max = most;
   $('pdlg').returnValue = ''; $('pdlg').showModal();
 };
 $('pdlg').addEventListener('close', async () => {

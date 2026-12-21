@@ -45,7 +45,7 @@ function mergeBackup(s){
     else kept++;
   });
   save(); renderTree(); fillMoveTo();
-  if(cur && !store.patterns.includes(cur)){ const n = store.patterns.find(x => x.id===cur.id); if(n) openPattern(n); }
+  if(cur && !store.patterns.includes(cur.board || cur)){ const n = store.patterns.find(x => x.id===cur.id); if(n) openPattern(n); }
   else if(!cur && store.patterns.length) openPattern(store.patterns[store.patterns.length-1]);
   toast(`Restored: ${added} added, ${updated} updated` + (kept ? `, ${kept} already up to date` : '') + '.');
 }

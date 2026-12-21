@@ -46,7 +46,7 @@ async function syncNow(){
     if(JSON.stringify(del) !== JSON.stringify(idx.deleted)) changedRemote = true;
     for(const [id, t] of Object.entries(del)){
       const lp = store.patterns.find(p => p.id===id);
-      if(lp && (lp.updated||0) <= t){ store.patterns = store.patterns.filter(p => p!==lp); if(cur===lp) closePattern(); changedLocal = true; }
+      if(lp && (lp.updated||0) <= t){ store.patterns = store.patterns.filter(p => p!==lp); if(cur && (cur.board || cur)===lp) closePattern(); changedLocal = true; }
       const lf = store.folders.find(f => f.id===id);
       if(lf && (lf.updated||0) <= t){ store.folders = store.folders.filter(f => f!==lf); store.patterns.forEach(p => { if(p.folderId===id) p.folderId = null; }); changedLocal = true; }
     }
@@ -81,7 +81,7 @@ async function syncNow(){
         store.patterns.push(copy); lp.updated = Math.max(Date.now(), rem.updated + 1); S.seen[id] = rem.updated;
       } else if(lp){
         const i = store.patterns.indexOf(lp); store.patterns[i] = rp; S.seen[id] = rp.updated;
-        if(cur===lp){ const wasKnit = knit; openPattern(rp); if(wasKnit) startKnit(knitOpts()); }
+        if(cur && (cur.board || cur)===lp){ const wasKnit = knit, pid = cur.piece && cur.piece.id; openPattern(rp); const rec = wasKnit && (rp.pieces || []).find(r => r.id===pid); if(rec) knitPiece(rec); }
       } else { store.patterns.push(rp); S.seen[id] = rp.updated; }
       changedLocal = true;
     }

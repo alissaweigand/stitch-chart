@@ -17,7 +17,8 @@ async function newPatternWithStroke(pg, name, folder) {
   const a = await cellPoint(pg, 12 + 2, 12 + 3), b = await cellPoint(pg, 12 + 19, 12 + 17);
   await pg.mouse.move(a.x, a.y); await pg.mouse.down(); await pg.mouse.move(b.x, b.y, { steps: 30 }); await pg.mouse.up();
 }
-async function startKnitting(pg) { await pg.click('#knitBtn'); await pg.click('#kdlg button[value=ok]'); await pg.waitForTimeout(200); }
+// A piece with progress resumes at once; a fresh one asks flat or round first.
+async function startKnitting(pg) { await pg.click('#knitBtn'); await pg.waitForTimeout(100); if (await pg.isVisible('#kdlg')) await pg.click('#kdlg button[value=ok]'); await pg.waitForTimeout(200); }
 async function connectSync(pg, token = 'good') {
   await pg.click('#syncBtn'); await pg.fill('#sOwner', 'alissa'); await pg.fill('#sRepo', 'stitch-chart-data'); await pg.fill('#sToken', token);
   await pg.click('#sConnect'); await pg.waitForTimeout(1500);
@@ -30,7 +31,7 @@ test('sync carries patterns, row progress, deletes and conflicts between devices
   await newPatternWithStroke(A, 'Bunny scarf', 'Scarves');
   await startKnitting(A);
   for (let i = 0; i < 3; i++) await A.click('#knitNext');
-  assert.match(await text(A, '#knitRowLabel'), /Row 4 of 74 \(3 done\)/);
+  assert.match(await text(A, '#knitRowLabel'), /Row 4 of 50 \(3 done\)/);
   await A.click('#knitBack');
   await connectSync(A, 'wrong');
   assert.match(await text(A, '#sMsg'), /didn.t accept that key/);
@@ -42,10 +43,10 @@ test('sync carries patterns, row progress, deletes and conflicts between devices
   await connectSync(B);
   assert.match(await text(B, '#tree'), /Scarves \(1\).*Bunny scarf/);
   await startKnitting(B);
-  assert.match(await text(B, '#knitRowLabel'), /Row 4 of 74 \(3 done\)/);
+  assert.match(await text(B, '#knitRowLabel'), /Row 4 of 50 \(3 done\)/);
   await B.click('#knitNext'); await B.waitForTimeout(5000);
   await syncNow(A); await startKnitting(A);
-  assert.match(await text(A, '#knitRowLabel'), /Row 5 of 74 \(4 done\)/);
+  assert.match(await text(A, '#knitRowLabel'), /Row 5 of 50 \(4 done\)/);
   await A.click('#knitBack');
 
   await A.click('#newPatBtn'); await A.fill('#patName', 'Test swatch'); await A.press('#patName', 'Tab'); await A.waitForTimeout(5000);
@@ -76,7 +77,7 @@ test('backup downloads, and restore after a wipe brings everything back', async 
   assert.equal(await pg.isVisible('#rdlg'), false);
   assert.match(await text(pg, '#tree'), /Scarves \(1\).*Bunny scarf/);
   await startKnitting(pg);
-  assert.match(await text(pg, '#knitRowLabel'), /Row 6 of 74 \(5 done\)/);
+  assert.match(await text(pg, '#knitRowLabel'), /Row 6 of 50 \(5 done\)/);
   assert.deepEqual(pg.errors, []);
   await pg.ctx.close();
 });
@@ -85,7 +86,7 @@ test('old Claude-page storage loads, long charts print across pages, snapshots r
   const old = fs.readFileSync(path.join(__dirname, 'fixtures', 'backup-v1.json'), 'utf8');
   const pg = await openApp({ init: { fn: v => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('stitchchart:v1', v); sessionStorage.setItem('seeded', '1'); } }, arg: old } });
   assert.match(await text(pg, '#tree'), /Bunny scarf/);
-  await pg.fill('#rows', '2300');   // was 1500 for 19 pages at 40 columns; the board is 64 wide now, so rows are smaller and 2300 gives the same 19 pages
+  await pg.fill('#rows', '1500');   // the piece is 40 wide and print works on the piece, so this gives 19 pages again
   await pg.press('#rows', 'Tab'); await pg.waitForTimeout(800);
   await pg.evaluate(() => { window.print = () => { window.__printed = (window.__printed || 0) + 1; }; });
   await pg.click('#printBtn'); await pg.click('#pdlg button[value=ok]'); await pg.waitForTimeout(1500);
@@ -107,7 +108,7 @@ test('presets: round hat crown gaps, Shape tool, whole sweater folder', async ()
   assert.equal(await pg.evaluate(() => document.querySelector('[name=kHow]:checked').value), 'round');
   await pg.click('#kdlg button[value=ok]'); await pg.waitForTimeout(200);
   assert.match(await text(pg, '#knitDir'), /In the round/);
-  for (let i = 0; i < 64 + 12; i++) await pg.keyboard.press('ArrowRight');   // 12 more: the mat margin's rows come first
+  for (let i = 0; i < 64; i++) await pg.keyboard.press('ArrowRight');   // knit mode works on the piece alone, no mat rows
   assert.match(await text(pg, '#knitRuns'), /gap of 5/);
   await pg.click('#knitBack');
 

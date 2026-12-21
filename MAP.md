@@ -16,16 +16,16 @@ Scripts, in load order (classic scripts sharing globals)
 - `js/yarn-colours.js` — colour maths and photo reading: `srgbToLab`, `deltaE00`, `extractYarnColours`.
 - `js/stitch-texture.js` — 3D stitch textures: `buildTextures` (front/back tiles ≤4096 px, each with a `bump` map), `defaultKnitType`, `stitchSprites` (one shading stencil per stitch size), `drawKnitStitch` (two plump legs meeting at the bottom in a V, thin groove; drawn in a 1×1 box stretched to the gauge), `drawPurlStitch`, `fastTile` (stitches < 6 px, no bump).
 - `js/joins.js` — joins on pieces knit in the round, worked out from the cells (never stored): `joinEdges` (stitch edges beside a no-stitch gap, plus the chart's left and right edges), `drawJoins` (dashed teal `JOIN_COLOR`, called from `draw`, not in print/export).
-- `js/board.js` — the board model: every pattern is a board, pieces are the 4-connected islands of non-NS cells. `BOARD_MARGIN` (12), `PIECE_GAP` (6), `findIslands`, `ensurePieces` (on open: old patterns → one record per island, records matched by `box`, then `padBoard`), `refreshPieces` (after edits, from `touch`: records follow the cells they owned; bigger part keeps a split, bigger record wins a merge), `forgetIslands` (after undo), `pieceAt`, `pieceIsland`, `padBoard` (12 cells of mat all round; pictures and boxes shift with the stitches), `movePiece`/`removePiece`/`resizePiece` (work on a copy, refuse with false if the piece would touch another; resize adds/removes rows at the top and columns at the left).
+- `js/board.js` — the board model: every pattern is a board, pieces are the 4-connected islands of non-NS cells. `BOARD_MARGIN` (12), `PIECE_GAP` (6), `findIslands`, `ensurePieces` (on open: old patterns → one record per island, records matched by `box`, then `padBoard`), `refreshPieces` (after edits, from `touch`: records follow the cells they owned; bigger part keeps a split, bigger record wins a merge), `forgetIslands` (after undo), `pieceAt`, `pieceIsland`, `pieceView` (a piece as a pattern-shaped object: `Object.create(board)` with its own cropped `cells`/`cols`/`rows`, `images: []`, and `knit`/`round`/`note` writing to the record, `updated`/`zoom` to the board), `padBoard` (12 cells of mat all round; pictures and boxes shift with the stitches), `movePiece`/`removePiece`/`resizePiece` (work on a copy, refuse with false if the piece would touch another; resize adds/removes rows at the top and columns at the left).
 - `js/board-draw.js` — how the board looks on screen (never in print/export/piece views): `selPiece` (selected record id), `drawMat` (sage `MAT`, 1 cm and 10 cm lines from gauge, visible range only), `drawPieceDecor` (soft shadows + blank-stitch fill per island, outline of the selected piece), `drawPieceGrid` (grid lines only on edges touching a stitch, major counted from each piece's bottom-right), `drawBoardNumbers` (cm along top/left; selected piece's own rows and stitches). Called from `draw` when `!forExport && !p.board`.
-- `js/pieces-ui.js` — the Pieces tool and `#pieceBox`: `selectPiece`, `syncPieceFields` (size fields `#cols`/`#rows` show the selected piece and hide with none), `piecesDown/Move/Up` (drag preview is `pieceDrag`, drawn by `draw`/`board-draw.js`), `pieceEdit` (one undo step, refusal toast), rename, Remove, `fieldResize`. `#pieceDup`, `#pieceKnit`, `#piece3d` are in the markup, hidden until later tasks.
+- `js/pieces-ui.js` — the Pieces tool and `#pieceBox`: `selectPiece`, `syncPieceFields` (size fields `#cols`/`#rows` show the selected piece and hide with none), `piecesDown/Move/Up` (drag preview is `pieceDrag`, drawn by `draw`/`board-draw.js`), `pieceEdit` (one undo step, refusal toast), rename, Remove, `fieldResize`. `#pieceKnit` calls `knitSelected`. `#pieceDup` is wired; `#piece3d` is in the markup, hidden until Task 6.
 - `js/library.js` — folders and patterns list: `renderTree`, `openPattern`/`closePattern`, `deletePattern`, `drawThumb`, gauge/ratio controls, picture list.
 - `js/editor.js` — the chart: `draw`, tools (`setTool`, `flood`, `setCell`), palette (`renderPalette`), select/move, undo (`snap`/`restore`/`pushUndo`/`doUndo`), `resizeGrid`, pointer gestures.
 - `js/pictures.js` — tracing pictures: `setImage`, crop (`openCrop`), fill from picture (`pixelate`, B/W uses darkest/lightest swatch).
-- `js/knit.js` — knit mode: `startKnit`/`stopKnit`, row flipping (`isMirrored`), front/back badge, done rows, skipped-row warning, wake lock, preview.
+- `js/knit.js` — knit mode, on one piece: `knitPiece(rec)` sets `cur` to the piece's view and `lastKnit`, `knitSelected` (`#knitBtn`; toasts `PICK_MSG` with no piece), `stopKnit` puts `cur` back to the board; `startKnit`, row flipping (`isMirrored`), front/back badge, done rows, skipped-row warning, wake lock, preview.
 - `js/backup.js` — backup file and restore (`mergeBackup`), daily snapshots (`restoreSnapshot`).
 - `js/sync.js` — GitHub sync to the private data repo: `syncNow`, `putFile`, token in `stitchchart:ghtoken`.
-- `js/print.js` — print / PDF pages: `printPages`.
+- `js/print.js` — print / PDF pages: `printPages` (the knitted or selected piece; with none, every piece in turn) and `printPiecePages` (one view).
 - `js/view3d.js` — 3D view in `#pane3d` above the chart: `open3D`/`close3D` (`v3Open` counter: an open overtaken by a close or newer open while loading does nothing), round pieces as a closing tube (`roundRings`: radius per round from its live stitches; `buildTube`; `applyInsideOut`, Flip = "Turn inside out"), pixel budget `v3dPpr`/`v3dRowPx` (rows squash down to 1 px on the biggest charts), lost graphics context message and redraw (`webglcontextlost`/`restored` in `make3D`), `buildPiece`, `buildPlatform` (oak turntable + soft shadows), `placeCamera`, `flip3D`, `startGlide` (eases to a stop; off under reduced motion), knit type switch, live refresh via `touchHooks`, follows the open pattern via `patternHooks`, `v3dDebug` for tests.
 - `js/split.js` — the handle between 3D and chart: `setSplit`/`getSplit` (snaps shut below `MIN_3D_PX` = 96 px), `aria-valuetext` in `layoutSplit`, `showPane3d`, edge tab `#splitTab`, keyboard, remembered in `stitchchart:split`.
 - `js/topmenu.js` — phone top bar (under 600 px): the ⋯ menu `#moreMenu` with 3D view, Print / PDF, Export PNG, Settings (`MORE_ITEMS`, `openMoreMenu`/`closeMoreMenu`); each item clicks the real button and shows only when that button isn't hidden.
@@ -51,7 +51,7 @@ Yarn search helper (runs on Cloudflare, not on the site)
 | Pieces, islands, mat margin | `js/board.js`; records in `p.pieces`; opened by `js/library.js` `openPattern`; kept in step by `js/core.js` `touch` |
 | Undo / redo | `js/editor.js` `snap`, `restore`, `doUndo`, `doRedo` |
 | Pictures behind the chart | `js/pictures.js`; list in `js/library.js` `renderImgList` |
-| Knit mode | `js/knit.js` |
+| Knit mode (one piece at a time) | `js/knit.js` `knitPiece`; view from `js/board.js` `pieceView` |
 | Yarn shelf, linking yarns | `js/yarns.js` `renderYarns`, `linkSwatch` |
 | Add a yarn I bought (search, photo) | `js/yarns.js` `byQuery`, `readYarnPhoto`; `js/yarn-colours.js`; `helper/yarn-helper.js` |
 | Multicolour stitches, high contrast | `js/yarns.js` `paintCell`, `speckleHash`, `view.contrast` |
@@ -69,7 +69,7 @@ Yarn search helper (runs on Cloudflare, not on the site)
 
 - IndexedDB `stitchchart`, store `kv`, key `library` = the whole store (folders, patterns, yarns, deleted tombstones). Old localStorage `stitchchart:v1` is migrated once.
 - Snapshots: keys `snap:YYYY-MM-DD`, newest 14 kept.
-- `p.pieces`: one record per piece `{id, name, kind, round, note, box, knit?}`; `box` only finds the island again on open. Undo snapshots (`snap`) carry `pieces`. Old top-level `p.knit`/`p.round` stay in place (knit mode still reads them until piece views).
+- `p.pieces`: one record per piece `{id, name, kind, round, note, box, knit?}`; `box` only finds the island again on open. Undo snapshots (`snap`) carry `pieces`. `p.lastKnit` is the id of the piece knitted last (Home's Continue resumes it). Old top-level `p.knit`/`p.round` stay in the saved data but nothing reads them once a pattern has been opened.
 - Pattern cells (packed runs): hex colour, `''` blank, `-` no stitch, `y:<yarnId>` a linked yarn. `p.yarns` keeps each pattern's own copy of its yarns.
 - localStorage: `stitchchart:ghtoken` (sync key, never backed up), `stitchchart:helper` (search helper address), `stitchchart:contrast`, `stitchchart:split` (last 3D share of the height).
 
@@ -77,6 +77,7 @@ Yarn search helper (runs on Cloudflare, not on the site)
 
 - `test/helpers.js` — local server on port 8766, `openApp`, fake GitHub, `cellPoint(pg, q, r)` (page point of a board cell).
 - `test/board.test.js` — islands → pieces, old patterns open as boards with the margin, split/merge keep records, undo, padding moves pictures, Select keeps mat as mat, old backup.
+- `test/board-knit.test.js` — knit one piece, progress saves, round per piece, no piece chosen, print a piece, Continue, closing while knitting.
 - `test/pieces.test.js` — Pieces tool: select, drag, refused move, rename, remove, size fields, undo, phone.
 - `test/regression.test.js` — core editing, restore old backup, sync, phone layout.
 - `test/yarns.test.js` — shelf, linking, undo, deleting used yarns.

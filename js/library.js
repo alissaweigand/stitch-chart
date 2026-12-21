@@ -22,7 +22,7 @@ function renderTree(){
     const items = document.createElement('div'); items.className = 'items';
     if(!pats.length){ const e = document.createElement('div'); e.className='empty'; e.style.padding='4px 8px'; e.textContent='Empty'; items.append(e); }
     pats.forEach(p => {
-      const d = document.createElement('div'); d.className = 'pat' + (cur && cur.id===p.id ? ' active':'');
+      const d = document.createElement('div'); d.className = 'pat' + (cur && (cur.board || cur).id===p.id ? ' active':'');
       const th = document.createElement('canvas'); th.className='thumb'; drawThumb(th, p);
       const nm = document.createElement('span'); nm.className='nm'; nm.textContent = p.name;
       const meta = document.createElement('span'); meta.className='meta'; meta.textContent = `${p.cols}×${p.rows}`;
@@ -54,7 +54,7 @@ function confirm2(msg, cb, okText){
 function deletePattern(p){
   confirm2(`Delete “${p.name}”? This can't be undone.`, () => {
     store.patterns = store.patterns.filter(x=>x!==p); (store.deleted = store.deleted || {})[p.id] = Date.now(); save();
-    if(cur===p) closePattern();
+    if(cur && (cur.board || cur)===p) closePattern();
     renderTree();
   });
 }

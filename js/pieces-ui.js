@@ -93,6 +93,7 @@ $('addPieceBtn').onclick = () => { if(!cur) return; drawChoicePreviews(); $('add
 document.querySelectorAll('#addPieceDlg [data-kind]').forEach(b => { b.onclick = () => { $('addPieceDlg').close(); addPieceOfKind(b.dataset.kind); }; });
 ['rectW', 'rectH'].forEach(id => { $(id).onchange = () => { $(id).value = clampInt($(id).value, 1, id==='rectW' ? 976 : 4976); }; });
 
+$('pieceKnit').onclick = () => knitSelected();   // knit.js loads after this file
 $('pieceDup').onclick = () => {
   const rec = selRec(); if(!rec) return;
   if(sel) commitSel();

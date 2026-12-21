@@ -99,6 +99,22 @@ function pieceIsland(p, rec){
   const c = cacheFor(p); if(!c) return null; const k = c.ids.indexOf(rec.id); return k<0 ? null : c.islands[k];
 }
 
+// A piece as a pattern-shaped object for knit mode, print and 3D. Everything not listed here (yarns, palette,
+// gauge, major, numbers) falls through to the board. Cells are the piece's box cut out, other islands as mat.
+// Progress, round, note, updated and zoom write through to the record and the board, so saving and sync see them.
+function pieceView(p, rec){
+  const I = pieceIsland(p, rec), c = I && cacheFor(p); if(!I) return null;
+  const k = c.ids.indexOf(rec.id), cols = I.q1-I.q0+1, rows = I.r1-I.r0+1, cells = new Array(cols*rows);
+  for(let r=0; r<rows; r++) for(let q=0; q<cols; q++){ const i = (I.r0+r)*p.cols + I.q0+q; cells[r*cols+q] = c.owner[i]===k ? p.cells[i] : NS; }
+  const v = Object.create(p), acc = (o, key) => Object.defineProperty(v, key, {enumerable:true, configurable:true, get:() => o[key], set:x => { o[key] = x; }});
+  Object.defineProperties(v, {board:{value:p, enumerable:true}, piece:{value:rec, enumerable:true}, q0:{value:I.q0, enumerable:true}, r0:{value:I.r0, enumerable:true},
+    cols:{value:cols, writable:true, enumerable:true}, rows:{value:rows, writable:true, enumerable:true}, cells:{value:cells, writable:true, enumerable:true},
+    images:{value:[], writable:true, enumerable:true}, active:{value:0, writable:true}, name:{value:rec.name, writable:true, enumerable:true},
+    image:{get:() => null, configurable:true}});   // the board's own picture getter would answer with a picture in board coordinates
+  ['knit', 'round', 'note'].forEach(key => acc(rec, key)); acc(p, 'updated'); acc(p, 'zoom');
+  return v;
+}
+
 // Resize so there are BOARD_MARGIN cells of mat on every side of the stitches. Pictures and boxes move
 // with the stitches. (A selection on screen is the caller's to move by the returned shift.)
 function padBoard(p){

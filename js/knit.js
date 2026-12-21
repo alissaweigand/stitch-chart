@@ -24,7 +24,7 @@ function openKnitDialog(){
   $('kSaveCopy').checked = false; howChanged();
   d.returnValue = ''; d.showModal();
   d.onclose = () => {
-    if(d.returnValue!=='ok') return;
+    if(d.returnValue!=='ok'){ if(!knit && cur && cur.board) cur = cur.board; return; }   // cancelled before knitting began: back to the board
     const round = d.querySelector('[name=kHow]:checked').value==='round';
     const opts = {rowsFrom: d.querySelector('[name=rowsFrom]:checked').value, firstSide: d.querySelector('[name=firstSide]:checked').value, round, stitchFrom:'left', mirror:true};
     cur.round = round;
@@ -39,6 +39,21 @@ async function keepAwake(on){
   }catch(e){}
 }
 document.addEventListener('visibilitychange', () => { if(knit && document.visibilityState==='visible') keepAwake(true); });
+const PICK_MSG = 'Tap a piece first, then Knit this piece.';
+// Knit one piece: cur becomes its view until stopKnit. The record's own knit progress is used, so it resumes.
+function knitPiece(rec){
+  const b = cur && (cur.board || cur); if(!b || !rec) return;
+  const v = pieceView(b, rec); if(!v) return;
+  if(sel) commitSel();
+  cur = v; b.lastKnit = rec.id;
+  if(rec.knit && rec.knit.opts) startKnit(rec.knit.opts); else openKnitDialog();
+}
+function knitSelected(){
+  if(!cur) return;
+  const recs = cur.pieces || [], rec = selRec() || (recs.length===1 ? recs[0] : null);
+  if(!rec){ toast(PICK_MSG); return; }
+  knitPiece(rec);
+}
 function startKnit(opts){
   keepAwake(true);
   cur.knit = cur.knit || {}; cur.knit.opts = opts; cur.knit.row = Math.min(Math.max(1, cur.knit.row||1), cur.rows);
@@ -48,9 +63,10 @@ function startKnit(opts){
   updateKnit(); touch();
 }
 function stopKnit(){
+  if(cur && cur.board) cur = cur.board;   // leaving knit mode always puts the board back as cur
   const was = knit; knit = false; keepAwake(false);
   $('toolbar').hidden = false; $('knitbar').hidden = true; $('knitRuns').hidden = true; $('knitSide').hidden = true;
-  if(cur){ $('sideBody').hidden = false; $('knitBtn').hidden = false; $('exportBtn').hidden = false; $('printBtn').hidden = false; $('view3dBtn').hidden = false; cv.className = ''; if(was) draw(); }
+  if(cur){ $('sideBody').hidden = false; $('knitBtn').hidden = false; $('exportBtn').hidden = false; $('printBtn').hidden = false; $('view3dBtn').hidden = false; cv.className = ''; if(was){ syncPieceFields(); draw(); } }
 }
 function isDone(n){ return !!(cur && cur.knit && cur.knit.done && cur.knit.done[n]); }
 function toggleDone(n){ cur.knit.done = cur.knit.done || {}; if(cur.knit.done[n]) delete cur.knit.done[n]; else cur.knit.done[n] = 1; updateKnit(); }
@@ -95,12 +111,13 @@ function updateKnit(){
   const stage = $('stage'), y = M().t + r*cellH(cur) + 20; if(y < stage.scrollTop + 40 || y > stage.scrollTop + stage.clientHeight - 60) { const to = Math.max(0, y - stage.clientHeight/2); stage.scrollTo({top: to, behavior: Math.abs(to - stage.scrollTop) > stage.clientHeight*2 ? 'auto' : 'smooth'}); }
 }
 function saveMirroredCopy(){
-  const o = knitOpts(), c = JSON.parse(JSON.stringify(cur)); c.id = uid(); c.name = cur.name + ' (even rows flipped)'; c.updated = Date.now(); delete c.knit;
+  const o = knitOpts(), b = cur.board || cur, c = JSON.parse(JSON.stringify(b)); c.id = uid(); c.name = cur.name + ' (even rows flipped)'; c.updated = Date.now(); delete c.knit; delete c.lastKnit;
+  c.round = !!cur.round; c.images = []; c.cols = cur.cols; c.rows = cur.rows; delete c.pieces;   // the copy is a plain pattern of this piece; it becomes its own board when opened
   const cells = new Array(cur.cols*cur.rows).fill('');
   for(let r=0;r<cur.rows;r++){ const n = o.rowsFrom==='bottom' ? cur.rows - r : r + 1; const flip = o.mirror && n%2===0; for(let q=0;q<cur.cols;q++) cells[r*cur.cols+q] = cur.cells[r*cur.cols + (flip ? cur.cols-1-q : q)]; }
   c.cells = cells; store.patterns.push(c); save(); renderTree(); toast('Mirrored copy saved to your library.');
 }
-$('knitBtn').onclick = openKnitDialog; $('knitOpts').onclick = openKnitDialog;
+$('knitBtn').onclick = knitSelected; $('knitOpts').onclick = openKnitDialog;
 $('knitBack').onclick = stopKnit; $('knitPrev').onclick = () => knitStep(-1); $('knitNext').onclick = markDoneNext;
 $('knitRestart').onclick = () => { cur.knit.row = 1; cur.knit.done = {}; cur.knit.runs = {}; updateKnit(); touch(); };
 // small preview of the finished piece: Front is the design as drawn; Back is the double-knit reverse
