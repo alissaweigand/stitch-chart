@@ -261,3 +261,49 @@ test('big boards open in time', async () => {
   assert.deepEqual(pg.errors, []);
   await pg.ctx.close();
 });
+
+test('the stepped shoulders lie along one smooth seam line', async () => {
+  const pg = await app(); await sweater(pg);
+  for (const r of [0, 0.5, 1]) {
+    await build(pg, { seamRound: Object.fromEntries(KEYS.map(k => [k, r])) });
+    const worst = await pg.evaluate(() => {
+      asm.setT(1);
+      let w = 0;
+      for (const kind of ['front', 'back']) {
+        const rec = cur.pieces.find(p => p.kind === kind), vs = verts(rec.id), used = new Set();
+        asm.pieces.find(q => q.id === rec.id).mesh.traverse(m => { if (m.isMesh && m.userData.face === 'front') m.geometry.index.array.forEach(i => used.add(i)); });
+        // around each shoulder seam, the highest point of the piece in each 1 cm slice of x (stitches that are drawn only)
+        for (const k of ['A', 'B']) {
+          const mx = asm.seamMid(k).x, top = new Map();
+          used.forEach(i => { const p = vs[i]; if (Math.abs(p[0] - mx) <= 4.5) { const s = Math.round(p[0]); top.set(s, Math.max(top.get(s) ?? -1e9, p[1])); } });
+          const xs = [...top.keys()].sort((a, b) => a - b);
+          // a straight sloping seam has no bend; a stepped edge has a bend at every step
+          for (let q = 1; q < xs.length - 1; q++) if (xs[q + 1] - xs[q] === 1 && xs[q] - xs[q - 1] === 1) w = Math.max(w, Math.abs(top.get(xs[q + 1]) - 2 * top.get(xs[q]) + top.get(xs[q - 1])));
+        }
+      }
+      return w;
+    });
+    assert.ok(worst <= 0.5, `r=${r}: shoulder tops bend by ${worst.toFixed(2)} cm`);
+  }
+  await pg.ctx.close();
+});
+
+test('changing a body seam\'s roundness is quick', async () => {
+  const pg = await app(); await sweater(pg); await build(pg);
+  const ms = await pg.evaluate(() => { asm.setT(1); const t = []; for (let i = 0; i < 5; i++) { const t0 = performance.now(); asm.setRound('E-body', 0.2 + i * 0.1); t.push(performance.now() - t0); } return t.sort((a, b) => a - b)[2]; });
+  assert.ok(ms < 15, `setRound took ${ms.toFixed(1)} ms`);
+  assert.ok(await pg.evaluate(() => asm.seamKeys.every(k => asm.seamGap(k) <= 0.3)));
+  await pg.ctx.close();
+});
+
+test('a piece has at most 120 x 160 vertices however many stitches it has', async () => {
+  const pg = await app(); await sweater(pg);
+  await pg.evaluate(() => { const k = 2, p = cur, nc = p.cols * k, nr = p.rows * k, cells = new Array(nc * nr);
+    for (let r = 0; r < nr; r++) for (let q = 0; q < nc; q++) cells[r * nc + q] = p.cells[Math.floor(r / k) * p.cols + Math.floor(q / k)];
+    p.cells = cells; p.cols = nc; p.rows = nr; p.pieces.forEach(r => { r.box.q *= k; r.box.r *= k; if (r.box.w) { r.box.w *= k; r.box.h *= k; } }); islandCache.delete(p); refreshPieces(p); });
+  await build(pg);
+  const r = await pg.evaluate(() => ({ counts: asm.pieces.map(p => verts(p.id).length), gaps: asm.seamKeys.map(k => asm.seamGap(k)) }));
+  assert.ok(r.counts.every(n => n <= 125 * 165 * 1.1), `vertex counts ${r.counts}`);
+  assert.ok(r.gaps.every(g => g <= 0.3), `gaps ${r.gaps}`);
+  await pg.ctx.close();
+});

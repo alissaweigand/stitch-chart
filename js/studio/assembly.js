@@ -2,8 +2,9 @@
 // buildAssembly(THREE, board, layout, opts) -> {group, setT, setHover, setRound, setInsideOut, seamKeys, seamMid,
 // seamNormal, seamGap, pieces, centre, radius, dispose}. World is cm, y up, table top at y = 0, mat at 0.1.
 //
-// Every piece is a grid of vertices, one per stitch corner (a round piece gets one quad per run of stitches
-// instead, like the 3D view's tube). A vertex has a flat spot on the mat and a garment spot. The garment spot comes
+// Every piece is a grid of vertices, one per stitch corner but never more than about 120 x 160 (past that every
+// second or third corner is used; the texture still has every stitch). A round piece gets one quad per run of
+// stitches instead, like the 3D view's tube). A vertex has a flat spot on the mat and a garment spot. The garment spot comes
 // from the maths in garment-shape.js:
 //   - front and back wrap one body cross-section (lens to ellipse); the armholes are simply where a piece has no
 //     stitches, and the shoulders flatten into a ridge where front meets back;
@@ -13,7 +14,7 @@
 //     edge, so edges of different lengths still close end to end.
 // t: below 0.35 flat on the mat; 0.35 to 0.6 lift (still flat) to a sheet hanging where the piece will be;
 // 0.6 to 1 blend flat -> garment.
-const ASM_FLAT_Y = 0.25, ASM_ARM_ANGLE = 35 * Math.PI / 180, ASM_SNAP_K = 5;
+const ASM_FLAT_Y = 0.25, ASM_ARM_ANGLE = 35 * Math.PI / 180, ASM_SNAP_K = 5, ASM_MAX_COLS = 120, ASM_MAX_ROWS = 160;
 
 function buildAssembly(THREE, board, layout, opts){
   opts = opts || {};
@@ -27,7 +28,7 @@ function buildAssembly(THREE, board, layout, opts){
   const P = [];
   (board.pieces || []).forEach(rec => {
     const v = pieceView(board, rec); if(!v || !v.cells.some(c => c !== NS)) return;
-    P.push({rec, id:rec.id, kind:rec.kind, v, cols:v.cols, rows:v.rows, q0:v.q0, r0:v.r0, round:!!v.round, role:'float', W1:v.cols + 1, tiles:[]});
+    P.push({rec, id:rec.id, kind:rec.kind, v, cols:v.cols, rows:v.rows, q0:v.q0, r0:v.r0, round:!!v.round, role:'float', tiles:[]});
   });
   const byId = id => P.find(p => p.id === id);
   const live = (p, q, r) => q >= 0 && r >= 0 && q < p.cols && r < p.rows && p.v.cells[r * p.cols + q] !== NS;
@@ -50,7 +51,7 @@ function buildAssembly(THREE, board, layout, opts){
     let len = 0; const cum = [0];
     for(let k = 1; k < a.length; k++){ len += Math.hypot((a[k].qa - a[k - 1].qa) * sw, (a[k].ja - a[k - 1].ja) * rh); cum.push(len); }
     a.forEach((x, k) => { x.f = len > 0 ? cum[k] / len : (a.length > 1 ? k / (a.length - 1) : 0); });
-    return {piece:p, a, pos:[]};
+    return {piece:p, a, pos:[], len};
   }
   const S = parts.map(s => ({key:s.key, letter:s.letter, pieces:s.pieces, pairs:s.pairs.map(([a, b]) => ({A:chainOf(a), B:chainOf(b)}))}));
   const seamKeys = S.map(s => s.key);
@@ -75,6 +76,7 @@ function buildAssembly(THREE, board, layout, opts){
       p.jcs = e.cap.length && p.capL && p.capR ? e.cap[0].r + 1 : 0;
     } else p.jcs = 0;
     p.hanging = !!(p.jcs);
+    if(p.hanging) p.jtop = pieceEdges(p.v, 'sleeve').cap.reduce((m, c) => Math.min(m, c.r), 1e9);
   });
   P.forEach(p => { if(p.round) p.role = 'tube'; });
   P.forEach(p => { if(p.role === 'float' && !p.round) p.role = 'sheet'; });
@@ -113,16 +115,30 @@ function buildAssembly(THREE, board, layout, opts){
         return {start, count:qf.length - start, index:new Uint32Array(index), uv:new Float32Array(uv), t};
       });
     } else {
-      for(let j = 0; j <= p.rows; j++) for(let i = 0; i <= p.cols; i++){ qf.push(i); jf.push(j); }
+      // vertex columns and rows: every stitch corner, or every second or third when the piece is big. Rows always
+      // include each texture tile's edges and the sleeve's cap rows, so tiles meet and the cap logic lands on a row.
+      const sx = Math.max(1, Math.ceil(p.cols / ASM_MAX_COLS)), sy = Math.max(1, Math.ceil(p.rows / ASM_MAX_ROWS));
+      const xset = new Set([p.cols]), yset = new Set([p.rows]);
+      for(let i = 0; i < p.cols; i += sx) xset.add(i);
+      for(let j = 0; j < p.rows; j += sy) yset.add(j);
+      p.texF.forEach(t => { yset.add(t.row0); yset.add(t.row0 + t.rows); });
+      if(p.hanging){ yset.add(p.jcs); yset.add(p.jtop); }
+      p.xs = [...xset].sort((a, b) => a - b); p.ys = [...yset].sort((a, b) => a - b);
+      p.W1 = p.xs.length; p.H1 = p.ys.length;
+      p.xi = new Int32Array(p.cols + 1); p.yi = new Int32Array(p.rows + 1);
+      p.xs.forEach((q, k) => { p.xi[q] = k; }); for(let q = 1; q <= p.cols; q++) if(!xset.has(q)) p.xi[q] = p.xi[q - 1];
+      p.ys.forEach((q, k) => { p.yi[q] = k; }); for(let q = 1; q <= p.rows; q++) if(!yset.has(q)) p.yi[q] = p.yi[q - 1];
+      for(let jj = 0; jj < p.H1; jj++) for(let ii = 0; ii < p.W1; ii++){ qf.push(p.xs[ii]); jf.push(p.ys[jj]); }
+      const liveBlock = (q0, q1, r0, r1) => { for(let r = r0; r < r1; r++) for(let q = q0; q < q1; q++) if(v.cells[r * p.cols + q] !== NS) return true; return false; };
       p.tiles = p.texF.map(t => {
-        const index = [], uv = [], W1 = p.W1;
-        for(let j = t.row0; j <= t.row0 + t.rows; j++) for(let i = 0; i <= p.cols; i++) uv.push(i / p.cols, 1 - (j - t.row0) / t.rows);
-        for(let r = t.row0; r < t.row0 + t.rows; r++) for(let q = 0; q < p.cols; q++){
-          if(v.cells[r * p.cols + q] === NS) continue;
-          const a = (r - t.row0) * W1 + q, b = a + 1, d = a + W1, c = d + 1;
+        const index = [], uv = [], W1 = p.W1, j0 = p.yi[t.row0], j1 = p.yi[t.row0 + t.rows];
+        for(let jj = j0; jj <= j1; jj++) for(let ii = 0; ii < W1; ii++) uv.push(p.xs[ii] / p.cols, 1 - (p.ys[jj] - t.row0) / t.rows);
+        for(let jj = j0; jj < j1; jj++) for(let ii = 0; ii < W1 - 1; ii++){
+          if(!liveBlock(p.xs[ii], p.xs[ii + 1], p.ys[jj], p.ys[jj + 1])) continue;
+          const a = (jj - j0) * W1 + ii, b = a + 1, d = a + W1, c = d + 1;
           index.push(a, d, b, b, d, c);   // winding that faces up when flat
         }
-        return {start:t.row0 * W1, count:(t.rows + 1) * W1, index:new Uint32Array(index), uv:new Float32Array(uv), t};
+        return {start:j0 * W1, count:(j1 - j0 + 1) * W1, index:new Uint32Array(index), uv:new Float32Array(uv), t};
       });
     }
     p.qf = Float32Array.from(qf); p.jf = Float32Array.from(jf); p.n = qf.length;
@@ -133,7 +149,8 @@ function buildAssembly(THREE, board, layout, opts){
 
   // ---- bilinear point on a grid piece's garment surface
   function surf(p, arr, qa, ja){
-    const i0 = gsClamp(Math.floor(qa), 0, p.cols - 1), j0 = gsClamp(Math.floor(ja), 0, p.rows - 1), fi = qa - i0, fj = ja - j0, o = [0, 0, 0];
+    const i0 = Math.min(p.W1 - 2, p.xi[gsClamp(Math.floor(qa), 0, p.cols)]), j0 = Math.min(p.H1 - 2, p.yi[gsClamp(Math.floor(ja), 0, p.rows)]);
+    const fi = gsClamp((qa - p.xs[i0]) / (p.xs[i0 + 1] - p.xs[i0]), 0, 1), fj = gsClamp((ja - p.ys[j0]) / (p.ys[j0 + 1] - p.ys[j0]), 0, 1), o = [0, 0, 0];
     [[0, 0, (1 - fi) * (1 - fj)], [1, 0, fi * (1 - fj)], [0, 1, (1 - fi) * fj], [1, 1, fi * fj]].forEach(([di, dj, w]) => {
       const k = 3 * ((j0 + dj) * p.W1 + i0 + di); o[0] += w * arr[k]; o[1] += w * arr[k + 1]; o[2] += w * arr[k + 2];
     });
@@ -172,6 +189,22 @@ function buildAssembly(THREE, board, layout, opts){
     const col = new Array(cols);
     for(let q = 0; q < cols; q++){ let best = -1, bd = 1e9; for(let k = 0; k < cols; k++) if(known[k] >= 0 && Math.abs(k - q) < bd){ bd = Math.abs(k - q); best = known[k]; } col[q] = best < 0 ? rt : best; }
     p.shTop = col;   // row index of the shoulder top above each cell column
+    // The stepped shoulder is sewn along one smooth sloping line: a straight line through each shoulder's tops
+    // (least squares), carried on to the columns beside it. lineY is that line's height, in rows above the hem.
+    p.lineY = new Float32Array(cols);
+    const fits = sh.map(list => {
+      const tops = new Map(); list.forEach(c => { if(!tops.has(c.q) || c.r < tops.get(c.q)) tops.set(c.q, c.r); });
+      const pts = [...tops].map(([q, r]) => [q + .5, rows - r]); if(!pts.length) return null;
+      const n = pts.length, mx = pts.reduce((a, x) => a + x[0], 0) / n, my = pts.reduce((a, x) => a + x[1], 0) / n;
+      let sxx = 0, sxy = 0; pts.forEach(([x, y]) => { sxx += (x - mx) ** 2; sxy += (x - mx) * (y - my); });
+      const b = sxx > 1e-9 ? sxy / sxx : 0;
+      return {lo:pts[0][0], hi:pts[0][0], a:my - b * mx, b, pts, at(x){ return this.a + this.b * gsClamp(x, this.lo, this.hi); }};
+    }).filter(Boolean);
+    fits.forEach(f => { f.lo = Math.min(...f.pts.map(x => x[0])); f.hi = Math.max(...f.pts.map(x => x[0])); });
+    for(let q = 0; q < cols; q++){
+      let best = null, bd = 1e9; fits.forEach(f => { const d = q + .5 < f.lo ? f.lo - q - .5 : q + .5 > f.hi ? q + .5 - f.hi : 0; if(d < bd){ bd = d; best = f; } });
+      p.lineY[q] = best ? best.at(q + .5) : rows - col[q];
+    }
   });
   if(front && back) back.hs = gsClamp(front.rows / back.rows, 0.6, 1.6);
   if(front) front.hs = 1;
@@ -181,21 +214,24 @@ function buildAssembly(THREE, board, layout, opts){
     const w = k => (p.refR[k] - p.refL[k]) * sw; return gsLerp(w(j0), w(j1), t);
   };
   function computeBody(p){
-    const other = p === front ? back : front, A = R('A'), B = R('B'), rE = R('E-body'), rF = R('F-body');
-    for(let j = 0; j <= p.rows; j++){
-      const h = heightOf(p, j), wref = (p.refR[j] - p.refL[j]), Pm = (widthAt(p, h) + widthAt(other, h)) || 1;
+    const other = p === front ? back : front, A = R('A'), B = R('B'), rE = R('E-body'), rF = R('F-body'), cs = p.cols;
+    const tshH = q => (p.rows - p.shTop[q]) * rh * p.hs, lnH = q => p.lineY[gsClamp(q, 0, cs - 1)] * rh * p.hs;
+    for(let jj = 0; jj < p.H1; jj++){
+      const j = p.ys[jj], h = heightOf(p, j), wref = (p.refR[j] - p.refL[j]), Pm = (widthAt(p, h) + widthAt(other, h)) || 1;
       const fE = crossSection(Pm, rE), fF = rE === rF ? fE : crossSection(Pm, rF);
-      for(let i = 0; i <= p.cols; i++){
-        const u = (i - p.refL[j]) / (wref || 1), s = p === front ? 0.5 * u : 0.5 + 0.5 * u;
+      for(let ii = 0; ii < p.W1; ii++){
+        const i = p.xs[ii], u = (i - p.refL[j]) / (wref || 1), s = p === front ? 0.5 * u : 0.5 + 0.5 * u;
         const ss = gsClamp(s, 0, 1), a = fE(ss), b = fF === fE ? a : fF(ss), wF = ss <= .5 ? gsSmooth(ss / .5) : 1 - gsSmooth((ss - .5) / .5);
         let x = gsLerp(a.x, b.x, wF), z = gsLerp(a.z, b.z, wF);
-        // flatten towards a ridge near the shoulder: front and back meet there, so their depth goes to zero
-        const col = gsClamp(Math.round(i - .5), 0, p.cols - 1), hb = (p.rows - p.shTop[col]) * rh * p.hs - h;
+        // Shoulder: the stepped top edge is brought down (or up) onto the smooth seam line; the shift fades out over
+        // about 8 cm, and nothing may stand above the line. Front and back meet along it, so their depth goes to zero.
+        const col = gsClamp(Math.round(i - .5), 0, cs - 1), tsh = tshH(col), dep = tsh - h;
+        const lnv = (lnH(i - 1) + lnH(i)) / 2, hh = Math.min(h - (tsh - lnH(col)) * (dep <= 0 ? 1 : 1 - gsSmooth(dep / 8)), lnv), hb = lnv - hh;
         const xf = p === front ? u : 1 - u, rs = gsLerp(A, B, gsSmooth((xf - .3) / .4));
         const tau = hb <= 0 ? 0 : gsTaper(hb / gsLerp(4, 9, rs), rs);
         const flatX = ss <= .5 ? -Pm / 4 + ss * Pm : Pm / 4 - (ss - .5) * Pm;
         x = tau * x + (1 - tau) * flatX; z = tau * z;
-        const k = 3 * (j * p.W1 + i); p.base[k] = x; p.base[k + 1] = h; p.base[k + 2] = z;
+        const k = 3 * (jj * p.W1 + ii); p.base[k] = x; p.base[k + 1] = hh; p.base[k + 2] = z;
       }
     }
   }
@@ -210,52 +246,67 @@ function buildAssembly(THREE, board, layout, opts){
       p.vl.push(lo); p.vr.push(hi);
     }
   });
-  // which anchor of a sleeve's own cap half each vertex row ends on (static)
+  // How far along its cap half (0 at the underarm, 1 at the dome's middle) each vertex row's end lies, by the
+  // length of the cap's side up to that row, so rows spread evenly along the armhole and never pile onto one point.
   sleeves.forEach(p => {
     if(!p.hanging) return;
-    const nearest = (pr, q, j) => { let best = 0, bd = 1e9; pr.A.a.forEach((x, k) => { const d = (x.qa - q) ** 2 + (x.ja - j) ** 2; if(d < bd){ bd = d; best = k; } }); return pr.A.a[best].f; };
-    p.fL = []; p.fR = []; p.jtop = pieceEdges(p.v, 'sleeve').cap.reduce((m, c) => Math.min(m, c.r), 1e9);
-    for(let j = 0; j < p.jcs; j++){ p.fL.push(nearest(p.capL, p.vl[j], j)); p.fR.push(nearest(p.capR, p.vr[j], j)); }
+    const side = (pr, edge) => {
+      const out = [], jj0 = p.yi[p.jcs], jjT = p.yi[p.jtop]; let cum = 0;
+      for(let jj = jj0; jj >= jjT; jj--){
+        if(jj < jj0) cum += Math.hypot((edge[p.ys[jj]] - edge[p.ys[jj + 1]]) * sw, (p.ys[jj + 1] - p.ys[jj]) * rh);
+        out[jj] = cum;
+      }
+      const tot = Math.max(1e-6, cum), fTop = gsClamp(tot / Math.max(1e-6, pr.A.len), 0.5, 0.95);
+      return out.map(c => c / tot * fTop);
+    };
+    p.fL = side(p.capL, p.vl); p.fR = side(p.capR, p.vr);
   });
+  // The tube part is the same for every body shape, so it is kept (relative to its top ring's centre) until the
+  // sleeve's own roundness changes; only the caps follow the body as it moves.
   function computeSleeve(p){
-    const rs = R(p.underKey), rc = R(p.capKey), rows = p.rows, jcs = p.jcs, n = p.sgn || -1, left = p.arm === 'left';
+    const rs = R(p.underKey), rc = R(p.capKey), jcs = p.jcs, n = p.sgn || -1, left = p.arm === 'left', W1 = p.W1, ys = p.ys;
     const width = j => Math.max(0.05, (p.vr[j] - p.vl[j]) * sw);
-    const j0 = p.hanging ? jcs : 0;
-    // centreline of the ring rows: starts at the underarm (hanging) or at the origin (a lone tube)
-    const cl = [], ex = [];
-    let c = [0, 0, 0];
+    const jj0 = p.hanging ? p.yi[jcs] : 0;
+    let c0 = [0, 0, 0];
     if(p.hanging){
       const U = [0, 1, 2].map(k => (chainAt(p.capL.B, 0)[k] + chainAt(p.capR.B, 0)[k]) / 2), W0 = crossSection(width(jcs), rs).W;
-      c = [U[0] + n * W0 / 2, U[1], U[2]];
+      c0 = [U[0] + n * W0 / 2, U[1], U[2]];
     }
-    for(let j = j0; j <= rows; j++){
-      const d = (j - j0) * rh, beta = p.hanging ? ASM_ARM_ANGLE * gsSmooth(d / 8) : 0;
-      cl[j] = c.slice(); ex[j] = [n * Math.cos(beta), Math.sin(beta), 0];
-      const bm = p.hanging ? ASM_ARM_ANGLE * gsSmooth((d + rh / 2) / 8) : 0;
-      c = [c[0] + n * Math.sin(bm) * rh, c[1] - Math.cos(bm) * rh, c[2]];
-    }
-    // below the cap the tube eases out to the sleeve's full width over about 5 cm, so the bind-off ledge at the
-    // underarm doesn't become a cliff in the cloth
-    const ringP = j => p.hanging ? gsLerp(width(jcs), width(j), gsSmooth((j - jcs) / 14)) : width(j);
-    for(let j = j0; j <= rows; j++){
-      const f = crossSection(ringP(j), rs), span = Math.max(1e-6, p.vr[j] - p.vl[j]);
-      for(let i = 0; i <= p.cols; i++){
-        const u = gsClamp((i - p.vl[j]) / span, 0, 1), q = f(left ? u : 1 - u), k = 3 * (j * p.W1 + i);
-        p.base[k] = cl[j][0] + ex[j][0] * q.x; p.base[k + 1] = cl[j][1] + ex[j][1] * q.x; p.base[k + 2] = cl[j][2] + q.z;
+    if(!p.ringRel || p.ringRel.rs !== rs){
+      // centreline of the ring rows (relative to the first ring's centre)
+      const cl = [], ex = []; let c = [0, 0, 0];
+      for(let jj = jj0; jj < p.H1; jj++){
+        const d = (ys[jj] - ys[jj0]) * rh, beta = p.hanging ? ASM_ARM_ANGLE * gsSmooth(d / 8) : 0;
+        cl[jj] = c.slice(); ex[jj] = [n * Math.cos(beta), Math.sin(beta), 0];
+        if(jj + 1 < p.H1){ const dl = (ys[jj + 1] - ys[jj]) * rh, bm = p.hanging ? ASM_ARM_ANGLE * gsSmooth((d + dl / 2) / 8) : 0; c = [c[0] + n * Math.sin(bm) * dl, c[1] - Math.cos(bm) * dl, c[2]]; }
       }
+      // below the cap the tube eases out to the sleeve's full width over about 5 cm, so the bind-off ledge at the
+      // underarm doesn't become a cliff in the cloth
+      const ringP = j => p.hanging ? gsLerp(width(jcs), width(j), gsSmooth((j - jcs) / 14)) : width(j), rel = new Float32Array((p.H1 - jj0) * W1 * 3);
+      for(let jj = jj0; jj < p.H1; jj++){
+        const j = ys[jj], f = crossSection(ringP(j), rs), span = Math.max(1e-6, p.vr[j] - p.vl[j]);
+        for(let ii = 0; ii < W1; ii++){
+          const u = gsClamp((p.xs[ii] - p.vl[j]) / span, 0, 1), q = f(left ? u : 1 - u), k = 3 * ((jj - jj0) * W1 + ii);
+          rel[k] = cl[jj][0] + ex[jj][0] * q.x; rel[k + 1] = cl[jj][1] + ex[jj][1] * q.x; rel[k + 2] = cl[jj][2] + q.z;
+        }
+      }
+      p.ringRel = {rs, rel};
     }
+    const rel = p.ringRel.rel, o = 3 * jj0 * W1;
+    for(let k = 0; k < rel.length; k += 3){ p.base[o + k] = rel[k] + c0[0]; p.base[o + k + 1] = rel[k + 1] + c0[1]; p.base[o + k + 2] = rel[k + 2] + c0[2]; }
     if(!p.hanging) return;
     // cap rows: an arc of the same section, from the armhole point at the row's left end to the one at its right end
-    for(let j = 0; j < jcs; j++){
+    for(let jj = 0; jj < jj0; jj++){
+      const j = ys[jj];
       if(j === p.jtop){   // the dome's top edge runs along the loop itself: back arm point, shoulder point, front arm point
         const span = Math.max(1e-6, p.vr[j] - p.vl[j]);
-        for(let i = 0; i <= p.cols; i++){
-          const u = gsClamp((i - p.vl[j]) / span, 0, 1), q = u < .5 ? chainAt(p.capL.B, gsLerp(p.fL[j], 1, u / .5)) : chainAt(p.capR.B, gsLerp(1, p.fR[j], (u - .5) / .5)), k = 3 * (j * p.W1 + i);
+        for(let ii = 0; ii < W1; ii++){
+          const u = gsClamp((p.xs[ii] - p.vl[j]) / span, 0, 1), q = u < .5 ? chainAt(p.capL.B, gsLerp(p.fL[jj], 1, u / .5)) : chainAt(p.capR.B, gsLerp(1, p.fR[jj], (u - .5) / .5)), k = 3 * (jj * W1 + ii);
           p.base[k] = q[0]; p.base[k + 1] = q[1]; p.base[k + 2] = q[2];
         }
         continue;
       }
-      const PL = chainAt(p.capL.B, p.fL[j]), PR = chainAt(p.capR.B, p.fR[j]);
+      const PL = chainAt(p.capL.B, p.fL[jj]), PR = chainAt(p.capR.B, p.fR[jj]);
       // the arc's own length is the row's width; the rest of a full ring would be about the chord between its ends
       const w = width(j), chord = Math.hypot(PR[0] - PL[0], PR[1] - PL[1], PR[2] - PL[2]), P0 = w + chord;
       const rr = gsLerp(rs, rc, 1 - j / Math.max(1, jcs)), fr = crossSection(P0, rr);
@@ -269,10 +320,17 @@ function buildAssembly(THREE, board, layout, opts){
       const dot = n * ez[0]; let e1 = [n - dot * ez[0], -dot * ez[1], -dot * ez[2]]; const l1 = Math.hypot(...e1) || 1; e1 = e1.map(x => x / l1);
       const zs = Math.abs(dz) > 1e-3 ? gsLerp(1, gsClamp(cl2 / Math.abs(dz), 0.3, 3), wg) : 1;
       const M = [(PL[0] + PR[0]) / 2, (PL[1] + PR[1]) / 2, (PL[2] + PR[2]) / 2], xm = (A.x + B.x) / 2, zm = (A.z + B.z) / 2, span = Math.max(1e-6, p.vr[j] - p.vl[j]);
-      for(let i = 0; i <= p.cols; i++){
-        const u = gsClamp((i - p.vl[j]) / span, 0, 1), s = left ? 0.5 + (u - .5) * 2 * delta : 0.5 - (u - .5) * 2 * delta, q = fr(s), k = 3 * (j * p.W1 + i);
+      for(let ii = 0; ii < W1; ii++){
+        const u = gsClamp((p.xs[ii] - p.vl[j]) / span, 0, 1), s = left ? 0.5 + (u - .5) * 2 * delta : 0.5 - (u - .5) * 2 * delta, q = fr(s), k = 3 * (jj * W1 + ii);
         for(let m = 0; m < 3; m++) p.base[k + m] = M[m] + (q.x - xm) * flare * e1[m] + (q.z - zm) * zs * ez[m];
       }
+    }
+    // the cap and the eased ring below it are smoothed up and down the rows (the edges are pulled back onto their
+    // seams afterwards), so there are no creases or dark stripes where cap meets sleeve
+    const lo = p.yi[p.jtop] + 1, hi = Math.min(p.H1 - 2, jj0 + 8), tmp = new Float32Array(W1 * 3);
+    for(let pass = 0; pass < 6; pass++) for(let jj = lo; jj <= hi; jj++) for(let ii = 0; ii < W1; ii++){
+      const k = 3 * (jj * W1 + ii), kp = k - 3 * W1, kn = k + 3 * W1;
+      for(let m = 0; m < 3; m++) p.base[k + m] = 0.5 * p.base[k + m] + 0.25 * (p.base[kp + m] + p.base[kn + m]);
     }
   }
 
@@ -291,23 +349,28 @@ function buildAssembly(THREE, board, layout, opts){
   // tighten what the spreading leaves over. Positions are read from, and written to, arr(piece).
   const arrOf = p => p.role === 'body' ? p.garm : p.base;
   function relax(pieceList, jobs, K, passes){
-    for(let pass = 0, worst = 1; pass < passes && worst > 0.04; pass++){   // stop once the edges are within 0.4 mm of each other
-      worst = 0;
-      const acc = new Map();
-      pieceList.forEach(p => acc.set(p, {num:new Float32Array(p.n * 3), den:new Float32Array(p.n), tap:new Float32Array(p.n)}));
+    for(let pass = 0; pass < passes; pass++){
+      // first see how far apart the edges still are; stop once they are within 1 mm
+      const moves = []; let worst = 0;
       jobs.forEach(([A, B, wt, ma, mb]) => {
         placeChain(A, arrOf(A.piece)); placeChain(B, arrOf(B.piece));
         [[A, B, ma], [B, A, mb]].forEach(([me, you, mv]) => { if(!mv) return; me.a.forEach((x, k) => {
-          const y = chainAt(you, x.f), m = me.pos[k], wf = wt(x.f), d = [0, 1, 2].map(c => (y[c] - m[c]) * mv * wf);
-          worst = Math.max(worst, Math.hypot(...d) / mv);
-          const p = me.piece, ac = acc.get(p);
-          for(let j = Math.max(0, Math.floor(x.ja) - K); j <= Math.min(p.rows, Math.ceil(x.ja) + K); j++) for(let i = Math.max(0, Math.floor(x.qa) - K); i <= Math.min(p.cols, Math.ceil(x.qa) + K); i++){
-            const dist = Math.hypot(i - x.qa, j - x.ja); if(dist >= K) continue;
-            const t = 1 - dist / K, dd = Math.max(0, dist - 0.45), w = t * t / (dd * dd + 0.01), vi = j * p.W1 + i;   // anchors sit mid-edge, 0.5 from their vertices
-            for(let c = 0; c < 3; c++) ac.num[3 * vi + c] += w * d[c];
-            ac.den[vi] += w; if(t > ac.tap[vi]) ac.tap[vi] = t;
-          }
+          const y = chainAt(you, x.f), m = me.pos[k], wf = wt(x.f), d = [(y[0] - m[0]) * mv * wf, (y[1] - m[1]) * mv * wf, (y[2] - m[2]) * mv * wf];
+          worst = Math.max(worst, Math.hypot(...d) / mv); moves.push([me.piece, x, d]);
         }); });
+      });
+      if(worst <= 0.1) break;
+      const acc = new Map();
+      pieceList.forEach(p => { const b = p.acc || (p.acc = {num:new Float32Array(p.n * 3), den:new Float32Array(p.n), tap:new Float32Array(p.n)}); b.num.fill(0); b.den.fill(0); b.tap.fill(0); acc.set(p, b); });
+      moves.forEach(([p, x, d]) => {
+        const ac = acc.get(p), ii0 = p.xi[Math.max(0, Math.floor(x.qa - K))], ii1 = Math.min(p.W1 - 1, p.xi[Math.min(p.cols, Math.ceil(x.qa + K))] + 1);
+        const jj0 = p.yi[Math.max(0, Math.floor(x.ja - K))], jj1 = Math.min(p.H1 - 1, p.yi[Math.min(p.rows, Math.ceil(x.ja + K))] + 1);
+        for(let jj = jj0; jj <= jj1; jj++) for(let ii = ii0; ii <= ii1; ii++){
+          const ex = p.xs[ii] - x.qa, ey = p.ys[jj] - x.ja, dist = Math.sqrt(ex * ex + ey * ey); if(dist >= K) continue;
+          const t = 1 - dist / K, dd = Math.max(0, dist - 0.45), w = t * t / (dd * dd + 0.01), vi = jj * p.W1 + ii;   // anchors sit mid-edge, 0.5 from their vertices
+          ac.num[3 * vi] += w * d[0]; ac.num[3 * vi + 1] += w * d[1]; ac.num[3 * vi + 2] += w * d[2];
+          ac.den[vi] += w; if(t > ac.tap[vi]) ac.tap[vi] = t;
+        }
       });
       acc.forEach((ac, p) => { const arr = arrOf(p); for(let vi = 0; vi < p.n; vi++) if(ac.den[vi] > 0){ const f = gsClamp(ac.tap[vi] * 1.2, 0, 1) / ac.den[vi]; for(let c = 0; c < 3; c++) arr[3 * vi + c] += ac.num[3 * vi + c] * f; } });
     }
@@ -320,7 +383,7 @@ function buildAssembly(THREE, board, layout, opts){
     // the bottom of each armhole is closed up: front and back arm edges meet at the underarm and part gradually,
     // so the sleeve's tube has one point to start from
     ['C', 'D'].forEach(key => { const s = part(key); if(s && s.pairs.length === 2) jobs.push([s.pairs[0].B, s.pairs[1].B, f => 1 - gsSmooth(f / 0.3), .5, .5]); });
-    relax([front, back], jobs, ASM_SNAP_K, 4);
+    relax([front, back], jobs, ASM_SNAP_K, 8);
     S.forEach(s => s.pairs.forEach(({A, B}) => { [A, B].forEach(c => { if(c.piece === front || c.piece === back) placeChain(c, c.piece.garm); }); }));
   }
   // a sleeve's cap edge goes onto the armhole it is sewn to (the body stays put); its underarm edges meet
@@ -429,9 +492,9 @@ function buildAssembly(THREE, board, layout, opts){
     group.updateMatrixWorld(true); return new V3(m.p[0] + off[0], m.p[1] + off[1], m.p[2] + off[2]).applyMatrix4(group.matrixWorld);
   }
   function rowMean(p, ja){
-    const j = gsClamp(Math.round(ja), 0, p.rows), o = [0, 0, 0]; let n = 0;
-    for(let k = 0; k < p.n; k++) if(Math.round(p.jf[k]) === j){ for(let c = 0; c < 3; c++) o[c] += p.garm[3 * k + c]; n++; }
-    return n ? o.map(x => x / n) : o;
+    const jj = p.yi[gsClamp(Math.round(ja), 0, p.rows)], o = [0, 0, 0];
+    for(let ii = 0; ii < p.W1; ii++) for(let c = 0; c < 3; c++) o[c] += p.garm[3 * (jj * p.W1 + ii) + c];
+    return o.map(x => x / p.W1);
   }
   function seamNormal(key){
     const m = mid(key); if(!m) return new V3(0, 0, 1);
