@@ -1,7 +1,7 @@
 // Reads a written sweater pattern into steps per piece. Nothing is guessed: a clause no rule
 // matches in full becomes a `gap` step plus a question. To teach it a new sentence, add a
 // matcher to RULES.
-if (typeof module !== 'undefined') Object.assign(globalThis, require('./glossary.js'));
+if (typeof module !== 'undefined') Object.assign(globalThis, require('./glossary.js'), require('./shape.js'));
 
 const readPattern = (() => {
   // ---------- words ----------
@@ -11,7 +11,8 @@ const readPattern = (() => {
   const RIB = '(?:k\\d+,? ?p\\d+ )?rib(?:bing)?';
   const FAB = `(?:${RIB}|garter(?: stitch| st)?|stockinette(?: stitch| st)?|stocking[- ]stitch|st st|straight|even)`;
   const BO = '(?:bind off|cast off|bo)';
-  const WORDS = { once: 1, twice: 2, two: 2, four: 4, six: 6 };
+  const WORDS = { once: 1, twice: 2, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
+  const WORD = Object.keys(WORDS).join('|');
   const num = s => (s === '–' ? 0 : WORDS[s] ?? Number(s));
   const rx = s => new RegExp(`^${s}$`);
   const toCm = (n, unit) => (unit === 'cm' ? n : n * 2.54);
@@ -67,20 +68,59 @@ const readPattern = (() => {
   const often = e => (e === 1 ? 'every row' : e === 2 ? 'every other row' : `every ${e} rows`);
 
   function shapeStep(st, delta, where, every, times) {
-    if (!times) return skip;
+    if (!times || !delta) return skip;
     const spot = where === 'neck' ? 'at the neck edge' : 'at both edges';
+    const n = Math.abs(delta);
     return {
       steps: [{ op: 'shape', delta, every, times, where }],
-      plain: `${delta < 0 ? 'Lose' : 'Gain'} 1 stitch ${spot} ${often(every)}, ${times} ${times === 1 ? 'time' : 'times'}.`,
+      plain: `${delta < 0 ? 'Lose' : 'Gain'} ${n} ${n === 1 ? 'stitch' : 'stitches'} ${spot} ${often(every)}, ${times} ${times === 1 ? 'time' : 'times'}.`,
+    };
+  }
+
+  // Cuts worked at one side of a split neck: "at each neck edge, bind off 3 sts once, then
+  // 2 sts twice". The other side is mirrored, so neck cuts are `shape` steps and shoulder
+  // cuts (at the armhole edge) are one bind-off row for each side each time.
+  const EDGE = /(?:^| )(?:at|from) (?:the |each )?(neck|armhole|shoulder|side)(?: \(?(?:front|shaped)\)?)? edges?\b,?/;
+  function edgeCuts(c, st) {
+    if (!st.steps.some(s => s.op === 'neck')) return null;
+    const said = c.match(EDGE);
+    const rest = c.replace(EDGE, ' ').replace(/\s+/g, ' ').trim();
+    if (said) st.edge = said[1] === 'neck' ? 'neck' : 'armhole';
+    if (!rest) return said ? { steps: [], keepEdge: true, plain: `The next part is worked at the ${said[1]} edge of each side.` } : null;
+    const last = st.steps[st.steps.length - 1];
+    const carrying = last.op === 'neck' || (last.op === 'shape' && last.where === 'neck');
+    const m = rest.match(rx(`(?:(${BO}|dec|decrease) )?(\\d+|–) sts?(?: (?:at )?(?:the )?(?:beg|beginning) of)?(?: (.+))?`));
+    if (!m) return null;
+    const bound = m[1] !== 'dec' && m[1] !== 'decrease';
+    const when = (m[3] || '').replace(/^on (?=every|next)/, '');
+    let every = 2, times = null, t;
+    if ((t = when.match(rx(`(\\d+|–|${WORD})(?: times?)?`)))) times = num(t[1]);
+    else if (/^(?:(?:on )?(?:the )?next (?:rs |alt |alternate )?row)?$/.test(when)) times = when || said ? 1 : null;
+    else if ((t = when.match(rx(`(?:on )?(?:the )?next (\\d+|–|${WORD}) (?:rs|alt|alternate) rows`)))) times = num(t[1]);
+    else if ((t = when.match(rx(`every (?:(?:following|foll) )?${FREQ} (\\d+|–|${WORD})(?: times?)?`)))) {
+      every = everyOf(t[1]);
+      times = num(t[2]);
+    }
+    if (times === null) return null;
+    const sts = num(m[2]);
+    let where = said ? st.edge : st.edge || (carrying && m[3] ? 'neck' : null);
+    // With no edge named, "beg of next 3 RS rows" after a split is the shoulder.
+    if (!said && !st.edge && bound && /next \S+ (?:rs|alt|alternate) rows/.test(when)) where = 'armhole';
+    if (!where) return null;
+    if (!sts || !times) return skip;
+    if (where === 'neck') return { ...shapeStep(st, -sts, 'neck', every, times), keepEdge: true };
+    return {
+      steps: [{ op: 'edgeBindOff', sts, rows: 2 * times }], keepEdge: true,
+      plain: `On each side, bind off ${sts} stitches at the shoulder edge, ${times} ${times === 1 ? 'time' : 'times'}.`,
     };
   }
 
   function shaping(c, st) {
-    const m = c.match(rx('(dec|decrease|inc|increase) (?:1 st )?(?:at )?(?:the )?(each end|both ends|each neck edge|neck edge) (.+)'));
+    const m = c.match(rx('(dec|decrease|inc|increase) (?:(\\d+|–) sts? )?(?:at )?(?:the )?(each end|both ends|each neck edge|neck edge) (.+)'));
     if (!m) return null;
-    const delta = m[1][0] === 'd' ? -1 : 1;
-    const where = m[2].includes('neck') ? 'neck' : 'ends';
-    let when = m[3].replace(/^(?:(?:of|on) )?(?:the )?/, '');
+    const delta = (m[1][0] === 'd' ? -1 : 1) * (m[2] ? num(m[2]) : 1);
+    const where = m[3].includes('neck') ? 'neck' : 'ends';
+    let when = m[4].replace(/^(?:(?:of|on) )?(?:the )?/, '');
     const andNext = /^next and /.test(when);
     when = when.replace(/^next and /, '');
     let s;
@@ -108,6 +148,15 @@ const readPattern = (() => {
     const m = c.match(rx(`(?:and )?(?:on )?every (?:(?:following|foll) )?${FREQ} (\\d+|–|once|twice)(?: times?)?`));
     if (!m || !last || last.op !== 'shape') return null;
     return shapeStep(st, last.delta, last.where, everyOf(m[1]), num(m[2]));
+  }
+
+  // "until Front matches Back": stop where the Back's last length stops.
+  function matchBack(c, st) {
+    const m = c.match(rx(`(?:(?:work|continue|cont|knit) )?(?:(?:in )?(?:${FAB}|patt|pattern) )*until (?:the )?(?:piece|work|front|it|armhole) (?:measures (?:the )?same (?:length |height )?as|matches) (?:the )?back(?: (?:to (?:the )?(?:start of )?(?:the )?shoulders?(?: shaping)?|length))?`));
+    const len = st.back && [...st.back].reverse().find(s => s.op === 'length');
+    if (!m || !len) return null;
+    const { line, ...step } = len;
+    return { steps: [step], plain: 'Keep knitting until it is as long as the Back.' };
   }
 
   function measures(c) {
@@ -157,7 +206,7 @@ const readPattern = (() => {
     return ok ? { steps: [], plain: null } : null;
   }
 
-  const RULES = [castOn, mark, neck, edgeBindOff, bindOffAll, shaping, followOn, measures, forLength, forRows, neutral];
+  const RULES = [castOn, mark, neck, edgeCuts, edgeBindOff, bindOffAll, shaping, followOn, matchBack, measures, forLength, forRows, neutral];
 
   // "Work as for Back until …" copies the Back's steps up to that point.
   function asForBack(c, st) {
@@ -287,6 +336,8 @@ const readPattern = (() => {
     ',?\\s*\\b[Tt]hen\\b,?\\s+',
     ',\\s*(?:and\\s+)?(?=(?:bind|cast|dec|decrease|inc|increase|work|continue|cont|change|place|shape)\\b)',
     '\\s+and\\s+(?=(?:bind off|cast off|dec|inc|work even|work straight|join)\\b)',
+    // "3 sts once, 2 sts twice": the verb isn't repeated.
+    '(?:,\\s*(?:and\\s+)?|\\s+and\\s+)(?=\\d+(?:\\s*\\([^)]*\\))?\\s*sts? (?:once|twice|\\d+ times?|every|on |at ))',
   ].join('|'), 'g');
 
   function clauses(parts) {
@@ -325,7 +376,7 @@ const readPattern = (() => {
   // ---------- one piece ----------
   function readPiece(name, parts, st) {
     const questions = [];
-    Object.assign(st, { steps: [], count: null });
+    Object.assign(st, { steps: [], count: null, edge: null });
     const ask = (line, kind, text, suggest = null) => {
       const q = { id: `${name}-${line}-${questions.length}`, piece: name, line, ask: text, suggest, kind };
       questions.push(q);
@@ -364,6 +415,7 @@ const readPattern = (() => {
         st.say(line, plainLine(raw));
         continue;
       }
+      if (!found.keepEdge) st.edge = null;
       if (found.copy) for (const s of found.copy) { st.steps.push(s); track(s); }
       for (const s of found.steps) {
         if (s.op === 'bindOffAll') check(found.stated ?? null, line);
@@ -375,6 +427,30 @@ const readPattern = (() => {
       st.say(line, found.plain || sentence(raw));
     }
     return { steps: st.steps, questions };
+  }
+
+  // A Front that ends in something unread has no height of its own, so it takes the Back's.
+  function carryOn(front, back, st) {
+    const gapAt = front.map(s => s.op).lastIndexOf('gap');
+    const lenAt = back.map(s => s.op).lastIndexOf('length');
+    if (gapAt < 0 || lenAt < 0 || front.slice(gapAt).some(s => s.op === 'length')) return;
+    const { line } = front[gapAt];
+    const end = front[front.length - 1].op === 'bindOffAll' ? front.pop() : { op: 'bindOffAll', line };
+    front.push(...back.slice(lenAt).filter(s => s.op !== 'bindOffAll').map(s => ({ ...s, line })), end);
+    st.assume('Front', line, "Couldn't read how this ends, so it carries straight on to the height of the Back.");
+  }
+
+  // Steps the shaper can't carry out (more decreases than stitches, say) are questions too.
+  function impossible(pieces, gauge, source, questions) {
+    for (const p of pieces) {
+      for (const { line, text } of shapePiece(p.steps, gauge).problems) {
+        if (questions.some(q => q.piece === p.name && q.line === line)) continue;
+        questions.push({
+          id: `${p.name}-${line}-shape`, piece: p.name, line, suggest: null, kind: 'line',
+          ask: `${text} The line reads “${(source[line - 1] || '').trim()}”. What should happen here?`,
+        });
+      }
+    }
   }
 
   // ---------- what kind of sweater ----------
@@ -430,6 +506,7 @@ const readPattern = (() => {
         if (!parts.length) continue;
         const r = readPiece(name, parts, st);
         if (name === 'Back') st.back = r.steps;
+        if (name === 'Front' && st.back) carryOn(r.steps, st.back, st);
         pieces.push({ name, kind: name.toLowerCase(), count: name === 'Sleeve' ? 2 : 1, steps: r.steps });
         questions.push(...r.questions);
       }
@@ -443,6 +520,7 @@ const readPattern = (() => {
         : `This looks like ${KINDS[construction]}. ${SO_FAR}`;
     if (refusal) { pieces.length = 0; questions.length = 0; assumptions.length = 0; }
     else {
+      if (typeof shapePiece === 'function') impossible(pieces, gauge, source, questions);
       if (!gauge) questions.unshift({ id: 'gauge', piece: null, line: null, ask: 'What gauge does the pattern give?', suggest: null, kind: 'number' });
       st.assume('Sleeve', pieces[2].steps[0].line, 'Sleeves: knit two, right one mirrored');
     }

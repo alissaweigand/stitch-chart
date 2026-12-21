@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { readPattern, plainLine, GLOSSARY } = require('../js/pattern/read.js');
+const { shapePiece } = require('../js/pattern/shape.js');
 
 const load = name => fs.readFileSync(path.join(__dirname, 'fixtures', 'patterns', name), 'utf8');
 const piece = (p, name) => p.pieces.find(x => x.name === name);
@@ -150,7 +151,7 @@ test('unknown becomes a question', () => {
 
 test('never guesses a half-read sentence', () => {
   for (const s of ['Dec 1 st each end every RS row 4 times and at the same time shape neck.',
-    'Dec 2 sts each end every row 3 times.', 'Work even until piece measures 38.', 'Continue shaping as established.',
+    'Dec 2 sts each end every row until it looks right.', 'Work even until piece measures 38.', 'Continue shaping as established.',
     'Cast on … sts.']) {
     assert.ok(ops(backOf(mini(`Cast on 100 sts. ${s} Bind off.`))).includes('gap'), s);
   }
@@ -218,4 +219,70 @@ test('plain lines read as sentences', () => {
   const p = readPattern(load('crew.txt'), { size: 1 });
   assert.match(p.lines[5].plain, /Change to stockinette\. Keep/);
   assert.match(p.lines[10].plain, /Work each side separately\./);
+});
+
+const heights = (p, size = p.gauge) => Object.fromEntries(p.pieces.map(x => [x.name, shapePiece(x.steps, size).rows]));
+const neckShapes = text => bare(backOf(mini(`Cast on 100 sts. Bind off centre 20 sts. Work each side separately. ${text} Bind off.`))).filter(s => s.op === 'shape');
+const cut = (delta, times, every = 2, where = 'neck') => ({ op: 'shape', delta, every, times, where });
+
+test('neck-edge bind-offs and multi-stitch decreases are steps, not questions', () => {
+  const want = [cut(-3, 1), cut(-2, 2), cut(-1, 3)];
+  for (const text of [
+    'At each neck edge, bind off 3 sts once, then 2 sts twice, then dec 1 st every RS row 3 times.',
+    'Bind off 3 sts at neck edge once, then 2 sts twice, then dec 1 st at neck edge every RS row 3 times.',
+    'At each neck edge cast off 3 sts once, 2 sts twice, then dec 1 st on every RS row 3 times.',
+    'At neck edge, bind off 3 sts on next RS row, then 2 sts every other row twice, then 1 st every RS row 3 times.',
+  ]) {
+    assert.deepEqual(neckShapes(text), want, text);
+    assert.deepEqual(readPattern(mini(`Cast on 100 sts. Bind off centre 20 sts. ${text} Bind off.`)).questions, [], text);
+  }
+  assert.deepEqual(neckShapes('Dec 2 sts each end every row 3 times.'), [cut(-2, 3, 1, 'ends')]);
+});
+
+test('shoulder bind-offs', () => {
+  const unsplit = bare(backOf(mini('Cast on 60 sts. Shape shoulders: cast off 8 sts at beg of next 6 rows. Bind off.')));
+  assert.deepEqual(unsplit.find(s => s.op === 'edgeBindOff'), { op: 'edgeBindOff', sts: 8, rows: 6 });
+  // Each side of a split neck is worked alone, so "3 times" is 6 rows across the piece.
+  for (const text of ['At each armhole edge, bind off 8 sts every RS row 3 times.', 'Bind off 8 sts at beg of next 3 RS rows.',
+    'Cast off 8 sts at armhole edge 3 times.']) {
+    const steps = bare(backOf(mini(`Cast on 100 sts. Bind off centre 20 sts. ${text} Bind off.`)));
+    assert.deepEqual(steps.find(s => s.op === 'edgeBindOff'), { op: 'edgeBindOff', sts: 8, rows: 6 }, text);
+  }
+});
+
+test('front and back come out the same height', () => {
+  for (const name of ['crew.txt', 'messy.txt', 'vneck-uk-inches.txt']) {
+    for (const size of [0, 1]) {
+      const p = readPattern(load(name), { size });
+      const h = heights(p);
+      assert.equal(h.Front, h.Back, `${name} size ${size}`);
+      for (const x of p.pieces) assert.deepEqual(shapePiece(x.steps, p.gauge).problems, [], `${name} ${x.name}`);
+    }
+  }
+});
+
+test('a gap with no later length carries on to the Back height, and says so', () => {
+  const p = readPattern(load('messy.txt'), { size: 1 });
+  const front = piece(p, 'Front').steps;
+  assert.deepEqual(bare(front.slice(-3)).map(s => s.op), ['gap', 'length', 'bindOffAll']);
+  assert.ok(p.assumptions.some(a => a.piece === 'Front' && /straight.*Back/i.test(a.text)));
+  // The sleeve cap as written is only the two bind-offs, so it ends 8 narrower than its widest row.
+  const s = shapePiece(piece(p, 'Sleeve').steps, p.gauge);
+  assert.equal(s.cells.slice(0, s.cols).filter(c => c === '').length, 64);
+});
+
+test('"until it matches the back" is read', () => {
+  for (const s of ['Work even until piece measures same as Back to shoulder.', 'Continue straight until Front matches Back.']) {
+    const p = readPattern(mini('Cast on 100 sts. Work even until piece measures 40 cm. Bind off.').replace('Work as for Back.', `Cast on 100 sts. ${s} Bind off.`));
+    assert.deepEqual(p.questions, [], s);
+    assert.equal(piece(p, 'Front').steps.find(x => x.op === 'length').cm, 40, s);
+  }
+});
+
+test('shaping that cannot work becomes a question', () => {
+  const p = readPattern(mini('Cast on 10 sts. Dec 1 st each end every RS row 8 times. Bind off.'));
+  const q = p.questions.find(x => x.piece === 'Back');
+  assert.equal(q.kind, 'line');
+  assert.equal(q.line, 3);
+  assert.match(q.ask, /below 1 stitch/);
 });
