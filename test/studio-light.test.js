@@ -218,15 +218,17 @@ test('finish: the room is a little brighter, and white wool keeps its stitches',
 });
 
 // boxes of the desktop end view: bookshelves behind, and the sweater, table and mat in front
-const SHELVES = [0.1, 0.08, 0.3, 0.5], SHARP = { sweater: [0.45, 0.55, 0.55, 0.75], table: [0.3, 0.845, 0.4, 0.855], mat: [0.4, 0.92, 0.6, 0.98] };
+const SHELVES = [0.1, 0.08, 0.3, 0.5], SHARP = { sweater: [0.45, 0.55, 0.55, 0.75], mat: [0.4, 0.92, 0.6, 0.98] };
+// a strip of bare table just inside its far edge; how deep the table is follows the mat, so the edge is asked of the camera
+const tableStrip = () => { const e = (1 - new studio.THREE.Vector3(0, 0, -studio.layout.tableD / 2).project(studio.camera).y) / 2; return [0.3, e + 0.005, 0.4, e + 0.015]; };
 const drawn = (pg, how) => pg.evaluate(how => {
   studio.post.blur = how.blur !== false; studio.post.render();
-}, how).then(() => picture(pg)).then(() => pg.evaluate(([SHELVES, SHARP]) => {
+}, how).then(() => picture(pg)).then(() => pg.evaluate(tableStrip)).then(table => pg.evaluate(([SHELVES, SHARP]) => {
   const d = boxPixels(SHELVES), w = Math.round((SHELVES[2] - SHELVES[0]) * studioDebug.canvas.width);
   let edges = 0; for (let i = 0; i + 4 < d.length; i += 4) if ((i / 4 + 1) % w) edges += Math.abs(d[i] - d[i + 4]);
   const sharp = {}; for (const k in SHARP) sharp[k] = boxPixels(SHARP[k]).join();
   return { edges: edges / (d.length / 4), shelves: d.join(), sharp };
-}, [SHELVES, SHARP]));
+}, [SHELVES, Object.assign({ table }, SHARP)]));
 
 test('finish: a very light blur behind the piece only, at the end of the move', async () => {
   const pg = await studioPage();
@@ -234,7 +236,7 @@ test('finish: a very light blur behind the piece only, at the end of the move', 
   const on = await drawn(pg, {}), off = await drawn(pg, { blur: false });
   assert.ok(on.edges < off.edges * 0.95, `shelf edges ${on.edges.toFixed(2)} with blur, ${off.edges.toFixed(2)} without`);
   assert.ok(on.edges > off.edges * 0.5, 'very light: the books can still be told apart');
-  for (const k in SHARP) assert.ok(on.sharp[k] === off.sharp[k], `${k} stays sharp`);
+  for (const k in on.sharp) assert.ok(on.sharp[k] === off.sharp[k], `${k} stays sharp`);
   // a slow phone that drops the glow drops the blur with it
   await pg.evaluate(() => { studio.post.bloom = false; });
   const slow = await drawn(pg, {}), slowOff = await drawn(pg, { blur: false });
