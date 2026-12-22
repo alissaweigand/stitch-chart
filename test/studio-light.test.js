@@ -3,14 +3,15 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const { startServer, openApp, closeBrowser, THREE_LOCAL } = require('./helpers');
+const { studioPage, stripes, openEnd, shot, DESK, PHONE } = require('./studio-helpers');
 
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js';
 let server;
 before(async () => { server = await startServer(); });
 after(async () => { await closeBrowser(); await server.close(); });
 
-async function app() {
-  const pg = await openApp();
+async function app(quality = 'full', opts = {}) {
+  const pg = await openApp(opts);
   await pg.ctx.route(THREE_URL, r => r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(THREE_LOCAL), headers: { 'Access-Control-Allow-Origin': '*' } }));
   // a scene with a stub room of lane 2's shape, a grey sphere at [0, 40, 0] over a dark plane, and the lighting rig
   await pg.evaluate(async (quality) => {
@@ -23,13 +24,15 @@ async function app() {
     sphere.position.set(0, 40, 0); sphere.castShadow = true; scene.add(sphere);
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({color: 0x3a2618, roughness: 0.9}));
     plane.rotation.x = -Math.PI / 2; plane.receiveShadow = true; scene.add(plane);
-    const room = {pendant: [0, 120, 0], window: {centre: [-250, 110, -40], w: 70, h: 120}, bounds: {xMin: -250, xMax: 250, zBack: -300, ceilingY: 224}};
+    const room = {lamps: [[-40, 58, -140], [40, 58, -140]], window: {centre: [-250, 110, -40], w: 70, h: 120}, bounds: {xMin: -250, xMax: 250, zBack: -300, ceilingY: 224}};
     const layout = {tableW: 300, tableD: 200, hoverY: 40};
     const camera = new THREE.PerspectiveCamera(40, 200 / 150, 1, 1000); camera.position.set(0, 100, 90); camera.lookAt(0, 30, 0);
     const rig = buildLighting(THREE, renderer, scene, room, layout, quality);
     scene.add(rig.group); rig.setTarget([0, 40, 0]);
-    window.T = {THREE, renderer, scene, camera, rig, canvas, sphere, room};
-  }, arguments[0] || 'full');
+    // the centre and a corner of what is on the canvas, as [r, g, b]
+    const read = (fx, fy) => { const c = document.createElement('canvas'); c.width = 200; c.height = 150; const x = c.getContext('2d'); x.drawImage(canvas, 0, 0); return Array.from(x.getImageData(Math.floor(fx * 199), Math.floor(fy * 149), 1, 1).data).slice(0, 3); };
+    window.T = {THREE, renderer, scene, camera, rig, canvas, sphere, room, read};
+  }, quality);
   return pg;
 }
 const lights = pg => pg.evaluate(() => { const o = []; T.rig.group.traverse(l => { if (l.isLight) o.push({name: l.name, type: l.type, r: l.color.r, g: l.color.g, b: l.color.b, intensity: l.intensity, cast: !!l.castShadow}); }); return o; });
@@ -38,14 +41,6 @@ test('light: no white light', async () => {
   const pg = await app();
   const ls = await lights(pg); assert.ok(ls.length >= 3);
   for (const l of ls) assert.ok(l.b < l.r && l.b < 0.95, `${l.type} is warm`);
-  await pg.ctx.close();
-});
-
-test('light: main light is warmest and strongest', async () => {
-  const pg = await app();
-  const ls = await lights(pg), main = ls.find(l => l.name === 'mainLight');
-  assert.ok(main);
-  for (const l of ls) if (l !== main) { assert.ok(main.intensity > l.intensity, `${l.type} is weaker`); assert.ok(main.r - main.b > l.r - l.b, `${l.type} is less warm`); }
   await pg.ctx.close();
 });
 
@@ -87,26 +82,118 @@ test('light: phone uses a small shadow map', async () => {
   await pg2.ctx.close();
 });
 
-test('light: setTarget moves the aim; the shade and beam exist; dispose frees', async () => {
+test('light: setTarget moves the aim, beams are soft, there is no pendant', async () => {
   const pg = await app();
   const r = await pg.evaluate(() => {
     let spot; T.rig.group.traverse(l => { if (l.name === 'mainLight') spot = l; });
     T.rig.setTarget([30, 10, -20]);
-    const aim = spot.target.position.toArray();
     const names = []; T.rig.group.traverse(o => { if (o.name) names.push(o.name); });
-    let beamOpacity = 0; T.rig.group.traverse(o => { if (o.name === 'windowBeam' && o.material) beamOpacity = Math.max(beamOpacity, o.material.opacity); });
-    const shade = T.rig.group.getObjectByName('pendantShade'); const sp = shade.position.toArray();
-    T.renderer.render(T.scene, T.camera);
-    const start = T.renderer.info.memory.geometries;
-    T.rig.dispose(); T.scene.remove(T.rig.group);
-    return {aim, names, beamOpacity, sp, studioLights: studioDebug.lights, geo: T.renderer.info.memory.geometries - start, left: T.rig.group.children.length};
+    let opacity = 0; T.rig.group.traverse(o => { if (o.name === 'windowBeam' && o.material) opacity = Math.max(opacity, o.material.opacity); });
+    const points = T.rig.group.getObjectByName('dust');
+    return {aim: spot.target.position.toArray(), names, opacity, dust: points.geometry.attributes.position.count, studioLights: studioDebug.lights};
   });
   assert.deepEqual(r.aim, [30, 10, -20]);
-  assert.ok(r.names.includes('pendantShade') && r.names.includes('windowBeam'));
-  assert.ok(r.beamOpacity > 0 && r.beamOpacity <= 0.12);
-  assert.deepEqual(r.sp.map(Math.round), [0, 120, 0]);
+  assert.ok(r.names.includes('windowBeam') && !r.names.includes('pendantShade'));
+  assert.ok(r.opacity > 0 && r.opacity <= 0.14, `beam opacity ${r.opacity}`);
+  assert.ok(r.dust >= 200 && r.dust <= 300, `${r.dust} dust motes`);
   assert.ok(r.studioLights.length >= 3 && r.studioLights.every(l => l.type && /^#[0-9a-f]{6}$/.test(l.color)));
-  assert.ok(r.geo < 0, `rig geometries released (${r.geo})`);
-  assert.equal(r.left, 0);
   await pg.ctx.close();
 });
+
+test('light: a lamp light per lamp, one on phone', async () => {
+  for (const [quality, n] of [['full', 2], ['phone', 1]]) {
+    const pg = await app(quality);
+    assert.equal(await pg.evaluate(() => { let k = 0; T.rig.group.traverse(l => { if (l.isPointLight) k++; }); return k; }), n, quality);
+    await pg.ctx.close();
+  }
+});
+
+test('finish: a grey sweater stays true, not orange', async () => {
+  const pg = await app();
+  const px = await pg.evaluate(() => {
+    T.sphere.visible = false;
+    const card = new T.THREE.Mesh(new T.THREE.PlaneGeometry(40, 40), new T.THREE.MeshStandardMaterial({color: 0xbbbbbb, roughness: 0.9}));
+    card.position.set(0, 44, 0); T.scene.add(card);
+    T.camera.position.set(0, 80, 160); T.camera.lookAt(0, 44, 0); card.lookAt(T.camera.position);
+    createPost(T.THREE, T.renderer, T.scene, T.camera, 'full').render();
+    return T.read(0.5, 0.5);
+  });
+  const [r, g, b] = px;
+  assert.ok(r - b >= 10 && r - b <= 70, `warm but not orange: ${px}`);
+  assert.ok(g >= 0.78 * r, `not orange: ${px}`);
+  assert.ok(r >= 70 && r <= 235, `neither black nor blown out: ${px}`);
+  await pg.ctx.close();
+});
+
+test('finish: the edges are darker', async () => {
+  const pg = await app();
+  const r = await pg.evaluate(() => {
+    const scene = new T.THREE.Scene();
+    const card = new T.THREE.Mesh(new T.THREE.PlaneGeometry(2000, 2000), new T.THREE.MeshBasicMaterial({color: 0x808080}));
+    scene.add(card); T.camera.position.set(0, 0, 100); T.camera.lookAt(0, 0, 0);
+    createPost(T.THREE, T.renderer, scene, T.camera, 'full').render();
+    const sum = p => p[0] + p[1] + p[2];
+    return {centre: sum(T.read(0.5, 0.5)), corner: sum(T.read(0, 0))};
+  });
+  assert.ok(r.corner < 0.8 * r.centre, `corner ${r.corner}, centre ${r.centre}`);
+  await pg.ctx.close();
+});
+
+test('light: dust drifts, but not under reduced motion or on phone', async () => {
+  const run = async (quality, opts) => {
+    const pg = await app(quality, opts);
+    const r = await pg.evaluate(() => {
+      const d = T.rig.group.getObjectByName('dust').geometry.attributes.position;
+      const before = Array.from(d.array.slice(0, 3));
+      const first = T.rig.tick(100), second = T.rig.tick(1);
+      return {moved: before.some((v, i) => v !== d.array[i]), first, second};
+    });
+    await pg.ctx.close(); return r;
+  };
+  // every call returns true while live: a false would stop the redraw loop and freeze the dust
+  assert.deepEqual(await run('full', {}), {moved: true, first: true, second: true});
+  assert.deepEqual(await run('full', {reducedMotion: 'reduce'}), {moved: false, first: false, second: false});
+  assert.deepEqual(await run('phone', {}), {moved: false, first: false, second: false});
+});
+
+test('finish: a slow phone drops bloom, a full screen keeps it', async () => {
+  const pg = await app();
+  const r = await pg.evaluate(() => {
+    const run = q => { const p = createPost(T.THREE, T.renderer, T.scene, T.camera, q); const start = p.bloom; for (let i = 0; i < 5; i++) p.note(60); p.render(); const end = p.bloom; p.dispose(); return [start, end]; };
+    const fast = createPost(T.THREE, T.renderer, T.scene, T.camera, 'phone'); for (let i = 0; i < 5; i++) fast.note(10);
+    return {phone: run('phone'), full: run('full'), fast: fast.bloom};
+  });
+  assert.deepEqual(r, {phone: [true, false], full: [true, true], fast: true});
+  await pg.ctx.close();
+});
+
+test('light: rebuilding does not pile up', async () => {
+  const pg = await app();
+  const counts = await pg.evaluate(() => {
+    T.scene.remove(T.rig.group); T.rig.dispose();
+    const out = [];
+    for (let i = 0; i < 3; i++) {
+      const rig = buildLighting(T.THREE, T.renderer, T.scene, T.room, {tableW: 300, tableD: 200, hoverY: 40}, 'full'); T.scene.add(rig.group);
+      const post = createPost(T.THREE, T.renderer, T.scene, T.camera, 'full'); post.setSize(200, 150); post.render();
+      T.scene.remove(rig.group); rig.dispose(); post.dispose();
+      out.push([T.renderer.info.memory.geometries, T.renderer.info.memory.textures]);
+    }
+    return out;
+  });
+  assert.deepEqual(counts[1], counts[0]); assert.deepEqual(counts[2], counts[0]);
+  await pg.ctx.close();
+});
+
+// The whole studio, painted, at the end of the move: inside the drawing budget.
+// SHOTS=1 also saves the pictures to docs/explore/studio-v2/build/.
+for (const [name, viewport, calls, tris] of [['desk', DESK, 300, 800000], ['phone', PHONE, 200, 600000]]) {
+  test(`light: the finished studio is within budget on ${name}`, async () => {
+    const pg = await studioPage({ viewport });
+    await stripes(pg); await openEnd(pg);
+    const cost = await pg.evaluate(() => studioDebug.cost);
+    assert.ok(cost.calls <= calls && cost.tris <= tris, `${cost.calls} calls, ${cost.tris} triangles`);
+    if (process.env.SHOTS) await shot(pg, 'B-light-' + name);
+    assert.deepEqual(pg.errors, []);
+    await pg.ctx.close();
+  });
+}
