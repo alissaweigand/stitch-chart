@@ -7,4 +7,5 @@
 #splitTab.bottom:not([hidden]) ~ .stage{border-width:0}
 /* on the design board the mat runs right up to the wood; knit mode keeps its paper margin */
 .stage:has(> #cvWrap:not([hidden]) > canvas:not(.knit)){background:var(--mat)}
-.stage > #cvWrap:has(> canvas:not(.knit)){margin:0;box-shadow:none;border-radius:0}
+/* no #id here: the reader sheet on phones (pattern-import.css) must still be able to add room below */
+.stage > .cvwrap:has(> canvas:not(.knit)){margin:0;box-shadow:none;border-radius:0}

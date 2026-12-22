@@ -217,3 +217,23 @@ test('the folder icon sits in the middle of its button on the phone', async () =
   assert.ok(Math.abs((b.y + b.h / 2) - (i.y + i.h / 2)) <= 1, `button ${b.y}+${b.h}, icon ${i.y}+${i.h}`);
   await pg.ctx.close();
 });
+
+// the reader's panel takes the side column; on a phone it is a sheet over the chart
+const reading = async viewport => {
+  const pg = await board({ viewport });
+  await pg.evaluate(() => { document.querySelector('.app').classList.add('reading'); $('readerPanel').hidden = false; draw(); });
+  await pg.waitForTimeout(200);
+  return pg;
+};
+
+test('with the reader open the chart still gets all the width but the reader column', async () => {
+  const pg = await reading(DESK);
+  assert.equal((await box(pg, '.work')).w, 1440 - 320);
+  await pg.ctx.close();
+});
+
+test('on a phone the chart can still scroll clear of the reader sheet', async () => {
+  const pg = await reading(PHONE);
+  assert.equal(await pg.evaluate(() => getComputedStyle($('cvWrap')).marginBottom), `${.6 * 844}px`);
+  await pg.ctx.close();
+});

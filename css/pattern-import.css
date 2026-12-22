@@ -22,7 +22,7 @@
 .import-label{display:block;font-size:12px;color:var(--ink2);margin-bottom:6px}
 
 /* "Questions from the reader": a column in place of the settings; a sheet over the chart on small screens. */
-.app.reading{grid-template-columns:240px minmax(0,1fr) 320px}
+.app.reading{grid-template-columns:minmax(0,1fr) 320px}   /* chart and reader; the files panel floats and has no column */
 .app.reading .side#side{display:none}
 .app.reading #knitBtn{background:var(--panel);color:var(--ink);border-color:var(--line);box-shadow:none}   /* one filled button: the answer */
 #readerOpen{width:100%;min-height:44px}
