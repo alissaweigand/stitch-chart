@@ -9,7 +9,7 @@ function printPages(opt){
   return imgs;
 }
 function printPiecePages(opt, out){
-  const p = cur, a = aspect(p), o = knitOpts(), PW = 680, PH = 900, head = 36, numW = 34, sideW = opt.marks ? 14 : 0;
+  const p = cur, a = aspect(p), o = knitOpts(), unsure = readerWarning(p.board || p, p.piece), PW = 680, PH = 900, head = unsure ? 52 : 36, numW = 34, sideW = opt.marks ? 14 : 0;
   let cw = Math.min(18, (PW - 2*numW - sideW) / p.cols), ch = cw * a;
   if(ch < 4){ ch = 4; cw = ch / a; }
   const lo = Math.max(1, Math.min(p.rows, opt.from || 1)), hi = Math.max(lo, Math.min(p.rows, opt.to || p.rows));
@@ -24,6 +24,7 @@ function printPiecePages(opt, out){
     x.textBaseline = 'top'; x.fillStyle = '#1E2430'; x.font = '600 13px Figtree, sans-serif'; x.fillText(p.name, 0, 2);
     x.fillStyle = '#5B6475'; x.font = '10px Figtree, sans-serif';
     x.fillText(`Rows ${s0}\u2013${e0} of ${p.rows}  \u00b7  page ${k+1} of ${pages.length}  \u00b7  ${knitView ? (o.round ? 'in the round: read every round right to left' : 'knitting view: even rows flipped, read every row left to right') : 'as designed'}`, 0, 19);
+    if(unsure){ x.fillStyle = '#1E2430'; x.font = '600 11px Figtree, sans-serif'; x.fillText(unsure, 0, 34, W); }
     for(let i = 0; i < n; i++){
       const m = o.rowsFrom==='bottom' ? e0 - i : s0 + i, r = rowIdx(m), y = gy + i*ch, flip = knitView && !o.round && m % 2 === 0;
       for(let q = 0; q < p.cols; q++){ const v = p.cells[r*p.cols + (flip ? p.cols-1-q : q)]; if(v) paintCell(x, p, v, gx + q*cw, y, cw + 0.3, ch + 0.3, q, r); }

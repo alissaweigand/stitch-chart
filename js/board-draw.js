@@ -4,6 +4,7 @@ const MAT = '#8FA88A';
 const MAT_MINOR = 'rgba(255,255,255,.16)', MAT_MAJOR = 'rgba(255,255,255,.42)', MAT_TEXT = 'rgba(255,255,255,.85)';
 let selPiece = null;   // id of the selected piece record, or null (set by the Pieces tool)
 let pieceDrag = null;  // while a piece is being dragged: {id, dq, dr, ...}. Nothing is stored until the drop.
+let readerBand = null; // {pieceId, r0, r1}: rows of a piece (0 = its top row) a question from the reader is about
 
 // Which island is on cell (q, r), with the dragged piece shown at its offset and its old spot as mat.
 // Returns {occ, isl}: occ(q, r) -> island index, -2 for a stitch no cached island owns yet, or -1 for mat;
@@ -72,6 +73,28 @@ function drawPieceDecor(x, p, cw, ch, selId, q0=0, q1=p.cols-1, r0=0, r1=p.rows-
   x.restore();
 }
 
+// The dashed amber band: the stitches in those rows, a dashed line above and below, and the row numbers
+// counted from the bottom as they are knitted.
+function drawReaderBand(x, p, cw, ch){
+  const rec = (p.pieces||[]).find(z => z.id===readerBand.pieceId), I = rec && pieceIsland(p, rec), c = I && cacheFor(p);
+  if(!c) return;
+  const k = c.ids.indexOf(rec.id), top = I.r0 + readerBand.r0, bottom = Math.min(I.r1, I.r0 + readerBand.r1);
+  x.save();
+  x.fillStyle = 'rgba(232,170,40,.30)';
+  for(let r=top; r<=bottom; r++) for(let q=I.q0; q<=I.q1; q++) if(c.owner[r*p.cols+q]===k) x.fillRect(q*cw, r*ch, cw+0.5, ch);
+  x.strokeStyle = '#8A5F0C'; x.lineWidth = 2; x.setLineDash([6,4]);
+  for(const [r, y] of [[top, top*ch], [bottom, (bottom+1)*ch]]){
+    let a = I.q0, b = I.q1; while(a<b && c.owner[r*p.cols+a]!==k) a++; while(b>a && c.owner[r*p.cols+b]!==k) b--;
+    x.beginPath(); x.moveTo(a*cw, y); x.lineTo((b+1)*cw, y); x.stroke();
+  }
+  const n = I.r1 - I.r0 + 1, from = n - (bottom - I.r0), to = n - readerBand.r0, label = from===to ? `row ${from}?` : `rows ${from}\u2013${to}?`;
+  x.setLineDash([]); x.font = '600 12px Figtree, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  const w = x.measureText(label).width + 16, mx = (I.q0 + I.q1 + 1)/2*cw, my = (top + bottom + 1)/2*ch;
+  x.fillStyle = '#FFFDF8'; x.beginPath(); x.roundRect(mx - w/2, my - 10, w, 20, 10); x.fill();
+  x.fillStyle = '#3B2F26'; x.fillText(label, mx, my + 0.5);
+  x.restore();
+}
+
 // cm along the top and left margins; the selected piece's own numbers (rows from its bottom up its right
 // side, stitches from its right along its bottom). Drawn in canvas coordinates, m = M().
 function drawBoardNumbers(x, p, cw, ch, m, selId, q0=0, q1=p.cols-1, r0=0, r1=p.rows-1){
@@ -85,7 +108,8 @@ function drawBoardNumbers(x, p, cw, ch, m, selId, q0=0, q1=p.cols-1, r0=0, r1=p.
     for(let k=Math.max(ky, Math.ceil(r0*ch/sy/ky)*ky); k*sy<=(r1+1)*ch; k+=ky) x.fillText(k, m.l-6, m.t + k*sy);
   }
   const rec = selId ? (p.pieces||[]).find(z => z.id===selId) : null, I = rec && pieceIsland(p, rec);
-  if(I){
+  // Under 4 px a stitch the gap between pieces is too narrow for numbers: they would land on the neighbour.
+  if(I && cw>=4){
     const step = p.major>0 ? p.major : (cw>=12?5:10);
     x.textAlign = 'center';
     for(let q=Math.max(q0, I.q0); q<=Math.min(q1, I.q1); q++){ const n = I.q1-q+1; if(n%step===0 || n===1) x.fillText(n, m.l + (q+.5)*cw, m.t + (I.r1+1)*ch + 11); }
