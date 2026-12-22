@@ -272,3 +272,14 @@ function duplicatePiece(p, rec){
   const isSleeve = rec.kind==="sleeve", arm = isSleeve ? ((rec.arm || 'left')==='left' ? 'right' : 'left') : undefined;
   return addPiece(p, {name: isSleeve ? armName(arm) : rec.name + ' copy', kind:rec.kind, arm, round:rec.round, note:rec.note, cells, cols:w, rows:h}, I.r1);
 }
+
+// Sweater pieces in one row are very wide. This moves the sleeves under the Back and Front (import and a new
+// Whole sweater use it when one row would show too small).
+function stackSleeves(p){
+  const [back, front, left, right] = p.pieces;
+  [[left, back], [right, front]].forEach(([sleeve, above]) => {
+    if(!sleeve || sleeve.kind !== 'sleeve') return;
+    const S = pieceIsland(p, sleeve), A = pieceIsland(p, above);
+    movePiece(p, sleeve, A.q0 + Math.floor(((A.q1 - A.q0) - (S.q1 - S.q0)) / 2) - S.q0, A.r1 + 1 + PIECE_GAP - S.r0);
+  });
+}

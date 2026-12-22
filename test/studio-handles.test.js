@@ -129,6 +129,7 @@ for (const [w, h] of [[390, 844], [844, 390], [1200, 800]]) {
     await pg.waitForTimeout(300);
     await pg.evaluate(() => { openStudio(); });
     await pg.waitForFunction(() => window.studioDebug.t >= 0.999, null, { timeout: 30000 });
+    if (w < h) await pg.click('#studioHandles');   // an upright phone starts with them put away (phone.test.js)
     await pg.waitForTimeout(500);
     const r = await pg.evaluate(() => {
       // the sweater's box on screen, from every corner of its cloth

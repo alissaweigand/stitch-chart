@@ -16,7 +16,7 @@ studioDebug.seek = p => { sx.p = p; studioRenderNow(); };
 // private state: p is linear progress (0..1), dir the way it is going (+1 opening, -1 closing)
 const sx = {n: 0, p: 0, dir: 1, moving: false, raf: 0, last: 0, want: false, built: false, zoom: 1, vel: 0, velX: 0,
   insideOut: false, pointers: new Map(), pinch: 0, waiters: [], hand: null, start: null,
-  waiting: false, lost: false, from: null, timer: 0, tempLight: null, fpsAcc: 0, fpsN: 0, handlesShown: false};
+  waiting: false, lost: false, handlesChoice: null, from: null, timer: 0, tempLight: null, fpsAcc: 0, fpsN: 0, handlesShown: false};
 const studioReduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const studioBoard = () => cur && (cur.board || cur);
 const studioEase = p => 0.5 - 0.5 * Math.cos(Math.PI * p);
@@ -71,6 +71,8 @@ function studioShow(){
   el.style.opacity = '0'; el.hidden = false;
   studioWaitText('');
   studioSyncBar(studioBoard());
+  // on an upright phone the handles crowd the sweater, so they start put away; once she presses the button, her choice holds
+  studioSetHandles(sx.handlesChoice ?? !(innerWidth < 600 && innerHeight > innerWidth));
   studioResize();
   studio.assembly.setFlat(studioFlatPiece);
   studioRenderNow();
@@ -401,9 +403,10 @@ $('studioBack').onclick = () => closeStudio();
 $('studioFlip').onclick = () => { if(!studio.assembly) return; sx.insideOut = !sx.insideOut; studio.assembly.setInsideOut(sx.insideOut); studioKick(); };
 $('studioSingle').onclick = () => studioSetKnit('single');
 $('studioDouble').onclick = () => studioSetKnit('double');
+function studioSetHandles(on){ $('studioHandles').setAttribute('aria-pressed', on); $('studioHandles').classList.toggle('on', on); }
 $('studioHandles').onclick = () => {
-  const on = $('studioHandles').getAttribute('aria-pressed') !== 'true';
-  $('studioHandles').setAttribute('aria-pressed', on); $('studioHandles').classList.toggle('on', on);
+  sx.handlesChoice = $('studioHandles').getAttribute('aria-pressed') !== 'true';
+  studioSetHandles(sx.handlesChoice);
   studioKick();   // the next frame shows or hides them (studioRenderNow)
 };
 document.addEventListener('keydown', e => { if(e.key === 'Escape' && (studio.open || sx.waiting)){ e.preventDefault(); closeStudio(); } });

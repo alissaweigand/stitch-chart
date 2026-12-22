@@ -60,6 +60,7 @@ for (const [name, viewport] of [['desktop', DESK], ['upright phone', PHONE]]) {
   test(`${name}: the sweater floats over the table centre with the whole mirror above it`, async () => {
     const pg = await studioPage({ viewport });
     await openEnd(pg);
+    if (viewport === PHONE) { await pg.click('#studioHandles'); await pg.waitForTimeout(200); }   // put away until asked for
     const r = await framing(pg);
     whole(r.mirror, 'the mirror'); whole(r.frame, 'the gold frame');
     assert.ok(Math.abs(r.centre[0]) < 1 && Math.abs(r.centre[2]) < 6, `piece centre ${r.centre}`);

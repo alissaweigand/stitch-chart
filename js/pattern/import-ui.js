@@ -51,16 +51,6 @@ function zoomToFit(p){
   return Math.min((room.w - edge) / (b.q1 - b.q0 + 1),
     (Math.min(room.h, st.clientHeight - sheet) - edge) / ((b.r1 - b.r0 + 1) * aspect(p)));
 }
-// Sweater pieces in one row are very wide. When that can't be shown whole even at the smallest stitch,
-// the sleeves move under the Back and Front.
-function stackSleeves(p){
-  const [back, front, left, right] = p.pieces;
-  [[left, back], [right, front]].forEach(([sleeve, above]) => {
-    if(!sleeve || sleeve.kind !== 'sleeve') return;
-    const S = pieceIsland(p, sleeve), A = pieceIsland(p, above);
-    movePiece(p, sleeve, A.q0 + Math.floor(((A.q1 - A.q0) - (S.q1 - S.q0)) / 2) - S.q0, A.r1 + 1 + PIECE_GAP - S.r0);
-  });
-}
 function showWholeImport(p){
   if(zoomToFit(p) < MIN_ZOOM) stackSleeves(p);
   p.zoom = Math.max(MIN_ZOOM, Math.min(p.zoom, Math.floor(zoomToFit(p) * 10) / 10));

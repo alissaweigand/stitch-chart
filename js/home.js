@@ -203,6 +203,14 @@ function boardFrom(name, parts, folderId){
 function patternFrom(name, g, round, note, folderId, kind){
   return boardFrom(name, [{name, kind: kind || 'other', round, note, g}], folderId);
 }
+// A new sweater on an upright chart area: sleeves in a second row, when that lets the whole board show bigger.
+function fitSleeves(p){
+  const st = $('stage'); if(st.clientHeight <= st.clientWidth) return;
+  const row = {cells:p.cells, cols:p.cols, rows:p.rows}, boxes = p.pieces.map(r => ({...r.box})), was = fitZoom(p);
+  stackSleeves(p);
+  if(fitZoom(p) > was) return;
+  Object.assign(p, row); p.pieces.forEach((r, i) => { r.box = boxes[i]; }); forgetIslands(p);
+}
 function startPreset(proj, d){
   let p;
   if(d.set){
@@ -212,6 +220,7 @@ function startPreset(proj, d){
       {name:'Left sleeve', kind:'sleeve', arm:'left', g:sleeve()},
       {name:'Right sleeve', kind:'sleeve', arm:'right', g:sleeve(), mirror:true}
     ], null);
+    fitSleeves(p);
   } else {
     const g = presetGrid(d);
     p = patternFrom(d.name, { cols: g.cols, rows: g.rows, cells: g.cells }, d.round != null ? d.round : proj.round, d.note, null, d.kind || (proj.id === 'sweater' ? 'front' : proj.id));
