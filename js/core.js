@@ -72,7 +72,7 @@ function serialized(forBackup){ const out = Object.assign({}, store, {patterns: 
 function newPattern(folderId){
   const p = {id:uid(), folderId:folderId||null, name:'Untitled pattern', cols:0, rows:0, zoom:14,
     preset:'20x28', gsts:20, grows:28, major:10, numbers:true, palette:DEFAULT_PALETTE.slice(),
-    cells:[], pieces:[], image:null, updated:Date.now()};
+    cells:[], pieces:[], image:null, updated:Date.now(), fit:1};
   addPiece(p, {name:'Untitled pattern', kind:'rect', round:false, note:'', cells:new Array(40*50).fill(''), cols:40, rows:50});
   store.patterns.push(p); return p;
 }

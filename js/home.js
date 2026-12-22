@@ -192,7 +192,7 @@ function boardFrom(name, parts, folderId){
   const palette = colors.concat(DEFAULT_PALETTE.filter(c => !colors.includes(c))).slice(0, 6);
   const wide = parts.reduce((a, t) => a + t.g.cols, 0) + PIECE_GAP * (parts.length - 1) + 2 * BOARD_MARGIN;
   const avail = Math.max(240, ($('stage').clientWidth || innerWidth) - 120), zoom = Math.max(6, Math.min(16, Math.floor(avail / wide)));
-  const p = {id:uid(), folderId:folderId || null, name, cols:0, rows:0, zoom, preset:'20x28', gsts:20, grows:28, major:10, numbers:true, palette, cells:[], pieces:[], updated:Date.now()};
+  const p = {id:uid(), folderId:folderId || null, name, cols:0, rows:0, zoom, preset:'20x28', gsts:20, grows:28, major:10, numbers:true, palette, cells:[], pieces:[], updated:Date.now(), fit:1};
   parts.forEach(t => {
     let cells = t.g.cells.slice();
     if(t.mirror){ cells = []; for(let r = 0; r < t.g.rows; r++) for(let q = 0; q < t.g.cols; q++) cells.push(t.g.cells[r * t.g.cols + t.g.cols - 1 - q]); }

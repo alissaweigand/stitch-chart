@@ -25,19 +25,21 @@ function occupancy(p, c){
 }
 
 // The mat under everything, with 1 cm and 10 cm lines. 1 cm = gsts/10 stitches wide and grows/10 rows tall.
-function drawMat(x, p, cw, ch, q0, q1, r0, r1){
-  const W = p.cols*cw, H = p.rows*ch;
-  x.fillStyle = MAT; x.fillRect(0, 0, W, H);
+// area: the visible mat in board pixels (0, 0 = the board's top-left corner); it reaches well past the board.
+function drawMat(x, p, cw, ch, area){
+  const {x0:gx0, x1:gx1, y0:gy0, y1:gy1} = area;
+  x.fillStyle = MAT; x.fillRect(gx0, gy0, gx1-gx0, gy1-gy0);
   if(!(p.gsts>0) || !(p.grows>0)) return;
-  const sx = p.gsts/10*cw, sy = p.grows/10*ch, gx0 = q0*cw, gx1 = (q1+1)*cw, gy0 = r0*ch, gy1 = (r1+1)*ch;
+  const sx = p.gsts/10*cw, sy = p.grows/10*ch;
   const lines = (color, major) => {
     x.strokeStyle = color; x.beginPath();
     for(let k=Math.ceil(gx0/sx); k*sx<=gx1+0.01; k++){ if((k%10===0)!==major) continue; const X = Math.round(k*sx)+0.5; x.moveTo(X, gy0); x.lineTo(X, gy1); }
     for(let k=Math.ceil(gy0/sy); k*sy<=gy1+0.01; k++){ if((k%10===0)!==major) continue; const Y = Math.round(k*sy)+0.5; x.moveTo(gx0, Y); x.lineTo(gx1, Y); }
     x.stroke();
   };
-  x.save(); x.beginPath(); x.rect(0, 0, W, H); x.clip(); x.lineWidth = 1;
-  lines(MAT_MINOR, false); lines(MAT_MAJOR, true);
+  x.save(); x.lineWidth = 1;
+  if(sx>=5 && sy>=5) lines(MAT_MINOR, false);   // zoomed far out, 1 cm lines would only grey the mat
+  lines(MAT_MAJOR, true);
   x.restore();
 }
 
@@ -97,15 +99,15 @@ function drawReaderBand(x, p, cw, ch){
 
 // cm along the top and left margins; the selected piece's own numbers (rows from its bottom up its right
 // side, stitches from its right along its bottom). Drawn in canvas coordinates, m = M().
-function drawBoardNumbers(x, p, cw, ch, m, selId, q0=0, q1=p.cols-1, r0=0, r1=p.rows-1){
+function drawBoardNumbers(x, p, cw, ch, m, selId, q0=0, q1=p.cols-1, r0=0, r1=p.rows-1, view={x:0, y:0}){
   x.save(); x.fillStyle = MAT_TEXT; x.font = '11px Figtree, sans-serif'; x.textBaseline = 'middle';
   if(p.gsts>0 && p.grows>0){
     const sx = p.gsts/10*cw, sy = p.grows/10*ch;
     const kx = Math.max(10, 10*Math.ceil(44/(sx*10))), ky = Math.max(10, 10*Math.ceil(18/(sy*10)));   // label every kx cm / ky cm, never crowded
     x.textAlign = 'center';
-    for(let k=Math.max(kx, Math.ceil(q0*cw/sx/kx)*kx); k*sx<=(q1+1)*cw; k+=kx) x.fillText(k, m.l + k*sx, m.t-11);
+    for(let k=Math.max(kx, Math.ceil(q0*cw/sx/kx)*kx); k*sx<=(q1+1)*cw; k+=kx) x.fillText(k, m.l + k*sx, Math.max(m.t-11, view.y+11));
     x.textAlign = 'right';
-    for(let k=Math.max(ky, Math.ceil(r0*ch/sy/ky)*ky); k*sy<=(r1+1)*ch; k+=ky) x.fillText(k, m.l-6, m.t + k*sy);
+    for(let k=Math.max(ky, Math.ceil(r0*ch/sy/ky)*ky); k*sy<=(r1+1)*ch; k+=ky) x.fillText(k, Math.max(m.l-6, view.x+30), m.t + k*sy);
   }
   const rec = selId ? (p.pieces||[]).find(z => z.id===selId) : null, I = rec && pieceIsland(p, rec);
   // Under 4 px a stitch the gap between pieces is too narrow for numbers: they would land on the neighbour.
@@ -136,6 +138,6 @@ function drawPieceGrid(x, p, cw, ch, q0, q1, r0, r1, minorColor, majorColor){
       P.moveTo(X, Math.round(r*ch)); P.lineTo(X, Math.round((r+1)*ch));
     }
   }
-  x.lineWidth = 1; x.strokeStyle = minorColor; x.stroke(minor);
+  if(cw>=3){ x.lineWidth = 1; x.strokeStyle = minorColor; x.stroke(minor); }   // on tiny stitches the lines would hide them
   x.lineWidth = 1.5; x.strokeStyle = majorColor; x.stroke(major);
 }

@@ -1,0 +1,165 @@
+/* The design screen's controls in liquid glass on the oak table: top buttons, bottom bar, Settings drawer,
+   the selected piece's bubble. Tokens: --glass* and --smoke* in app.css. */
+:root{--top-h:72px;--edge:32px;--edge-bottom:28px;--bar-space:104px}
+.glass{background:var(--glass);color:var(--on-smoke);border:1px solid var(--smoke-edge);box-shadow:var(--glass-shadow);
+  -webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)}
+button.glass:hover{background:rgba(58,40,26,.78);border-color:var(--smoke-edge);color:var(--on-smoke)}
+.glass :focus-visible,button.glass:focus-visible,.top button:focus-visible{outline:2px solid var(--on-smoke);outline-offset:2px}
+
+.app{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:var(--top-h) minmax(0,1fr);height:100%}
+.work{grid-row:2}
+
+/* ---------- top: Home (and Files on phones) left, 3D in the middle, Knit on the right ---------- */
+.top{grid-column:1/-1;grid-row:1;position:relative;display:flex;align-items:center;gap:var(--space-2);padding:0 var(--edge)}
+.top h1,.top .title,.menu-btn{display:none}
+.topbtn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-width:46px;height:46px;border-radius:999px;font-weight:600}
+.top button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.top #view3dBtn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-width:106px;padding:0 var(--space-6)}
+.top #view3dBtn:active{transform:translate(-50%,-50%) scale(.98)}
+#view3dBtn[aria-busy="true"]{cursor:progress;animation:busy 1s ease-in-out infinite alternate}
+@keyframes busy{to{box-shadow:var(--glass-shadow),0 0 0 4px rgba(255,232,206,.35)}}
+#knitBtn{margin-left:auto;min-height:46px;padding:0 var(--space-6);border-radius:999px;font-weight:600;white-space:nowrap}
+
+/* ---------- bottom bar ---------- */
+#toolbar{position:absolute;z-index:6;left:var(--edge);right:var(--edge);bottom:calc(var(--edge-bottom) + var(--space-4));display:flex;justify-content:center;pointer-events:none}
+.bottombar{pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:var(--space-2);max-width:100%;padding:6px;border-radius:22px}
+.bottombar .tools{display:flex;gap:var(--space-2)}
+.bottombar button{min-width:46px;min-height:52px;padding:4px 2px;border-color:transparent;background:transparent;color:var(--on-smoke);border-radius:var(--radius);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;line-height:1.2}
+.bottombar button:hover{background:rgba(255,240,220,.16);border-color:transparent}
+.bottombar button.on{background:rgba(255,244,230,.93);color:#8F4527}
+.bottombar svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.bottombar .barbtn.icon{min-width:44px}
+#undoBtn{margin-left:var(--space-2);box-shadow:-9px 0 0 -8px var(--smoke-edge)}
+
+/* the bar shows four colours; the chosen one opens them all in a card above */
+.palslot{position:relative;display:flex;align-items:center;margin:0 0 0 var(--space-2);height:52px;padding-left:var(--space-2);box-shadow:-9px 0 0 -8px var(--smoke-edge)}
+.bottombar .palette{gap:2px}
+.bottombar .sw{flex:none;display:block;width:44px;height:44px;min-width:44px;min-height:44px;border:6px solid transparent;border-radius:50%;background-clip:padding-box!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.55);padding:0}
+.bottombar .sw.on{outline:2px solid #fff;outline-offset:-3px}
+.bottombar .sw .k{display:none}
+.bottombar .sw.extra{display:none}
+.palette.open{position:absolute;right:50%;transform:translateX(50%);bottom:calc(100% + 14px);padding:var(--space-2);border-radius:var(--radius-lg);
+  background:var(--glass);border:1px solid var(--smoke-edge);box-shadow:var(--glass-shadow);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);animation:rise-mid var(--dur) var(--ease-out)}
+.bottombar .palette.open .sw.extra{display:block}
+.bottombar .palette.open .sw .k{display:block;right:-5px;bottom:-5px}
+@keyframes rise-mid{from{opacity:0}to{opacity:1}}
+/* the backdrop filter of the card can't reach through the bar's own, so it is painted stronger */
+.palette.open{background:rgba(48,33,22,.94)}
+
+/* what the pointer is over, top left of the mat */
+.statusbar{position:absolute;left:calc(var(--edge) + 8px);bottom:calc(var(--edge-bottom) + var(--bar-space) - 4px);z-index:4;padding:4px 12px;border-radius:999px;font-size:12px;pointer-events:none}
+.statusbar:not(:has(#stPos:not(:empty))){display:none}
+.toast{background:rgba(30,19,12,.92);color:var(--on-smoke);border:1px solid var(--smoke-edge)}
+.app ~ .toast{bottom:calc(var(--edge-bottom) + var(--bar-space) + env(safe-area-inset-bottom,0px))}
+
+/* ---------- the selected piece's own actions, beside the piece ---------- */
+.piecebubble{position:absolute;z-index:5;display:flex;align-items:center;gap:var(--space-2);padding:6px;border-radius:var(--radius-lg);max-width:calc(100% - 16px)}
+.piecebubble input[type=text]{width:132px;min-height:44px;background:var(--smoke-fill);border-color:var(--smoke-edge);color:var(--on-smoke);font-size:14px}
+.piecebubble .inline{flex-wrap:nowrap;gap:4px}
+.piecebubble button{min-height:44px;min-width:44px;background:transparent;border-color:transparent;color:var(--on-smoke);font-size:13px;font-weight:600;padding:4px 10px}
+.piecebubble button:hover{background:rgba(255,240,220,.16);border-color:transparent}
+.app:has(#knitbar:not([hidden])) .piecebubble{display:none}
+
+/* ---------- Settings drawer ---------- */
+.side{position:fixed;z-index:11;right:var(--space-3);top:calc(var(--top-h) + env(safe-area-inset-top,0px));bottom:calc(var(--space-3) + env(safe-area-inset-bottom,0px));width:min(316px,92vw);
+  overflow:auto;overscroll-behavior:contain;padding:0 var(--space-4) var(--space-4);border-radius:var(--radius-lg);
+  visibility:hidden;transform:translateX(calc(100% + var(--space-6)));transition:transform var(--dur) var(--ease-out),visibility 0s var(--dur)}
+.side.open{visibility:visible;transform:none;transition:transform var(--dur) var(--ease-out)}
+.side.open ~ *{}
+.drawerhead{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;margin:0 calc(-1 * var(--space-4));padding:var(--space-3) var(--space-3) var(--space-2) var(--space-4);background:rgba(44,30,20,.96)}
+.drawerhead h2{margin:0;font-size:17px;color:inherit}
+#sideToggle{min-width:44px;min-height:44px}
+.app:has(> .side.open) .drawertab{visibility:hidden}
+.fold{border-top:1px solid var(--smoke-edge)}
+.fold>summary{display:flex;align-items:center;gap:var(--space-3);min-height:52px;cursor:pointer;list-style:none;border-radius:var(--radius-sm)}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.fold>summary .h{font-family:var(--font-head);font-size:15px;font-weight:600}
+.fold>summary .sum{margin-left:auto;font-size:12px;opacity:.85}
+.fold>summary::after{content:"";width:7px;height:7px;border-right:1.8px solid currentColor;border-bottom:1.8px solid currentColor;transform:rotate(-45deg);margin-right:4px}
+.fold[open]>summary::after{transform:rotate(45deg)}
+.foldbody{padding:var(--space-1) 0 var(--space-4)}
+.foldbody h3{margin:var(--space-4) 0 var(--space-2);font:600 12px/1.4 var(--font-body);letter-spacing:.02em}
+
+/* everything inside the drawer sits on the smoke: light text, see-through fields and outlined buttons */
+.side button{min-height:44px;color:var(--on-smoke);background:var(--smoke-fill);border-color:var(--smoke-edge)}
+.side button:hover{background:rgba(255,240,220,.2);border-color:var(--smoke-edge);color:var(--on-smoke)}
+.side button.quiet{background:transparent;border-color:transparent;text-decoration:underline;text-underline-offset:.2em}
+.side input[type=number],.side input[type=text],.side select{min-height:44px;background:var(--smoke-fill);border-color:var(--smoke-edge);color:var(--on-smoke);font-size:16px}
+.side select option{color:var(--ink)}
+.side input[type=range]{min-height:44px;accent-color:#E7A98C}
+.side .field label,.side .inline span,.side .ratioinfo,.side .empty,.side .ynm{color:var(--on-smoke)}
+.side .ratioinfo{opacity:.88;line-height:1.5}
+.side .toggle{min-height:44px}
+.side .toggle input{accent-color:var(--accent-bright);flex:none;width:20px;height:20px}
+.side #contrastBtn{width:100%;margin-top:var(--space-2)}
+.side #contrastBtn.on,.side .seg button.on{background:rgba(255,244,230,.93);color:#8F4527;border-color:transparent}
+.side .drop{background:transparent;color:var(--on-smoke);border-color:var(--smoke-edge)}
+.side .drop:hover,.side .drop.drag{background:var(--smoke-fill);color:var(--on-smoke);border-color:var(--on-smoke)}
+.side .imgrow:hover,.side .imgrow.on{background:var(--smoke-fill)}
+.side .imgrow.on{border-color:var(--on-smoke)}
+.side .preview{background:var(--smoke-fill);border-color:var(--smoke-edge)}
+.side .warn{color:#FFC9BE!important}
+#layerBtn{width:100%;margin-bottom:var(--space-3);display:flex;align-items:center;justify-content:center;gap:var(--space-2)}
+#layerBtn.on{background:rgba(255,244,230,.93);color:#8F4527}
+#layerBtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8}
+.side #layerBtn.on:hover{color:#8F4527;background:#FFF4E6}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2)}
+.counts{display:flex;justify-content:space-between;gap:var(--space-2);margin:var(--space-2) 0 0;font-size:12px}
+.side #readerOpen{margin-top:var(--space-1)}
+.danger{margin-top:var(--space-4);padding-top:var(--space-4);border-top:1px solid var(--smoke-edge)}
+.side #delBtn{width:100%;color:#FFC9BE;border-color:rgba(255,160,140,.5)}
+/* knitting settings keep their little sections, on the smoke */
+.side .sec{padding:var(--space-3) 0;border-top:1px solid var(--smoke-edge)}
+.side .sec h2{color:inherit}
+.side .seg{margin-bottom:var(--space-2)}
+
+/* knitting, wide screen: an open drawer takes its own column so it never covers a row */
+@media (min-width:900px){
+  .app:has(#knitbar:not([hidden])):has(> .side.open){grid-template-columns:minmax(0,1fr) 300px}
+  .app:has(#knitbar:not([hidden])) > .side.open{position:static;grid-column:2;grid-row:2;width:auto;margin:0 var(--space-3) var(--space-3) 0;min-height:0;transition:none}
+}
+
+/* on the way into 3D the 2D controls fade away (body.to-studio is set by js/studio/) */
+.top,#toolbar,.filestab,.drawertab,.side,.piecebubble,.library,.statusbar{transition-property:opacity,transform,visibility;transition-duration:150ms}
+body.to-studio :is(.top,#toolbar,.filestab,.drawertab,.side,.piecebubble,.library,.statusbar){opacity:0;pointer-events:none}
+body.to-studio .bottombar{pointer-events:none}
+
+/* ---------- smaller screens ---------- */
+@media (max-width:900px){
+  :root{--top-h:64px;--edge:12px;--edge-bottom:14px}
+  .menu-btn{display:inline-flex}
+  .filestab{display:none}
+  .top .long{display:none}
+  .statusbar{display:none}
+}
+@media (max-width:600px){
+  :root{--bar-space:140px}
+  #toolbar{left:calc(var(--edge) - 4px);right:calc(var(--edge) - 4px);bottom:calc(var(--edge-bottom) + var(--space-2))}
+  .bottombar{flex-wrap:wrap;gap:4px var(--space-2);padding:6px 4px;width:100%}
+  .bottombar .tools{width:100%;justify-content:space-between;gap:var(--space-2);padding-bottom:4px;border-bottom:1px solid var(--smoke-edge)}
+  .bottombar .tools button{flex:1;min-width:44px}
+  .palslot{order:1;margin:0;padding:0;box-shadow:none}
+  #addPieceBtn{order:2;min-height:44px}
+  #addPieceBtn span{display:none}
+  #undoBtn{order:3;margin:0;min-height:44px}
+  #redoBtn{order:4;min-height:44px}
+  .top #view3dBtn{min-width:96px}
+  .piecebubble{flex-direction:column;align-items:stretch;gap:4px}
+  .piecebubble input[type=text]{width:100%}
+}
+@media (max-width:359px){
+  :root{--edge:6px}
+  .bottombar .tools{gap:0}
+  .top{gap:4px}
+  .top #view3dBtn{min-width:0;padding:0 var(--space-3)}
+  #knitBtn{padding:0 var(--space-4)}
+}
+@media (max-height:500px){
+  :root{--top-h:56px;--edge-bottom:8px;--bar-space:76px}
+  #toolbar{bottom:calc(var(--edge-bottom) + var(--space-1))}
+  .bottombar button{min-height:44px}
+  .bottombar button span{display:none}
+  .palslot{height:44px}
+}
