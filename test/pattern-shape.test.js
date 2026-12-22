@@ -160,3 +160,36 @@ test('a length already passed, and a missing cast on, are reported', () => {
   assert.equal(none.rows, 0);
   assert.equal(none.problems.length, 1);
 });
+
+test('several stitches at once, at the neck and the edges', () => {
+  const s = shapePiece([
+    {op: 'castOn', sts: 100, line: 1},
+    {op: 'neck', centre: 20, line: 2},
+    {op: 'shape', delta: -3, every: 2, times: 2, where: 'neck', line: 3},
+    {op: 'shape', delta: -2, every: 2, times: 1, where: 'ends', line: 4},
+  ], G);
+  assert.deepEqual(runs(s, 0), [[2, 34], [66, 98]]);
+  assert.deepEqual(s.problems, []);
+});
+
+test('a neck that starts while the armhole is still shaping', () => {
+  const armhole = [
+    {op: 'castOn', sts: 60, line: 1},
+    {op: 'rows', rows: 10, line: 2},
+    {op: 'mark', at: 'armhole', line: 3},
+    {op: 'edgeBindOff', sts: 4, rows: 2, line: 3},
+    {op: 'shape', delta: -1, every: 2, times: 5, where: 'ends', line: 4},
+  ];
+  const s = shapePiece([...armhole,
+    {op: 'length', cm: 2, from: 'armhole', line: 5},      // 6 rows, inside the 12 rows of shaping
+    {op: 'mark', at: 'neck', line: 6},
+    {op: 'neck', centre: 0, line: 6},
+    {op: 'shape', delta: -1, every: 4, times: 3, where: 'neck', line: 6},
+    {op: 'length', cm: 10, from: 'armhole', line: 7},
+  ], G);
+  assert.deepEqual(s.problems, []);
+  assert.equal(s.rows, 40);
+  assert.equal(runs(s, s.rows - 16).length, 1);
+  assert.equal(runs(s, 0).length, 2);
+  assert.equal(width(s, 0), 60 - 8 - 10 - 6);   // every armhole decrease still happens
+});
