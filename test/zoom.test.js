@@ -137,7 +137,7 @@ test('pinching beside a small chart zooms the chart, not the page', async () => 
   const pg = await scarf();
   await pg.evaluate(() => { cur.zoom = 2; syncControls(); draw(); });
   // a point in the stage to the right of the (now narrow) chart
-  const p = await pg.evaluate(() => { const s = document.getElementById('stage').getBoundingClientRect(), w = document.getElementById('cvWrap').getBoundingClientRect(); return { x: Math.min(s.right - 10, w.right + 60), y: s.top + 40, beside: w.right + 60 < s.right - 10 }; });
+  const p = await pg.evaluate(() => { const s = document.getElementById('stage').getBoundingClientRect(), w = document.getElementById('cvWrap').getBoundingClientRect(); return { x: Math.min(s.right - 10, w.right + 60), y: s.top + s.height / 2, beside: w.right + 60 < s.right - 10 }; });
   assert.ok(p.beside, 'the chart is narrower than the stage');
   const blocked = await pg.evaluate(([x, y]) => { const e = new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, clientX: x, clientY: y, bubbles: true, cancelable: true }); document.elementFromPoint(x, y).dispatchEvent(e); return e.defaultPrevented; }, [p.x, p.y]);
   assert.ok(blocked, 'the browser page zoom is held back');

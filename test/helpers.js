@@ -90,18 +90,29 @@ async function openApp(opts = {}) {
   page.ctx = ctx;
   return page;
 }
-// Page coordinates of the centre of board cell (q, r); scrolls the cell into view first.
+// Page coordinates of the centre of board cell (q, r); scrolls the cell into view first, clear of the bottom bar
+// and whatever else floats over the mat.
 async function cellPoint(pg, q, r) {
   return pg.evaluate(([q, r]) => new Promise(res => {
     const m = M(), cx = m.l + (q + .5) * cellW(cur), cy = m.t + (r + .5) * cellH(cur), st = $('stage');
-    if (cx < st.scrollLeft + 24 || cx > st.scrollLeft + st.clientWidth - 24) st.scrollLeft = cx - st.clientWidth / 2;
-    if (cy < st.scrollTop + 24 || cy > st.scrollTop + st.clientHeight - 24) st.scrollTop = cy - st.clientHeight / 2;
-    requestAnimationFrame(() => requestAnimationFrame(() => { const w = $('cvWrap').getBoundingClientRect(); res({ x: w.left + cx, y: w.top + cy }); }));
+    const at = () => { const w = $('cvWrap').getBoundingClientRect(); return { x: w.left + cx, y: w.top + cy }; };
+    const clear = () => { const p = at(); return document.elementFromPoint(p.x, p.y) === $('cv'); };
+    if (!clear()) { const w = $('cvWrap'); st.scrollLeft = w.offsetLeft + cx - st.clientWidth / 2; st.scrollTop = w.offsetTop + cy - st.clientHeight / 2; }
+    requestAnimationFrame(() => requestAnimationFrame(() => res(at())));
   }), [q, r]);
 }
 // Open the files panel (from the edge tab, or the top bar on a phone) if it is shut.
 async function openFiles(pg) {
   if (await pg.evaluate(() => !document.getElementById('library').classList.contains('open'))) await pg.click((await pg.isVisible('#filesTab')) ? '#filesTab' : '#libToggle');
+  await pg.waitForTimeout(250);
+}
+// The Settings drawer, opened at one of its folded sections: 'yarns', 'size', 'picture' or 'pattern'.
+async function openSettings(pg, section) {
+  await pg.evaluate(s => openDrawer(s), section);
+  await pg.waitForTimeout(250);
+}
+async function closeSettings(pg) {
+  await pg.evaluate(() => closeDrawer());
   await pg.waitForTimeout(250);
 }
 // A preset or blank project from home asks for a name; keep the default and carry on.
@@ -110,4 +121,4 @@ async function closeName(pg) {
 }
 const text = async (page, sel) => (await page.textContent(sel)).replace(/\s+/g, ' ').trim();
 
-module.exports = { THREE_LOCAL, PORT, startServer, openApp, closeBrowser, fakeGitHub, text, cellPoint, openFiles, closeName, ROOT };
+module.exports = { THREE_LOCAL, PORT, startServer, openApp, closeBrowser, fakeGitHub, text, cellPoint, openFiles, closeName, openSettings, closeSettings, ROOT };

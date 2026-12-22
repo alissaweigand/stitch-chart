@@ -23,7 +23,6 @@
 
 /* "Questions from the reader": a column in place of the settings; a sheet over the chart on small screens. */
 .app.reading{grid-template-columns:minmax(0,1fr) 320px}   /* chart and reader; the files panel floats and has no column */
-.app.reading .side#side{display:none}
 .app.reading #knitBtn{background:var(--panel);color:var(--ink);border-color:var(--line);box-shadow:none}   /* one filled button: the answer */
 #readerOpen{width:100%;min-height:44px}
 .reader{background:var(--bg);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;min-width:0}
@@ -66,7 +65,7 @@ h3.reader-h{margin:var(--space-4) 4px var(--space-2);font-size:14px;font-weight:
 .reader-banner{margin:0;padding:10px var(--space-4);background:#F8E7BF;border-bottom:1px solid #C98A1B;font-weight:600;font-size:13px}
 @media (max-width:900px){
   .app.reading{grid-template-columns:1fr}
-  .reader{position:fixed;right:0;bottom:0;top:calc(48px + env(safe-area-inset-top,0px));width:min(340px,90vw);z-index:9;box-shadow:var(--shadow-2)}
+  .reader{position:fixed;right:0;bottom:0;top:calc(var(--top-h) + env(safe-area-inset-top,0px));width:min(340px,90vw);z-index:9;box-shadow:var(--shadow-2)}
 }
 @media (max-width:600px){
   .reader{left:0;top:auto;width:auto;height:52%;border-left:0;border-top:1px solid var(--line);border-radius:var(--radius-lg) var(--radius-lg) 0 0}

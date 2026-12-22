@@ -78,9 +78,10 @@ for (const [name, viewport] of [['desktop', DESK], ['upright phone', PHONE]]) {
 test('turning the phone rebuilds the room', async () => {
   const pg = await studioPage({ viewport: PHONE });
   await openEnd(pg);
-  assert.equal(await pg.evaluate(() => studio.room.mirror.w), 48);
+  const upright = await pg.evaluate(() => studio.room.mirror.w);
+  assert.ok(upright <= 48, `upright glass ${upright}`);
   await pg.setViewportSize({ width: 844, height: 390 });
-  await pg.waitForFunction(() => studio.room.mirror.w === 64, null, { timeout: 10000 });
+  await pg.waitForFunction(w => studio.layout.aspect > 1 && studio.room.mirror.w > w, upright, { timeout: 10000 });
   await pg.waitForTimeout(600);
   const r = await framing(pg);
   whole(r.mirror, 'the mirror'); whole(r.frame, 'the gold frame');
@@ -90,7 +91,7 @@ test('turning the phone rebuilds the room', async () => {
   assert.equal(s.canvas, 1); assert.equal(s.rooms, 1); assert.equal(s.t, 1);
   // and back upright: the old room is taken out each time, not stacked
   await pg.setViewportSize(PHONE);
-  await pg.waitForFunction(() => studio.room.mirror.w === 48, null, { timeout: 10000 });
+  await pg.waitForFunction(w => studio.layout.aspect < 1 && studio.room.mirror.w === w, upright, { timeout: 10000 });
   assert.equal(await pg.evaluate(() => studio.scene.children.length), s.groups);
   assert.deepEqual(pg.errors, []);
   await pg.ctx.close();

@@ -4,13 +4,16 @@ function renderPalette(){
   const el = $('palette'); el.innerHTML = '';
   cur.palette.forEach((c,i) => {
     const yarn = yarnOf(cur, c), shown = displayColour(cur, c, {contrast: view.contrast});
-    const b = document.createElement('button'); b.className = 'sw' + (i===swatch?' on':''); b.style.background = shown;
+    const b = document.createElement('button'); b.className = 'sw' + (i===swatch?' on':'') + (isExtraSwatch(i, swatch)?' extra':''); b.style.background = shown; b.setAttribute('aria-label', yarn ? yarn.name : `Colour ${i+1}`); b.setAttribute('aria-pressed', i===swatch);
     b.title = yarn ? `${yarn.name} — press and hold, or right-click, to change yarn` : `Colour ${i+1} — double-click to change it, press and hold for yarns`;
     const k = document.createElement('span'); k.className='k'; k.textContent = i===5 ? '✎' : i+1; b.append(k);
     const inp = document.createElement('input'); inp.type='color'; inp.value=/^#[0-9a-f]{6}$/i.test(shown) ? shown : '#000000'; inp.tabIndex=-1; inp.style.pointerEvents='none';
     inp.oninput = () => { cur.palette[i] = inp.value; b.style.background = inp.value; touch(); };
     b.append(inp);
-    b.onclick = () => { swatch = i; if(tool==='erase'||tool==='pick'||layer==='picture') setTool('paint'); renderPalette(); };
+    b.onclick = () => {
+      const again = i===swatch && tool!=='erase' && tool!=='pick' && layer!=='picture';   // tapping the chosen colour shows them all
+      swatch = i; if(tool==='erase'||tool==='pick'||layer==='picture') setTool('paint'); renderPalette(); el.classList.toggle('open', again && !el.classList.contains('open'));
+    };
     b.ondblclick = () => yarn ? openSwatchYarns(i) : inp.click();
     b.oncontextmenu = e => { e.preventDefault(); openSwatchYarns(i); };
     let hold = null;
@@ -68,12 +71,21 @@ function draw(forExport){
   let dpr, ox = 0, oy = 0, vw = W, vh = H;
   if(forExport){ dpr = Math.min(2, 16000/W, 16000/H, Math.sqrt(120e6/(W*H))); }
   else {
-    // the wrapper is the full chart size (that's what scrolls); the canvas is only as big as the view and sticks in place
+    // the wrapper is the full chart size (that's what scrolls). Knitting, the canvas is only as big as the view and
+    // sticks in place; on the design board it covers the whole visible mat, so the mat's lines run edge to edge.
     const stage = $('stage'), wrap = $('cvWrap'); dpr = window.devicePixelRatio||1;
+    const table = !p.board;
     wrap.style.width = W+'px'; wrap.style.height = H+'px';
-    vw = Math.min(W, stage.clientWidth); vh = Math.min(H, stage.clientHeight);
+    vw = table ? stage.clientWidth : Math.min(W, stage.clientWidth); vh = table ? stage.clientHeight : Math.min(H, stage.clientHeight);
     c.style.width = vw+'px'; c.style.height = vh+'px';
-    const cr = c.getBoundingClientRect(), wr = wrap.getBoundingClientRect(); ox = Math.max(0, cr.left-wr.left); oy = Math.max(0, cr.top-wr.top);
+    c.style.position = table ? 'absolute' : ''; c.style.left = c.style.top = '';
+    if(table){
+      const sr = stage.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
+      ox = sr.left + stage.clientLeft - wr.left; oy = sr.top + stage.clientTop - wr.top;
+      c.style.left = ox+'px'; c.style.top = oy+'px';
+    } else {
+      const cr = c.getBoundingClientRect(), wr = wrap.getBoundingClientRect(); ox = Math.max(0, cr.left-wr.left); oy = Math.max(0, cr.top-wr.top);
+    }
   }
   c.width = Math.max(1, Math.round(vw*dpr)); c.height = Math.max(1, Math.round(vh*dpr));
   x.setTransform(dpr,0,0,dpr,-ox*dpr,-oy*dpr);
@@ -83,9 +95,9 @@ function draw(forExport){
   const css = getComputedStyle(document.documentElement);
   const col = n => css.getPropertyValue(n).trim();
   const mat = !forExport && !p.board;   // the board look: sage mat, shadows, piece-only grid (not in print, export or piece views)
-  x.fillStyle = forExport ? '#FFFFFF' : mat ? MAT : col('--panel'); x.fillRect(0,0,W,H);
+  x.fillStyle = forExport ? '#FFFFFF' : mat ? MAT : col('--panel'); if(mat) x.fillRect(ox, oy, vw, vh); else x.fillRect(0,0,W,H);
   x.save(); x.translate(m.l, m.t);
-  if(mat){ drawMat(x, p, cw, ch, q0, q1, r0, r1); drawPieceDecor(x, p, cw, ch, selPiece, q0, q1, r0, r1); }
+  if(mat){ drawMat(x, p, cw, ch, {x0:ox-m.l, y0:oy-m.t, x1:ox-m.l+vw, y1:oy-m.t+vh}); drawPieceDecor(x, p, cw, ch, selPiece, q0, q1, r0, r1); }
   else { x.fillStyle = forExport ? '#FFFFFF' : col('--cell-empty'); x.fillRect(0,0,p.cols*cw,p.rows*ch); }
   const ir = imageRect();
   if(!forExport){ x.save(); x.beginPath(); x.rect(0,0,p.cols*cw,p.rows*ch); x.clip();
@@ -127,7 +139,7 @@ function draw(forExport){
   if(mat && !pieceDrag) drawSeams(x, p, cw, ch, q0, q1, r0, r1);   // lettered seams between sweater pieces (hidden while a piece is dragged: they'd lag behind it)
   if(!forExport && layer==='picture' && ir && p.image.visible){ x.save(); x.strokeStyle = col('--accent'); x.lineWidth = 2; x.setLineDash([6,4]); x.strokeRect(ir.x, ir.y, ir.w, ir.h); x.restore(); }
   x.restore();
-  if(mat && !knit){ if(p.numbers) drawBoardNumbers(x, p, cw, ch, m, pieceDrag ? null : selPiece, q0, q1, r0, r1); }
+  if(mat && !knit){ if(p.numbers) drawBoardNumbers(x, p, cw, ch, m, pieceDrag ? null : selPiece, q0, q1, r0, r1, {x:ox, y:oy}); }
   else if(p.numbers || knit){
     const o = knit ? knitOpts() : {rowsFrom:'bottom', stitchFrom:'right'};
     x.fillStyle = forExport ? '#5B6475' : col('--ink2'); x.font = '11px Figtree, sans-serif'; x.textBaseline='middle';
@@ -145,8 +157,35 @@ function draw(forExport){
       if(done){ x.strokeStyle = col('--accent-ink'); x.lineWidth = 2; x.beginPath(); x.moveTo(X+s*.22, Y+s*.52); x.lineTo(X+s*.42, Y+s*.74); x.lineTo(X+s*.78, Y+s*.28); x.stroke(); }
     }
   }
-  if(!forExport){ let filled = 0, total = 0; for(const c of p.cells){ if(c!==NS){ total++; if(c) filled++; } } $('stCount').textContent = `${filled} of ${total} stitches filled`; }
+  if(!forExport){ let filled = 0, total = 0; for(const c of p.cells){ if(c!==NS){ total++; if(c) filled++; } } $('stCount').textContent = `${filled} of ${total} stitches filled`; placePieceBox(); }
   return c;
+}
+
+/* ---------- fitting the board to the mat ---------- */
+function piecesBox(p){
+  const I = cacheFor(p).islands;
+  return I.length ? {q0:Math.min(...I.map(i => i.q0)), q1:Math.max(...I.map(i => i.q1)), r0:Math.min(...I.map(i => i.r0)), r1:Math.max(...I.map(i => i.r1))} : {q0:0, q1:p.cols-1, r0:0, r1:p.rows-1};
+}
+// the part of the mat the bottom bar doesn't cover
+function matRoom(){
+  const st = $('stage'), bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bar-space')) || 0;
+  return {w:st.clientWidth, h:Math.max(80, st.clientHeight - bar)};
+}
+// The zoom that shows every piece, with air round them for their numbers and the selected piece's bubble.
+function fitZoom(p){
+  const room = matRoom(), b = piecesBox(p);
+  return Math.min((room.w - 64) / (b.q1 - b.q0 + 1), (room.h - Math.min(150, room.h/4)) / ((b.r1 - b.r0 + 1) * aspect(p)));
+}
+function centreBoard(){
+  const st = $('stage'), wrap = $('cvWrap'), b = piecesBox(cur), m = M(), room = matRoom();
+  st.scrollLeft = wrap.offsetLeft + m.l + (b.q0 + b.q1 + 1) / 2 * cellW(cur) - room.w / 2;
+  st.scrollTop = wrap.offsetTop + m.t + (b.r0 + b.r1 + 1) / 2 * cellH(cur) - room.h / 2;
+  draw();
+}
+function fitBoard(){
+  if(!cur) return;
+  cur.zoom = Math.max(.5, Math.min(16, Math.floor(fitZoom(cur) * 10) / 10));   // a whole sweater or a long scarf on a phone needs less than the slider's 2
+  syncControls(); draw(); centreBoard();
 }
 
 let scrollRaf = 0;
@@ -226,7 +265,7 @@ let zExact = 0;
 function zoomChartAt(factor, clientX, clientY){
   if(!cur || !(factor>0)) return;
   if(Math.abs(Math.round(zExact*10)/10 - cur.zoom) > 0.001) zExact = cur.zoom;
-  const next = Math.max(2, Math.min(80, zExact*factor)), rounded = Math.round(next*10)/10;
+  const next = Math.max(Math.min(2, zExact), Math.min(80, zExact*factor)), rounded = Math.round(next*10)/10;
   zExact = next;
   if(rounded===cur.zoom) return;                       // at the clamp (or no visible change): nothing moves
   const wrap = $('cvWrap'), stage = $('stage'), m = M(), r0 = wrap.getBoundingClientRect();
@@ -246,6 +285,8 @@ function cancelStroke(){
 }
 cv.addEventListener('pointerdown', ev => {
   if(!cur || ev.button===2) return;
+  // a press on the bare mat round the board drops a selection, and starts nothing
+  if(!knit && tool==='select' && layer!=='picture'){ const r = $('cvWrap').getBoundingClientRect(); if(ev.clientX<r.left || ev.clientX>r.right || ev.clientY<r.top || ev.clientY>r.bottom){ commitSel(); return; } }
   try{ cv.setPointerCapture(ev.pointerId); }catch(e){}   // synthetic or already-gone pointers can't be captured
   if(ev.pointerType==='touch'){
     tps.set(ev.pointerId, {x:ev.clientX, y:ev.clientY});
@@ -393,7 +434,7 @@ document.addEventListener('keydown', ev => {
   else if(/^[1-6]$/.test(k)){ swatch = +k-1; if(tool!=='bucket') setTool('paint'); renderPalette(); }
 });
 document.querySelectorAll('.tools button[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
-$('layerBtn').onclick = () => { if(!cur || !cur.image){ toast('Add a picture first.'); return; } setLayer(layer==='picture' ? 'stitches' : 'picture'); };
+$('layerBtn').onclick = () => { if(!cur || !cur.image){ toast('Add a picture first.'); return; } setLayer(layer==='picture' ? 'stitches' : 'picture'); if(layer==='picture') closeDrawer(); };
 
 /* ---------- side controls ---------- */
 $('zoom').oninput = () => { cur.zoom = +$('zoom').value; syncControls(); draw(); touch(); };
@@ -412,5 +453,4 @@ $('delBtn').onclick = () => deletePattern(cur);
 $('newPatBtn').onclick = () => openPattern(newPattern(null));
 $('newFolderBtn').onclick = () => prompt2('New folder', '', v => { store.folders.push({id:uid(), name:v, updated:Date.now()}); save(); renderTree(); fillMoveTo(); });
 $('libToggle').onclick = () => { $('library').classList.toggle('open'); $('side').classList.remove('open'); };
-$('sideToggle').onclick = () => { $('side').classList.toggle('open'); $('library').classList.remove('open'); };
 

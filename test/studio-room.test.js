@@ -175,3 +175,23 @@ test('mirror shows the piece', async () => {
   assert.ok(r > g + 20, `red ${r} green ${g}`);
   await pg.ctx.close();
 });
+
+test('no candles on the desk: ink pot and quill stay', async () => {
+  const pg = await app(); await setup(pg);
+  const r = await pg.evaluate(() => {
+    const {desk} = T.plan, reach = desk.w / 2 - 20, v = new T.THREE.Vector3();
+    let tall = 0, flames = 0;
+    T.room.group.getObjectByName('desk').traverse(o => {
+      if (!o.isMesh) return;
+      if (o.material.isMeshBasicMaterial && o.material.color.getHex() === 0xFFC265) flames++;
+      const p = o.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);
+        if (v.x > -reach - 3 && v.x < -reach + 8 && v.y > desk.topY + 12) tall++;   // where the two candles stood
+      }
+    });
+    return {tall, flames};
+  });
+  assert.deepEqual(r, {tall: 0, flames: 0});
+  await pg.ctx.close();
+});

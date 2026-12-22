@@ -89,13 +89,13 @@ test('light: setTarget moves the aim, beams are soft, there is no pendant', asyn
     T.rig.setTarget([30, 10, -20]);
     const names = []; T.rig.group.traverse(o => { if (o.name) names.push(o.name); });
     let opacity = 0; T.rig.group.traverse(o => { if (o.name === 'windowBeam' && o.material) opacity = Math.max(opacity, o.material.opacity); });
-    const points = T.rig.group.getObjectByName('dust');
-    return {aim: spot.target.position.toArray(), names, opacity, dust: points.geometry.attributes.position.count, studioLights: studioDebug.lights};
+    let points = 0; T.rig.group.traverse(o => { if (o.isPoints || /dust|mote/i.test(o.name)) points++; });
+    return {aim: spot.target.position.toArray(), names, opacity, points, studioLights: studioDebug.lights};
   });
   assert.deepEqual(r.aim, [30, 10, -20]);
   assert.ok(r.names.includes('windowBeam') && !r.names.includes('pendantShade'));
   assert.ok(r.opacity > 0 && r.opacity <= 0.14, `beam opacity ${r.opacity}`);
-  assert.ok(r.dust >= 200 && r.dust <= 300, `${r.dust} dust motes`);
+  assert.equal(r.points, 0, 'no dust motes');
   assert.ok(r.studioLights.length >= 3 && r.studioLights.every(l => l.type && /^#[0-9a-f]{6}$/.test(l.color)));
   await pg.ctx.close();
 });
@@ -139,21 +139,12 @@ test('finish: the edges are darker', async () => {
   await pg.ctx.close();
 });
 
-test('light: dust drifts, but not under reduced motion or on phone', async () => {
-  const run = async (quality, opts) => {
-    const pg = await app(quality, opts);
-    const r = await pg.evaluate(() => {
-      const d = T.rig.group.getObjectByName('dust').geometry.attributes.position;
-      const before = Array.from(d.array.slice(0, 3));
-      const first = T.rig.tick(100), second = T.rig.tick(1);
-      return {moved: before.some((v, i) => v !== d.array[i]), first, second};
-    });
-    await pg.ctx.close(); return r;
-  };
-  // every call returns true while live: a false would stop the redraw loop and freeze the dust
-  assert.deepEqual(await run('full', {}), {moved: true, first: true, second: true});
-  assert.deepEqual(await run('full', {reducedMotion: 'reduce'}), {moved: false, first: false, second: false});
-  assert.deepEqual(await run('phone', {}), {moved: false, first: false, second: false});
+test('light: the room is still, so nothing asks for another frame', async () => {
+  for (const quality of ['full', 'phone']) {
+    const pg = await app(quality);
+    assert.deepEqual(await pg.evaluate(() => [T.rig.tick(100), T.rig.tick(1)]), [false, false], quality);
+    await pg.ctx.close();
+  }
 });
 
 test('finish: a slow phone drops bloom, a full screen keeps it', async () => {
@@ -197,3 +188,60 @@ for (const [name, viewport, calls, tris] of [['desk', DESK, 300, 800000], ['phon
     await pg.ctx.close();
   });
 }
+
+// ----- round 3: a brighter room, and a very light blur behind the piece -----
+
+// the 3D canvas as numbers: mean brightness, and the pixels of boxes given as shares of the canvas
+const picture = pg => pg.evaluate(() => {
+  const c = studioDebug.canvas, o = document.createElement('canvas'); o.width = c.width; o.height = c.height;
+  const g = o.getContext('2d'); g.drawImage(c, 0, 0);
+  window.boxPixels = ([x0, y0, x1, y1]) => Array.from(g.getImageData(Math.round(x0 * c.width), Math.round(y0 * c.height), Math.round((x1 - x0) * c.width), Math.round((y1 - y0) * c.height)).data);
+  const d = g.getImageData(0, 0, c.width, c.height).data; let s = 0;
+  for (let i = 0; i < d.length; i += 4) s += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+  return s / (d.length / 4);
+});
+
+// the same view before round 3 (whole sweater preset, 1200 x 800, end of the move) measured 49.05
+const LUMA_BEFORE = 49.05;
+test('finish: the room is a little brighter, and white wool keeps its stitches', async () => {
+  const pg = await studioPage();
+  await openEnd(pg);
+  const luma = await picture(pg);
+  assert.ok(luma >= LUMA_BEFORE * 1.10 && luma <= LUMA_BEFORE * 1.35, `mean brightness ${luma.toFixed(1)}`);
+  await pg.click('#studioBack'); await pg.waitForFunction(() => !studio.open);
+  await pg.evaluate(() => { const b = cur.board || cur; b.cells.forEach((c, i) => { if (c !== NS) b.cells[i] = '#FFFFFF'; }); touch(); });
+  await openEnd(pg);
+  await picture(pg);
+  const clipped = await pg.evaluate(() => { const d = boxPixels([0.45, 0.55, 0.55, 0.75]); let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] >= 254 && d[i + 1] >= 254 && d[i + 2] >= 254) n++; return n / (d.length / 4); });
+  assert.ok(clipped < 0.01, `${clipped} of the sweater's middle is pure white`);
+  await pg.ctx.close();
+});
+
+// boxes of the desktop end view: bookshelves behind, and the sweater, table and mat in front
+const SHELVES = [0.1, 0.08, 0.3, 0.5], SHARP = { sweater: [0.45, 0.55, 0.55, 0.75], table: [0.3, 0.845, 0.4, 0.855], mat: [0.4, 0.92, 0.6, 0.98] };
+const drawn = (pg, how) => pg.evaluate(how => {
+  studio.post.blur = how.blur !== false; studio.post.render();
+}, how).then(() => picture(pg)).then(() => pg.evaluate(([SHELVES, SHARP]) => {
+  const d = boxPixels(SHELVES), w = Math.round((SHELVES[2] - SHELVES[0]) * studioDebug.canvas.width);
+  let edges = 0; for (let i = 0; i + 4 < d.length; i += 4) if ((i / 4 + 1) % w) edges += Math.abs(d[i] - d[i + 4]);
+  const sharp = {}; for (const k in SHARP) sharp[k] = boxPixels(SHARP[k]).join();
+  return { edges: edges / (d.length / 4), shelves: d.join(), sharp };
+}, [SHELVES, SHARP]));
+
+test('finish: a very light blur behind the piece only, at the end of the move', async () => {
+  const pg = await studioPage();
+  await stripes(pg); await openEnd(pg);
+  const on = await drawn(pg, {}), off = await drawn(pg, { blur: false });
+  assert.ok(on.edges < off.edges * 0.95, `shelf edges ${on.edges.toFixed(2)} with blur, ${off.edges.toFixed(2)} without`);
+  assert.ok(on.edges > off.edges * 0.5, 'very light: the books can still be told apart');
+  for (const k in SHARP) assert.ok(on.sharp[k] === off.sharp[k], `${k} stays sharp`);
+  // a slow phone that drops the glow drops the blur with it
+  await pg.evaluate(() => { studio.post.bloom = false; });
+  const slow = await drawn(pg, {}), slowOff = await drawn(pg, { blur: false });
+  assert.ok(slow.shelves === slowOff.shelves, 'no blur without bloom');
+  await pg.evaluate(() => { studio.post.bloom = true; sx.p = 0; studioRenderNow(); });
+  const start = await drawn(pg, {}), startOff = await drawn(pg, { blur: false });
+  assert.ok(start.shelves === startOff.shelves, 'none at the start of the move');
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});

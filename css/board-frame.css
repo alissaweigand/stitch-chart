@@ -1,11 +1,17 @@
-/* The mat sits on a dark-oak table: a CSS edge round the chart area, so print and export never carry it. */
-.stage{border:24px solid var(--oak);
-  /* wood grain: one gradient across the whole area, of which only the edge shows, so the streaks run on round the corners */
-  border-image:repeating-linear-gradient(178deg,
-    color-mix(in srgb,var(--oak),#000 18%) 0 2px,var(--oak) 2px 8px,color-mix(in srgb,var(--oak),#ffdcb4 7%) 8px 10px,var(--oak) 10px 19px) 24}
+/* The design screen is one dark-oak table with the sage mat on it. The wood is painted once, on .app; the
+   stage's border is see-through, so the grain runs on round the mat. CSS only, so never in print/export. */
+html{background:var(--oak)}
+.app{background-color:var(--oak);
+  background-image:repeating-linear-gradient(178deg,
+    color-mix(in srgb,var(--oak),#000 18%) 0 2px,var(--oak) 2px 8px,color-mix(in srgb,var(--oak),#ffdcb4 7%) 8px 10px,var(--oak) 10px 19px)}
+.stage{border:solid transparent;border-width:0 var(--edge) var(--edge-bottom);
+  border-radius:calc(var(--edge) + 6px) calc(var(--edge) + 6px) calc(var(--edge) + 6px) calc(var(--edge) + 6px) / 6px 6px calc(var(--edge-bottom) + 6px) calc(var(--edge-bottom) + 6px);background-clip:padding-box;
+  background-color:var(--mat);display:flex;flex-direction:column;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.5) transparent}
 /* dragged all the way down, the chart is gone and so is its edge */
 #splitTab.bottom:not([hidden]) ~ .stage{border-width:0}
-/* on the design board the mat runs right up to the wood; knit mode keeps its paper margin */
-.stage:has(> #cvWrap:not([hidden]) > canvas:not(.knit)){background:var(--mat)}
-/* no #id here: the reader sheet on phones (pattern-import.css) must still be able to add room below */
-.stage > .cvwrap:has(> canvas:not(.knit)){margin:0;box-shadow:none;border-radius:0}
+#splitTab.bottom:not([hidden]) ~ .stage::after{display:none}
+/* knit mode keeps its paper */
+.stage:has(> #cvWrap:not([hidden]) > canvas.knit){background-color:var(--sunken);display:block;border-width:var(--edge);border-color:var(--oak);border-radius:0}
+/* the board floats in the middle of the mat; the spacer keeps its last rows clear of the bottom bar */
+.stage > .cvwrap:has(> canvas:not(.knit)){flex:none;margin:auto;box-shadow:none;border-radius:0}
+.stage:has(> #cvWrap > canvas:not(.knit))::after{content:"";flex:0 0 var(--bar-space)}

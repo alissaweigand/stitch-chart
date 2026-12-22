@@ -44,16 +44,12 @@ function importPattern(text, size){
 
 /* ---------- where the pieces stand, and how far in ---------- */
 const MIN_ZOOM = 2;   // the editor's smallest stitch
-function piecesBox(p){
-  const all = p.pieces.map(rec => pieceIsland(p, rec));
-  return {q0: Math.min(...all.map(I => I.q0)), q1: Math.max(...all.map(I => I.q1)), r0: Math.min(...all.map(I => I.r0)), r1: Math.max(...all.map(I => I.r1))};
-}
 // The largest stitch at which every piece is in the chart area at once.
 function zoomToFit(p){
-  const st = $('stage'), b = piecesBox(p), m = M(), edge = 2 * 24 + 8;   // the chart's margin, and a little air
+  const st = $('stage'), b = piecesBox(p), room = matRoom(), edge = 56;   // a little air, and the numbers
   const sheet = innerWidth <= 600 && !$('readerPanel').hidden ? $('readerPanel').offsetHeight : 0;
-  return Math.min((st.clientWidth - edge - m.l - m.r) / (b.q1 - b.q0 + 1),
-    (st.clientHeight - sheet - edge - m.t - m.b) / ((b.r1 - b.r0 + 1) * aspect(p)));
+  return Math.min((room.w - edge) / (b.q1 - b.q0 + 1),
+    (Math.min(room.h, st.clientHeight - sheet) - edge) / ((b.r1 - b.r0 + 1) * aspect(p)));
 }
 // Sweater pieces in one row are very wide. When that can't be shown whole even at the smallest stitch,
 // the sleeves move under the Back and Front.
@@ -72,7 +68,7 @@ function showWholeImport(p){
   const st = $('stage'), b = piecesBox(p), m = M(), wrap = $('cvWrap');
   const sheet = innerWidth <= 600 && !$('readerPanel').hidden ? $('readerPanel').offsetHeight : 0;
   st.scrollLeft = wrap.offsetLeft + m.l + (b.q0 + b.q1 + 1) / 2 * cellW(p) - st.clientWidth / 2;
-  st.scrollTop = wrap.offsetTop + m.t + (b.r0 + b.r1 + 1) / 2 * cellH(p) - (st.clientHeight - sheet) / 2;
+  st.scrollTop = wrap.offsetTop + m.t + (b.r0 + b.r1 + 1) / 2 * cellH(p) - Math.min(matRoom().h, st.clientHeight - sheet) / 2;
   draw(); revealBand();
 }
 

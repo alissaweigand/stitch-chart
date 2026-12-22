@@ -2,7 +2,7 @@
 // and black-and-white fill paints with the darkest and lightest of your colours.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startServer, openApp, closeBrowser, openFiles } = require('./helpers');
+const { startServer, openApp, closeBrowser, openFiles, openSettings } = require('./helpers');
 
 let server;
 before(async () => { server = await startServer(); });
@@ -11,7 +11,9 @@ after(async () => { await closeBrowser(); await server.close(); });
 const SRC = ['#C8102E', '#F2C14E', '#2F5FB3'];
 // colours inside stitch (q, r): every pixel, as hex
 const cellPixels = (pg, q, r) => pg.evaluate(([q, r]) => {
-  const m = M(), dpr = devicePixelRatio, x0 = Math.ceil((m.l + q * cellW(cur)) * dpr) + 1, y0 = Math.ceil((m.t + r * cellH(cur)) * dpr) + 1;
+  $('stage').scrollTo(0, 0); draw();   // the board opens centred: bring its top-left stitches into view
+  const m = M(), dpr = devicePixelRatio, b = $('cvWrap').getBoundingClientRect(), c = cv.getBoundingClientRect();   // the canvas covers the whole mat
+  const x0 = Math.ceil((b.x - c.x + m.l + q * cellW(cur)) * dpr) + 1, y0 = Math.ceil((b.y - c.y + m.t + r * cellH(cur)) * dpr) + 1;
   const w = Math.floor(cellW(cur) * dpr) - 2, h = Math.floor(cellH(cur) * dpr) - 2;
   const d = document.getElementById('cv').getContext('2d').getImageData(x0, y0, w, h).data, out = [];
   for(let i = 0; i < d.length; i += 4) out.push('#' + [d[i], d[i + 1], d[i + 2]].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase());
@@ -53,7 +55,7 @@ test('contrast-shows-design', async () => {
   });
   const centre = async () => (await cellPixels(pg, 1, 0))[40];
   assert.ok(near(await centre(), '#2B3A6B'), 'yarn colour by default');
-  await pg.click('#contrastBtn');
+  await openSettings(pg, 'yarns'); await pg.click('#contrastBtn');
   assert.ok(near(await centre(), '#000000'), 'design colour with High contrast on');
   assert.equal(await pg.getAttribute('#contrastBtn', 'aria-pressed'), 'true');
   await pg.click('#contrastBtn');
@@ -73,7 +75,7 @@ test('bw-fill-uses-yarns', async () => {
     setImage(new File([blob], 'gradient.png', { type: 'image/png' }));
   });
   await pg.waitForTimeout(800);
-  await pg.check('input[name=pxMode][value=bw]'); await pg.click('#pxBtn'); await pg.waitForTimeout(200);
+  await openSettings(pg, 'picture'); await pg.check('input[name=pxMode][value=bw]'); await pg.click('#pxBtn'); await pg.waitForTimeout(200);
   const used = await pg.evaluate(() => [...new Set(cur.cells.filter(c => c && c !== NS))].sort());
   assert.deepEqual(used, ['y:yc', 'y:yn']);
   assert.deepEqual(pg.errors, []);

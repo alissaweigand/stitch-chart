@@ -1,6 +1,6 @@
 /* ---------- the library work room ---------- */
 // The back wall in thirds: bookcases, then a panelled middle with the desk under the gold mirror, then bookcases.
-// Also the side walls, left window, floor, rug and work table. Where things stand comes from studioPlan.
+// Also the side walls, left window, floor, rug and work table; the yarn, cat, painting and chairs are room-extras.js. Where things stand comes from studioPlan.
 // World in cm, y up, origin at the table top's centre; the camera looks towards -z at the back wall.
 // Everything is drawn on canvases in code. Lighting is another file's job: no lights here.
 
@@ -113,13 +113,21 @@ function legGeometry(THREE, r, h){
   return roomLathe(THREE, [[0, 0], [0.6, 0], [1, 0.07], [0.7, 0.15], [0.85, 0.22], [1.3, 0.66], [1.5, 0.8], [0.9, 0.86], [1.4, 0.93], [1.4, 1]].map(([a, b]) => [a * r, b * h]), 14);
 }
 
-// bookcases filling x0..x1 against the back wall: posts between bays, moulded cornice, plinth, shelves, books
-function bookWall(THREE, x0, x1, zBack, mats, seed){
+// where a bookcase's k-th shelf board has its top, and the open stretches between its posts
+const roomShelfY = k => ROOM_FLOOR_Y + 14 + k * SHELF_GAP + 1.7;
+function roomBays(x0, x1){
+  const n = Math.max(1, Math.round((x1 - x0) / 58)), bay = (x1 - x0 - 5) / n;
+  return Array.from({length: n}, (_, i) => [x0 + 5 + i * bay, x0 + (i + 1) * bay]);
+}
+
+// bookcases filling x0..x1 against the back wall: posts between bays, moulded cornice, plinth, shelves, books.
+// `cuts` = [{y, x0, x1}]: stretches of a shelf the books leave free for something else
+function bookWall(THREE, x0, x1, zBack, mats, seed, cuts){
   const group = new THREE.Group(), w = x1 - x0, cx = (x0 + x1) / 2, top = 208;
   const zMid = zBack + SHELF_DEPTH / 2, zFront = zBack + SHELF_DEPTH;
   const box = (bw, bh, bd, x, y, z, m, bevel) => roomAdd(THREE, group, roomBox(THREE, bw, bh, bd, bevel), m, x, y, z);
   box(w, top - ROOM_FLOOR_Y, 1, cx, (top + ROOM_FLOOR_Y) / 2, zBack + 0.5, mats.deep);
-  const bays = Math.max(1, Math.round(w / 58)), bay = (w - 5) / bays;
+  const spans = roomBays(x0, x1), bays = spans.length, bay = (w - 5) / bays;
   for(let i = 0; i <= bays; i++){
     const x = x0 + 2.5 + i * bay;
     box(5, top - ROOM_FLOOR_Y, SHELF_DEPTH + 1, x, (top + ROOM_FLOOR_Y) / 2, zMid + 0.5, mats.wood, 1);
@@ -134,11 +142,14 @@ function bookWall(THREE, x0, x1, zBack, mats, seed){
     const y = ROOM_FLOOR_Y + 14 + k * SHELF_GAP;
     box(w - 4, 3.4, SHELF_DEPTH + 1, cx, y, zMid + 0.5, mats.wood, 0.9);
     roomAdd(THREE, group, shadow.clone(), mats.under, cx, y + SHELF_GAP - 8.6, zBack + SHELF_DEPTH - 1.4).receiveShadow = false;
-    for(let i = 0; i < bays; i++) shelves.push({x0: x0 + 5 + i * bay, x1: x0 + (i + 1) * bay, y: y + 1.7, z: zBack + 1, depth: SHELF_DEPTH - 2, maxH: Math.min(29, SHELF_GAP - 4.5)});
+    for(const [from, to] of spans) shelves.push({x0: from, x1: to, y: y + 1.7, z: zBack + 1, depth: SHELF_DEPTH - 2, maxH: Math.min(29, SHELF_GAP - 4.5)});
   }
   shadow.dispose();
   roomMerge(THREE, group);
-  group.add(buildBooks(THREE, shelves, seed));
+  let free = shelves;
+  for(const c of cuts || []) free = free.flatMap(s => Math.abs(s.y - c.y) > 1 || c.x1 <= s.x0 || c.x0 >= s.x1 ? [s]
+    : [{...s, x1: c.x0}, {...s, x0: c.x1}].filter(p => p.x1 - p.x0 > 3));
+  group.add(buildBooks(THREE, free, seed));
   return group;
 }
 
@@ -170,12 +181,6 @@ function roomDesk(THREE, plan, mats){
   const stack = (x, dz, list) => { let y = topY; for(const [bw, bh, m] of list){ box(bw, bh, 11, x, y + bh / 2, dz, m, 0.5); box(bw - 0.8, bh - 1, 11.2, x + 0.8, y + bh / 2, dz, mats.wax, 0); y += bh; } };
   stack(-reach * 0.55, 5, [[14, 3.2, mats.red], [12.5, 2.6, mats.green], [11, 2.8, mats.tan]]);
   if(reach > 18){
-    const x = -reach, holder = [[0, 0], [3.6, 0], [3.6, 0.8], [1, 2], [0.7, 6], [1.8, 7], [0, 7]];
-    for(const [dx, h] of [[0, 17], [6, 11]]){
-      add(roomLathe(THREE, holder, 14), mats.gilt, x + dx, topY, -2, true);
-      add(new THREE.CylinderGeometry(1.1, 1.1, h, 10), mats.wax, x + dx, topY + 7 + h / 2, -2, true);
-      add(new THREE.SphereGeometry(0.7, 8, 6), mats.flame, x + dx, topY + 8.6 + h, -2).scale.y = 2;
-    }
     add(roomLathe(THREE, [[0, 0], [3.5, 0], [6, 4.5], [5, 10], [2.2, 13], [2.2, 15.5], [3, 16]], 20), mats.ink, reach * 0.8, topY, -3, true);
     add(roomLathe(THREE, [[0, 0], [3, 0], [3.3, 3.5], [1.4, 4.6], [1.6, 5.6], [0, 5.6]], 14), mats.ink, reach * 0.45, topY, 7, true);
     add(new THREE.ConeGeometry(0.7, 13, 6), mats.wax, reach * 0.45 + 2.5, topY + 11, 7).rotation.z = -0.4;   // a quill
@@ -291,7 +296,6 @@ function buildRoom(THREE, renderer, layout, quality){
     under: new THREE.MeshBasicMaterial({map: roomTex(THREE, underShelfCanvas()), transparent: true, depthWrite: false}),
     shade: std({color: 0x8A744E, emissive: 0xD08A40, emissiveIntensity: 0.75, side: THREE.DoubleSide, roughness: 0.9}),
     wax: std({color: 0xD9C8A2, emissive: 0x221606}),
-    flame: new THREE.MeshBasicMaterial({color: 0xFFC265}),
     red: std({color: 0x4F201B}), green: std({color: 0x2A3D2C}), tan: std({color: 0x6E5126}),
     ink: std({color: 0x1F3A40, roughness: 0.2, metalness: 0.3}),
     sky: new THREE.MeshBasicMaterial({map: roomTex(THREE, skyCanvas(ts / 2))}),
@@ -302,8 +306,9 @@ function buildRoom(THREE, renderer, layout, quality){
   group.add(shell.getObjectByName('floor'));                  // the floor is its own part of the room
   put(shell, 'walls');
   const ceiling = put(roomCeiling(THREE, plan, mats, ts), 'ceiling');
-  put(bookWall(THREE, -wallHalf, -inner, zBack, mats, 101), 'backShelvesLeft');
-  put(bookWall(THREE, inner, wallHalf, zBack, mats, 118), 'backShelvesRight');
+  const extras = buildRoomExtras(THREE, renderer, plan, quality); group.add(extras.group);
+  put(bookWall(THREE, -wallHalf, -inner, zBack, mats, 101, extras.cuts), 'backShelvesLeft');
+  put(bookWall(THREE, inner, wallHalf, zBack, mats, 118, extras.cuts), 'backShelvesRight');
   put(roomDesk(THREE, plan, mats), 'desk');
   put(roomWindow(THREE, plan.window, mats), 'window');
   put(roomTable(THREE, layout.tableW, layout.tableD, mats), 'table');
@@ -315,7 +320,8 @@ function buildRoom(THREE, renderer, layout, quality){
   const mirrorPart = buildMirror(THREE, renderer, quality, plan); group.add(mirrorPart.group);
 
   const dispose = () => {
-    group.remove(mirrorPart.group); mirrorPart.dispose();   // the mirror frees its own
+    group.remove(mirrorPart.group); mirrorPart.dispose();   // the mirror and the extras free their own
+    group.remove(extras.group); extras.dispose();
     const seen = new Set();
     const kill = r => { if(r && !seen.has(r)){ seen.add(r); r.dispose(); } };
     group.traverse(o => {

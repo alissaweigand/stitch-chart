@@ -1,7 +1,10 @@
 // Folders and patterns: the library panel, dialogs, opening and closing a pattern.
 /* ---------- library ---------- */
 function renderTree(){
-  const t = $('tree'); t.innerHTML = '';
+  const t = $('tree');
+  // the open project's Name and Folder fields move under its row: park them before the list is rebuilt
+  const open = openProject, focused = open.contains(document.activeElement) ? document.activeElement : null;
+  open.hidden = true; t.after(open); t.innerHTML = '';
   if(!store.patterns.length && !store.folders.length){ t.innerHTML = '<div class="empty">No patterns yet. Start one with “New pattern”.</div>'; return; }
   const groups = [{id:null,name:'Unfiled'}].concat(store.folders);
   groups.forEach(f => {
@@ -27,15 +30,19 @@ function renderTree(){
       const nm = document.createElement('span'); nm.className='nm'; nm.textContent = p.name;
       const meta = document.createElement('span'); meta.className='meta'; meta.textContent = (p.pieces || []).length > 1 ? `${p.pieces.length} pieces` : (p.pieces && p.pieces[0] && p.pieces[0].box ? `${p.pieces[0].box.w}×${p.pieces[0].box.h}` : `${p.cols}×${p.rows}`);
       const bb = document.createElement('span'); bb.className='rowbtns';
+      const on = d.classList.contains('active');
+      bb.append(mkBtn('✎', 'Rename pattern', () => on ? $('patName').select() : prompt2('Rename pattern', p.name, v => { p.name = v; p.updated = Date.now(); save(); renderTree(); })));
       bb.append(mkBtn('🗑','Delete pattern', ev => { ev.stopPropagation(); deletePattern(p); }));
       d.append(th, nm, meta, bb);
       d.onclick = () => openPattern(p);
       items.append(d);
+      if(on){ open.hidden = false; items.append(open); if(focused) focused.focus({preventScroll:true}); }
     });
     el.append(items); t.append(el);
   });
 }
-function mkBtn(txt, title, fn){ const b = document.createElement('button'); b.className='quiet'; b.textContent=txt; b.title=title; b.onclick = ev => { ev.stopPropagation(); fn(ev); }; return b; }
+const openProject = $('openProject');
+function mkBtn(txt, title, fn){ const b = document.createElement('button'); b.className='quiet'; b.textContent=txt; b.title=title; b.setAttribute('aria-label', title); b.onclick = ev => { ev.stopPropagation(); fn(ev); }; return b; }
 function drawThumb(c, p){
   const s = 22; c.width = s; c.height = s; const x = c.getContext('2d');
   const nx = Math.min(s, p.cols), ny = Math.min(s, p.rows), sx = s/nx, sy = s/ny;
@@ -85,6 +92,8 @@ function openPattern(p){
   syncControls(); fillMoveTo(); renderPalette(); loadRefImage(); renderTree(); stopKnit(); setLayer('stitches'); draw();
   patternHooks.forEach(f => f(p));
   $('library').classList.remove('open');
+  // a new project is zoomed to show every piece; a saved one keeps its zoom, with the pieces in the middle
+  if(p.fit){ delete p.fit; fitBoard(); } else centreBoard();
 }
 function closePattern(){
   stopKnit(); $('knitBtn').hidden = true;

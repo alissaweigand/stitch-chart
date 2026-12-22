@@ -1,7 +1,7 @@
 // The Pieces tool: tap to select, drag to move, rename, remove, and the size fields resizing the selected piece.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startServer, openApp, closeBrowser, cellPoint, openFiles } = require('./helpers');
+const { startServer, openApp, closeBrowser, cellPoint, openFiles, openSettings, closeSettings } = require('./helpers');
 
 let server;
 before(async () => { server = await startServer(); });
@@ -29,6 +29,10 @@ async function dragCell(pg, from, to) {
   const b = await cellPoint(pg, to[0], to[1]); await pg.mouse.move(b.x, b.y, { steps: 4 }); await pg.mouse.up();
   await pg.waitForTimeout(100);
 }
+// the size fields are in the drawer: open it, look, and put it away again
+async function sizeShown(pg) {
+  await openSettings(pg, 'size'); const seen = await pg.isVisible('#cols'); await closeSettings(pg); return seen;
+}
 async function clickCell(pg, q, r) { const a = await cellPoint(pg, q, r); await pg.mouse.click(a.x, a.y); await pg.waitForTimeout(100); }
 
 test('tap selects, mat clears', async () => {
@@ -39,13 +43,13 @@ test('tap selects, mat clears', async () => {
   assert.equal(s.sel, s.recs[1].id);
   assert.equal(await pg.isVisible('#pieceBox'), true);
   assert.equal(await pg.inputValue('#pieceName'), 'Piece 2');
-  assert.equal(await pg.isVisible('#cols'), true);
+  assert.equal(await sizeShown(pg), true);
   assert.equal(await pg.inputValue('#cols'), '7'); assert.equal(await pg.inputValue('#rows'), '10');
   await clickCell(pg, 3, 3);   // mat
   s = await state(pg);
   assert.equal(s.sel, null);
   assert.equal(await pg.isVisible('#pieceBox'), false);
-  assert.equal(await pg.isVisible('#cols'), false, 'no piece, no size fields');
+  assert.equal(await sizeShown(pg), false, 'no piece, no size fields');
   assert.deepEqual(pg.errors, []);
   await pg.ctx.close();
 });
@@ -54,7 +58,7 @@ test('a pattern with one piece opens with it selected', async () => {
   const pg = await appWith(twoPieces({ cells: new Array(200).fill('') }));
   const s = await state(pg);
   assert.equal(s.sel, s.recs[0].id);
-  assert.equal(await pg.isVisible('#cols'), true);
+  assert.equal(await sizeShown(pg), true);
   assert.equal(await pg.inputValue('#cols'), '20');
   await pg.ctx.close();
 });
@@ -137,7 +141,7 @@ test('size fields change the selected piece', async () => {
   const pg = await appWith(twoPieces({ cols: 40, rows: 50, cells }));
   assert.equal(await pg.inputValue('#cols'), '40'); assert.equal(await pg.inputValue('#rows'), '50');
   await pg.evaluate(() => { const b = cur.pieces[0].box; cur.cells[(b.r + b.h - 1) * cur.cols + b.q] = '#C8102E'; });   // a mark on the bottom row
-  await pg.fill('#rows', '60'); await pg.press('#rows', 'Tab'); await pg.waitForTimeout(150);
+  await openSettings(pg, 'size'); await pg.fill('#rows', '60'); await pg.press('#rows', 'Tab'); await pg.waitForTimeout(150);
   let s = await state(pg), rec = s.recs[0];
   assert.equal(rec.box.h, 60); assert.equal(rec.box.w, 40);
   assert.equal(s.rows, 60 + 24);
@@ -160,7 +164,7 @@ test('a size change that would touch another piece is refused', async () => {
   await pg.click('[data-tool=pieces]');
   await clickCell(pg, 28, 16);
   const before = await pg.evaluate(() => cur.cells.slice());
-  await pg.fill('#cols', '9'); await pg.press('#cols', 'Tab'); await pg.waitForTimeout(150);   // two more columns on the left: onto piece 1
+  await openSettings(pg, 'size'); await pg.fill('#cols', '9'); await pg.press('#cols', 'Tab'); await pg.waitForTimeout(150);   // two more columns on the left: onto piece 1
   assert.deepEqual(await pg.evaluate(() => cur.cells), before);
   assert.match(await pg.textContent('#toast'), /Pieces need a gap of mat between them/);
   assert.equal(await pg.inputValue('#cols'), '7', 'the field goes back');

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { startServer, openApp, closeBrowser, text, openFiles } = require('./helpers');
+const { startServer, openApp, closeBrowser, text, openFiles, openSettings } = require('./helpers');
 
 const HELPER = 'https://helper.test';
 let server, NAVY_PNG, STRIPES_PNG;
@@ -35,6 +35,7 @@ const json = (r, status, body) => r.fulfill({ status, contentType: 'application/
 const near = (hex, ref) => { const a = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), b = [1, 3, 5].map(i => parseInt(ref.slice(i, i + 2), 16)); return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 30; };
 
 async function searchFor(pg, brand, colour) {
+  await openSettings(pg, 'yarns');
   await pg.click('#yarnAddBought'); await pg.fill('#byBrand', brand); await pg.fill('#byColour', colour); await pg.click('#bySearch');
 }
 
@@ -86,7 +87,7 @@ test('search-failure-falls-back', async () => {
 test('manual-photo-route', async () => {
   const pg = await withHelper({ search: r => json(r, 200, results(1)), photo: () => NAVY_PNG });
   const f = path.join(os.tmpdir(), 'navy-yarn.png'); fs.writeFileSync(f, NAVY_PNG);
-  await pg.click('#yarnAddBought'); await pg.fill('#byBrand', 'Lion Brand'); await pg.fill('#byColour', 'Navy');
+  await openSettings(pg, 'yarns'); await pg.click('#yarnAddBought'); await pg.fill('#byBrand', 'Lion Brand'); await pg.fill('#byColour', 'Navy');
   assert.match(await pg.getAttribute('#byImageSearch', 'href'), /google\.com\/search\?tbm=isch&q=Lion%20Brand%20Navy%20yarn/);
   await pg.setInputFiles('#byFile', f);
   await pg.waitForSelector('#byColours:not([hidden])'); await pg.click('#bySave');
@@ -97,7 +98,7 @@ test('manual-photo-route', async () => {
 
 test('settings test button reports working search', async () => {
   const pg = await withHelper({ search: r => json(r, 200, results(2)), photo: () => NAVY_PNG });
-  await pg.click('#yarnSettings'); await pg.fill('#ysUrl', HELPER + '/'); await pg.click('#ysTest'); await pg.waitForTimeout(300);
+  await openSettings(pg, 'yarns'); await pg.click('#yarnSettings'); await pg.fill('#ysUrl', HELPER + '/'); await pg.click('#ysTest'); await pg.waitForTimeout(300);
   assert.equal(await text(pg, '#ysMsg'), 'Yarn search is working.');
   await pg.click('#ysSave');
   assert.equal(await pg.evaluate(() => localStorage.getItem('stitchchart:helper')), HELPER);

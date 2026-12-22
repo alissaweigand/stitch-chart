@@ -3,7 +3,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { startServer, openApp, closeBrowser, fakeGitHub, text, cellPoint, openFiles, closeName } = require('./helpers');
+const { startServer, openApp, closeBrowser, fakeGitHub, text, cellPoint, openFiles, closeName, openSettings, closeSettings } = require('./helpers');
 
 let server;
 before(async () => { server = await startServer(); });
@@ -11,7 +11,7 @@ after(async () => { await closeBrowser(); await server.close(); });
 
 async function newPatternWithStroke(pg, name, folder) {
   if (folder) { await openFiles(pg); await pg.click('#newFolderBtn'); await pg.fill('#dlgInput', folder); await pg.click('#dlgOk'); }
-  await openFiles(pg); await pg.click('#newPatBtn'); await pg.fill('#patName', name); await pg.press('#patName', 'Tab');
+  await openFiles(pg); await pg.click('#newPatBtn'); await openFiles(pg); await pg.fill('#patName', name); await pg.press('#patName', 'Tab');
   if (folder) await pg.selectOption('#moveTo', { label: folder });
   // piece cells (2,3) to (19,17); the piece sits inside the 12-cell mat margin
   const a = await cellPoint(pg, 12 + 2, 12 + 3), b = await cellPoint(pg, 12 + 19, 12 + 17);
@@ -49,9 +49,9 @@ test('sync carries patterns, row progress, deletes and conflicts between devices
   assert.match(await text(A, '#knitRowLabel'), /Row 5 of 50 \(4 done\)/);
   await A.click('#knitBack');
 
-  await openFiles(A); await A.click('#newPatBtn'); await A.fill('#patName', 'Test swatch'); await A.press('#patName', 'Tab'); await A.waitForTimeout(5000);
+  await openFiles(A); await A.click('#newPatBtn'); await openFiles(A); await A.fill('#patName', 'Test swatch'); await A.press('#patName', 'Tab'); await A.waitForTimeout(5000);
   await syncNow(B); assert.match(await text(B, '#tree'), /Test swatch/);
-  await A.click('#delBtn'); await A.click('#cdlgOk'); await A.waitForTimeout(5000);
+  await openSettings(A, 'pattern'); await A.click('#delBtn'); await A.click('#cdlgOk'); await A.waitForTimeout(5000);
   await syncNow(B); assert.doesNotMatch(await text(B, '#tree'), /Test swatch/);
 
   await openFiles(A); await A.click('.pat >> text=Bunny scarf'); await B.click('#knitBack').catch(() => {});
@@ -86,10 +86,10 @@ test('old Claude-page storage loads, long charts print across pages, snapshots r
   const old = fs.readFileSync(path.join(__dirname, 'fixtures', 'backup-v1.json'), 'utf8');
   const pg = await openApp({ init: { fn: v => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('stitchchart:v1', v); sessionStorage.setItem('seeded', '1'); } }, arg: old } });
   assert.match(await text(pg, '#tree'), /Bunny scarf/);
-  await pg.fill('#rows', '1500');   // the piece is 40 wide and print works on the piece, so this gives 19 pages again
+  await openSettings(pg, 'size'); await pg.fill('#rows', '1500');   // the piece is 40 wide and print works on the piece, so this gives 19 pages again
   await pg.press('#rows', 'Tab'); await pg.waitForTimeout(800);
   await pg.evaluate(() => { window.print = () => { window.__printed = (window.__printed || 0) + 1; }; });
-  await pg.click('#printBtn'); await pg.click('#pdlg button[value=ok]'); await pg.waitForTimeout(1500);
+  await openSettings(pg, 'pattern'); await pg.click('#printBtn'); await pg.click('#pdlg button[value=ok]'); await pg.waitForTimeout(1500);
   assert.equal(await pg.locator('#printArea img').count(), 19);
   assert.equal(await pg.evaluate(() => window.__printed), 1);
   await pg.evaluate(() => dispatchEvent(new Event('afterprint')));

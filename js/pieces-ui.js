@@ -13,6 +13,19 @@ function syncPieceFields(){
   if(document.activeElement!==$('pieceName')) $('pieceName').value = rec.name;
   $('cols').value = I ? I.q1-I.q0+1 : rec.box.w; $('rows').value = I ? I.r1-I.r0+1 : rec.box.h;
 }
+// The piece bubble sits above its piece, or below when there is no room, always on the mat and clear of the bar.
+function placePieceBox(){
+  const box = $('pieceBox'), rec = !pieceDrag && !knit && selRec(), I = rec && pieceIsland(cur, rec);
+  box.style.visibility = I ? '' : 'hidden';
+  if(!I || box.hidden) return;
+  const st = $('stage'), work = st.parentElement.getBoundingClientRect(), sr = st.getBoundingClientRect(), wr = $('cvWrap').getBoundingClientRect(), m = M(), room = matRoom();
+  const x0 = sr.left + st.clientLeft, y0 = sr.top + st.clientTop, w = box.offsetWidth, h = box.offsetHeight;
+  const top = wr.top + m.t + I.r0*cellH(cur), bottom = wr.top + m.t + (I.r1+1)*cellH(cur), mid = wr.left + m.l + (I.q0+I.q1+1)/2*cellW(cur);
+  let y = top - h - 8;
+  if(y < y0 + 8) y = bottom + 24 + h <= y0 + room.h ? bottom + 24 : y0 + 8;
+  box.style.left = Math.round(Math.max(x0 + 8, Math.min(x0 + st.clientWidth - w - 8, mid - w/2)) - work.left) + 'px';
+  box.style.top = Math.round(y - work.top) + 'px';
+}
 function selectPiece(id){
   selPiece = id && cur && (cur.pieces || []).some(r => r.id===id) ? id : null;
   syncPieceFields(); draw();

@@ -17,8 +17,9 @@ const tealOnLeftEdge = pg => pg.evaluate(() => {
   $('stage').scrollTo(0, 0); draw();
   const c = cv, m = M(), cw = cellW(cur), ch = cellH(cur), b = cur.pieces[0].box, dpr = c.width / parseFloat(c.style.width || c.width);
   const x = c.getContext('2d'); let n = 0;
+  const at = $('cvWrap').getBoundingClientRect(), cr = c.getBoundingClientRect(), ox = at.x - cr.x, oy = at.y - cr.y;   // the canvas covers the whole mat
   for (let y = m.t + (b.r + 22) * ch; y < m.t + (b.r + 31) * ch; y++) for (let dx = -1; dx <= 2; dx++) {
-    const d = x.getImageData(Math.round((m.l + b.q * cw + dx) * dpr), Math.round(y * dpr), 1, 1).data;
+    const d = x.getImageData(Math.round((ox + m.l + b.q * cw + dx) * dpr), Math.round((oy + y) * dpr), 1, 1).data;
     if (d[1] - d[0] > 40) n++;
   }
   return n;
