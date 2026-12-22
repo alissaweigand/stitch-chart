@@ -84,6 +84,7 @@
       <button class="quiet warn" id="knitSkipped" hidden></button>
       <span class="hint" id="knitDir"></span>
     </div>
+    <p class="reader-banner" id="readerBanner" role="status" hidden></p>
     <section class="pane3d" id="pane3d" aria-label="3D view" hidden>
   <div class="v3dhead"><h2>3D</h2><span class="v3dname" id="v3dName"></span><button class="quiet" id="v3dClose" aria-label="Close 3D view">✕</button></div>
   <div class="v3dstage" id="v3dStage" tabindex="0" aria-label="3D view of the piece. Drag or use the arrow keys to turn it."><p class="v3dwait" id="v3dWait">Loading 3D…</p></div>
@@ -137,6 +138,10 @@
       </section>
     </div>
     <div id="sideBody" hidden>
+      <section class="sec" id="readerSec" hidden>
+        <h2>Written pattern</h2>
+        <button id="readerOpen">Questions from the reader</button>
+      </section>
       <section class="sec" id="pieceBox" hidden>
         <h2>Piece</h2>
         <div class="field"><label for="pieceName">Name</label><input type="text" id="pieceName" maxlength="60" autocomplete="off"></div>
@@ -228,6 +233,13 @@
         <div class="inline"><button id="dupBtn">Duplicate</button><button id="clearBtn">Clear stitches</button><button id="delBtn" style="color:var(--danger)">Delete</button></div>
       </section>
     </div>
+  </aside>
+
+  <aside class="reader" id="readerPanel" aria-labelledby="readerTitle" hidden>
+    <div class="reader-head"><h2 id="readerTitle">Questions from the reader</h2><button class="quiet" id="readerClose" aria-label="Close questions">✕</button></div>
+    <p class="reader-sub" id="readerSub"></p>
+    <div class="reader-body" id="readerBody"></div>
+    <div class="reader-foot"><button id="readerPlain">Show the pattern in plain English</button></div>
   </aside>
 </div>
 
@@ -410,6 +422,8 @@
 <script src="js/pattern/glossary.js"></script>
 <script src="js/pattern/shape.js"></script>
 <script src="js/pattern/read.js"></script>
+<script src="js/pattern/rebuild.js"></script>
+<script src="js/pattern/questions-panel.js"></script>
 <script src="js/pattern/import-ui.js"></script>
 <script src="js/main.js"></script>
 </body>

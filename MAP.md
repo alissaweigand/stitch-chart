@@ -49,7 +49,9 @@ Scripts, in load order (classic scripts sharing globals)
   - `js/pattern/glossary.js` — `GLOSSARY` of knitting shorthand and `plainLine`.
   - `js/pattern/shape.js` — `shapePiece(steps, gauge)`: one piece's grid (row 0 at the top), `rowsByLine`, `assumptions`, `problems`.
   - `js/pattern/extract.js` — `readPatternText(file)`: the words from a PDF (pdf.js) or photo (Tesseract.js), loaded from the CDN on first use.
-  - `js/pattern/import-ui.js` — the `#importDlg` dialog (opened by Home's `#importPatternBtn`) and `importPattern(text, size)`: a board through `boardFrom` with Back, Front, Left and Right sleeve, the pattern's gauge, rib notes and `p.importSource`; toasts the number of questions. Styles `css/pattern-import.css`.
+  - `js/pattern/import-ui.js` — the `#importDlg` dialog (opened by Home's `#importPatternBtn`) and `importPattern(text, size)`: a board through `boardFrom` with Back, Front, Left and Right sleeve, the pattern's gauge, rib notes and `p.importSource`; opens the reader panel if there are questions; `showWholeImport` zooms (down to 2) so every piece is in view, and `stackSleeves` puts the sleeves under Back and Front when one row can't fit; toasts the number of questions. Styles `css/pattern-import.css`.
+  - `js/pattern/rebuild.js` — `readImported(importSource)` (reads again with her answers: edited words, gauge, rows for an unread line or a length, kept questions), `readerWarning(p, rec)` (the sentence knit mode's `#readerBanner` and printed pages carry), `answerReader` (one undo step; only changed pieces are rebuilt), `rebuildPiece`, `carryPaint`.
+  - `js/pattern/questions-panel.js` — `#readerPanel` in place of the side panel (a sheet on phones): `openReader`/`closeReader`, question cards, "What I assumed", plain English view, `showBand` (sets `readerBand`, drawn by `drawReaderBand` in `js/board-draw.js`); reopened by `#readerOpen`.
 - `js/topmenu.js` — phone top bar (under 600 px): the ⋯ menu `#moreMenu` with 3D view, Print / PDF, Export PNG, Settings (`MORE_ITEMS`, `openMoreMenu`/`closeMoreMenu`); each item clicks the real button and shows only when that button isn't hidden.
 - `js/home.js` — splash (`runSplash`), home screen, 29 presets (`startPreset`, `boardFrom` (parts laid left to right through `addPiece`; "Whole sweater" is one board: Back, Front, Left sleeve, mirrored Right sleeve), `patternFrom` (a one-part `boardFrom`), shape builders `grid`/`bodyPiece`).
 - `js/main.js` — startup, runs last.
@@ -78,7 +80,7 @@ Yarn search helper (runs on Cloudflare, not on the site)
 | Yarn shelf, linking yarns | `js/yarns.js` `renderYarns`, `linkSwatch` |
 | Add a yarn I bought (search, photo) | `js/yarns.js` `byQuery`, `readYarnPhoto`; `js/yarn-colours.js`; `helper/yarn-helper.js` |
 | Multicolour stitches, high contrast | `js/yarns.js` `paintCell`, `speckleHash`, `view.contrast` |
-| Mat, shadows, piece grid, cm numbers | `js/board-draw.js`; called from `js/editor.js` `draw` |
+| Mat, shadows, piece grid, cm numbers, reader band | `js/board-draw.js`; called from `js/editor.js` `draw` |
 | Seams (letters, ticks) | `js/seams.js`; drawn in `js/editor.js` `draw` |
 | Joins on round pieces (chart lines) | `js/joins.js`; drawn in `js/editor.js` `draw` |
 | 3D view | `js/view3d.js` (round pieces: `roundRings`, `buildTube`); textures `js/stitch-texture.js`; split handle `js/split.js` |
@@ -88,6 +90,7 @@ Yarn search helper (runs on Cloudflare, not on the site)
 | Home, presets, splash | `js/home.js` |
 | Phone top bar ⋯ menu | `js/topmenu.js`; styles `#moreBtn`, `.moremenu` in `css/app.css` |
 | Import a written pattern (paste, PDF, photo) | `js/pattern/`; Home button `#importPatternBtn` |
+| Questions from the reader | `js/pattern/questions-panel.js`, `rebuild.js`; banner `js/knit.js`, print line `js/print.js` |
 | Studio (3D room, pieces join, seam handles) | `js/studio/`; button `#view3dBtn` |
 | Offline / install | `sw.js`, `manifest.webmanifest` |
 
@@ -96,7 +99,7 @@ Yarn search helper (runs on Cloudflare, not on the site)
 - IndexedDB `stitchchart`, store `kv`, key `library` = the whole store (folders, patterns, yarns, deleted tombstones). Old localStorage `stitchchart:v1` is migrated once.
 - Snapshots: keys `snap:YYYY-MM-DD`, newest 14 kept.
 - `p.pieces`: one record per piece `{id, name, kind, round, note, box, knit?}`; `box` only finds the island again on open. Undo snapshots (`snap`) carry `pieces`. `p.lastKnit` is the id of the piece knitted last (Home's Continue resumes it). Old top-level `p.knit`/`p.round` stay in the saved data but nothing reads them once a pattern has been opened.
-- `p.importSource = {text, size, answers, version}`: kept on an imported pattern so it can be read again; travels with backups and sync like any pattern field.
+- `p.importSource = {text, size, answers, version}`: kept on an imported pattern so it can be read again (`answers`: `gauge`, `rows`, `len`, `kept`, `edits`; the text itself is never rewritten); undo snapshots carry it with the gauge; travels with backups and sync like any pattern field.
 - Pattern cells (packed runs): hex colour, `''` blank, `-` no stitch, `y:<yarnId>` a linked yarn. `p.yarns` keeps each pattern's own copy of its yarns.
 - localStorage: `stitchchart:ghtoken` (sync key, never backed up), `stitchchart:helper` (search helper address), `stitchchart:contrast`, `stitchchart:split` (last 3D share of the height).
 
@@ -122,6 +125,7 @@ Yarn search helper (runs on Cloudflare, not on the site)
 - `test/studio*.test.js` — the studio: shell and move, room and mirror, light, assembly, seam handles, and `studio-together` (the whole sweater joined in the room, framed with mirror and window).
 - `test/pattern-read.test.js`, `test/pattern-shape.test.js`, `test/pattern-extract.test.js` — the reader, the shaper, and text from PDF and photo.
 - `test/pattern-import.test.js` — the import dialog to a board: pieces, seams, studio, refusals, PDF and photo, phone, offline list.
+- `test/pattern-questions.test.js` — the reader panel, answering and undo, paint kept, knit banner, print line, board fit after import, phone.
 - `test/studio-helpers.js` — `studioPage`, `stripes`, `openEnd`, `shot` for studio tests and screenshots.
 - `test/map.test.js` — this file stays complete.
 - `test/fixtures/backup-v1.json` — an old backup for restore tests.

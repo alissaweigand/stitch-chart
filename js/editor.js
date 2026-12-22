@@ -123,6 +123,7 @@ function draw(forExport){
   }
   }
   if(!forExport) drawJoins(x, p, cw, ch, q0, q1, r0, r1);   // round pieces: where edges and gaps close up
+  if(mat && !pieceDrag && readerBand) drawReaderBand(x, p, cw, ch);   // the rows a question from the reader is about
   if(mat && !pieceDrag) drawSeams(x, p, cw, ch, q0, q1, r0, r1);   // lettered seams between sweater pieces (hidden while a piece is dragged: they'd lag behind it)
   if(!forExport && layer==='picture' && ir && p.image.visible){ x.save(); x.strokeStyle = col('--accent'); x.lineWidth = 2; x.setLineDash([6,4]); x.strokeRect(ir.x, ir.y, ir.w, ir.h); x.restore(); }
   x.restore();
@@ -158,7 +159,7 @@ function cellAt(ev){
   const q = Math.floor((ev.clientX-rect.left-m.l)/cellW(cur)), r = Math.floor((ev.clientY-rect.top-m.t)/cellH(cur));
   if(q<0||r<0||q>=cur.cols||r>=cur.rows) return null; return {q,r};
 }
-function snap(){ return {cells:cur.cells.slice(), cols:cur.cols, rows:cur.rows, pieces:JSON.parse(JSON.stringify(cur.pieces||[])), pos:cur.images.map(I => [I.id, I.x, I.y]), palette:cur.palette.slice(), yarns:JSON.parse(JSON.stringify(cur.yarns || {}))}; }
+function snap(){ return {reader:cur.importSource && JSON.parse(JSON.stringify({importSource:cur.importSource, gsts:cur.gsts, grows:cur.grows, preset:cur.preset})), cells:cur.cells.slice(), cols:cur.cols, rows:cur.rows, pieces:JSON.parse(JSON.stringify(cur.pieces||[])), pos:cur.images.map(I => [I.id, I.x, I.y]), palette:cur.palette.slice(), yarns:JSON.parse(JSON.stringify(cur.yarns || {}))}; }
 // Undo takes back cells and which pieces exist, never a name, knitting progress, round/flat or note: those
 // stay as they are now for every record that still exists. A record that was removed comes back as it was.
 const LIVE_FIELDS = ['name', 'knit', 'round', 'note', 'arm'];
@@ -170,7 +171,7 @@ function keepLiveFields(snapRecs, liveRecs){
     return o;
   });
 }
-function restore(s){ cur.cells = s.cells; cur.cols = s.cols; cur.rows = s.rows; if(s.pieces){ cur.pieces = keepLiveFields(s.pieces, cur.pieces); forgetIslands(cur); refreshPieces(cur); } if(s.palette){ cur.palette = s.palette; cur.yarns = s.yarns; renderPalette(); } (s.pos||[]).forEach(([id,x,y]) => { const I = cur.images.find(i => i.id===id); if(I && x!=null){ I.x = x; I.y = y; } }); syncPieceFields(); }
+function restore(s){ if(s.reader) Object.assign(cur, s.reader); cur.cells = s.cells; cur.cols = s.cols; cur.rows = s.rows; if(s.pieces){ cur.pieces = keepLiveFields(s.pieces, cur.pieces); forgetIslands(cur); refreshPieces(cur); } if(s.palette){ cur.palette = s.palette; cur.yarns = s.yarns; renderPalette(); } (s.pos||[]).forEach(([id,x,y]) => { const I = cur.images.find(i => i.id===id); if(I && x!=null){ I.x = x; I.y = y; } }); syncPieceFields(); }
 function pushUndo(){ undo.push(snap()); const lim = Math.max(8, Math.min(60, Math.floor(4e6/(cur.cols*cur.rows)))); while(undo.length>lim) undo.shift(); redo = []; }
 function setCell(q,r,val){ const i = r*cur.cols+q; if(cur.cells[i]===NS && tool!=='shape') return false; if(cur.cells[i]!==val){ cur.cells[i]=val; return true; } return false; }
 function flood(q,r,val){
@@ -371,8 +372,8 @@ $('stage').addEventListener('gesturechange', ev => {
 });
 $('stage').addEventListener('gestureend', ev => ev.preventDefault());
 
-function doUndo(){ if(!undo.length || cur.board) return; redo.push(snap()); restore(undo.pop()); draw(); touch(); renderTree(); }
-function doRedo(){ if(!redo.length || cur.board) return; undo.push(snap()); restore(redo.pop()); draw(); touch(); renderTree(); }
+function doUndo(){ if(!undo.length || cur.board) return; redo.push(snap()); restore(undo.pop()); if(cur.importSource) syncControls(); draw(); touch(); renderTree(); }
+function doRedo(){ if(!redo.length || cur.board) return; undo.push(snap()); restore(redo.pop()); if(cur.importSource) syncControls(); draw(); touch(); renderTree(); }
 $('undoBtn').onclick = doUndo; $('redoBtn').onclick = doRedo;
 
 document.addEventListener('keydown', ev => {

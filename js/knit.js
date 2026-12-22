@@ -60,11 +60,14 @@ function startKnit(opts){
   knit = true; layer = 'stitches'; $('layerBtn').classList.remove('on');
   $('toolbar').hidden = true; $('knitbar').hidden = false; $('knitRuns').hidden = false; $('sideBody').hidden = true; $('knitSide').hidden = false;
   $('knitBtn').hidden = true; $('exportBtn').hidden = true; cv.className = 'knit';
+  // A guessed shape is never knitted unnoticed.
+  const unsure = readerWarning(cur.board || cur, cur.piece);
+  $('readerBanner').textContent = unsure; $('readerBanner').hidden = !unsure; closeReader();
   updateKnit(); touch();
 }
 function stopKnit(){
   if(cur && cur.board) cur = cur.board;   // leaving knit mode always puts the board back as cur
-  const was = knit; knit = false; keepAwake(false);
+  const was = knit; knit = false; keepAwake(false); $('readerBanner').hidden = true;
   $('toolbar').hidden = false; $('knitbar').hidden = true; $('knitRuns').hidden = true; $('knitSide').hidden = true;
   if(cur){ $('sideBody').hidden = false; $('knitBtn').hidden = false; $('exportBtn').hidden = false; $('printBtn').hidden = false; $('view3dBtn').hidden = false; cv.className = ''; if(was){ syncPieceFields(); draw(); } }
 }
