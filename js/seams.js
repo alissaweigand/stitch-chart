@@ -143,6 +143,7 @@ function drawSeams(x, p, cw, ch, q0 = 0, q1 = p.cols-1, r0 = 0, r1 = p.rows-1){
   seamBadges.length = 0;
   const clash = (bx, by) => seamBadges.some(o => Math.hypot(o.x-bx, o.y-by) < 18+2);
   seams.forEach(s => s.pairs.forEach(pr => pr.forEach(e => {
+    if(cw<2) return;   // the whole board on a phone: the badges would be bigger than the pieces; the seam lines stay
     let spot = null;
     for(let t=0; t<=10 && !spot; t++){
       const idx = Math.max(0, Math.min(e.length-1, Math.floor(e.length/2) + (t%2 ? 1 : -1) * Math.ceil(t/2) * Math.max(1, Math.round(e.length/20))));

@@ -156,7 +156,9 @@ test('cube button', async () => {
   const pg = await sweater();
   assert.equal(await pg.evaluate(() => !!document.querySelector('#view3dBtn svg')), true);
   assert.equal((await pg.textContent('#view3dBtn')).trim(), '3D');
-  assert.equal(await pg.evaluate(() => getComputedStyle(document.getElementById('view3dBtn')).backgroundColor), 'rgb(246, 227, 214)');
+  const look = await pg.evaluate(() => { const c = getComputedStyle(document.getElementById('view3dBtn')); return [c.backgroundColor, c.backdropFilter || c.webkitBackdropFilter]; });
+  assert.match(look[0], /^rgba\(.*, 0\.\d+\)$/, 'smoky glass you can see through');
+  assert.match(look[1], /blur/);
   await pg.ctx.close();
 });
 

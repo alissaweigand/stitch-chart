@@ -3,7 +3,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { startServer, openApp, closeBrowser, fakeGitHub, text, openFiles } = require('./helpers');
+const { startServer, openApp, closeBrowser, fakeGitHub, text, openFiles, openSettings } = require('./helpers');
 
 let server;
 before(async () => { server = await startServer(); });
@@ -16,11 +16,12 @@ async function bwPattern(pg) {
   await pg.evaluate(() => {
     cur.palette = ['#000000', '#FFFFFF', '#C8102E', '#F2C14E', '#2E8B57', '#4F7CAC'];
     cur.cells = cur.cells.map((_, i) => (i % cur.cols < 5 && Math.floor(i / cur.cols) < 5) ? '#000000' : '#FFFFFF');
-    renderPalette(); draw();
+    renderPalette(); $('stage').scrollTo(0, 0); draw();
   });
 }
 const pixel = (pg, q, r) => pg.evaluate(([q, r]) => {
-  const m = M(), x = (m.l + (q + 0.5) * cellW(cur)) * devicePixelRatio, y = (m.t + (r + 0.5) * cellH(cur)) * devicePixelRatio;
+  const m = M(), b = $('cvWrap').getBoundingClientRect(), c = cv.getBoundingClientRect();   // the canvas covers the whole mat
+  const x = (b.x - c.x + m.l + (q + 0.5) * cellW(cur)) * devicePixelRatio, y = (b.y - c.y + m.t + (r + 0.5) * cellH(cur)) * devicePixelRatio;
   const d = document.getElementById('cv').getContext('2d').getImageData(Math.round(x), Math.round(y), 1, 1).data;
   return '#' + [d[0], d[1], d[2]].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
 }, [q, r]);
@@ -60,7 +61,7 @@ test('yarn-deleted-still-renders', async () => {
 
 test('the shelf lists yarns and adds a plain colour', async () => {
   const pg = await openApp(); await bwPattern(pg);
-  await pg.click('#yarnAddColour'); await pg.fill('#ycName', 'Cream'); await pg.fill('#ycHex', '#F3EBDD'); await pg.click('#ycSave');
+  await openSettings(pg, 'yarns'); await pg.click('#yarnAddColour'); await pg.fill('#ycName', 'Cream'); await pg.fill('#ycHex', '#F3EBDD'); await pg.click('#ycSave');
   assert.match(await text(pg, '#yarnList'), /Cream/);
   assert.equal(await pg.evaluate(() => store.yarns.length), 1);
   // tap the yarn, then the colour it should replace

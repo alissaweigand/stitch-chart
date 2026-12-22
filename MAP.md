@@ -5,7 +5,7 @@ Where everything lives. Read this first; update it in the same commit as any cha
 ## Files
 
 Page and shell
-- `index.html` — all markup: top bar, library, work area (chart), side panel, dialogs, home, splash. Scripts load in the order below.
+- `index.html` — all markup: top bar, library, work area (mat, bottom bar, piece bubble), Settings drawer (`#side`), dialogs, home, splash. Scripts load in the order below.
 - `css/app.css` — every style. `:root` holds the oat and wool tokens: colours (`--bg --panel --panel2 --sunken --ink --ink2 --line --accent --accent-bright`), `--radius*`, `--space-*`, `--shadow-1/2`, `--dur`/`--ease-out`, `--font-head` (Fraunces) / `--font-body` (Figtree). Motion is off under reduced motion.
 - `sw.js` — offline cache. `SHELL` lists every file; bump `CACHE` when files change.
 - `manifest.webmanifest`, `icons/` — install as an app.
@@ -19,9 +19,9 @@ Scripts, in load order (classic scripts sharing globals)
 - `js/board.js` — the board model: every pattern is a board, pieces are the 4-connected islands of non-NS cells. `BOARD_MARGIN` (12), `PIECE_GAP` (6), `findIslands`, `ensurePieces` (on open: old patterns → one record per island, records matched by `box`, then `padBoard`), `refreshPieces` (after edits, from `touch`: does nothing while no cell has changed between stitch and mat, checked against the cached owners; otherwise records follow the cells they owned; bigger part keeps a split, bigger record wins a merge), `forgetIslands` (after undo), `pieceAt`, `pieceIsland`, `pieceView` (a piece as a pattern-shaped object: `Object.create(board)` with its own cropped `cells`/`cols`/`rows`, `images: []`, and `knit`/`round`/`note` writing to the record, `updated`/`zoom` to the board), `padBoard` (12 cells of mat all round; pictures and boxes shift with the stitches), `movePiece`/`removePiece`/`resizePiece` (work on a copy, refuse with false if the piece would touch another; resize adds/removes rows at the top and columns at the left).
 - `js/board-draw.js` — how the board looks on screen (never in print/export/piece views): `selPiece` (selected record id), `drawMat` (sage `MAT`, 1 cm and 10 cm lines from gauge, visible range only), `drawPieceDecor` (soft shadows + blank-stitch fill from the live cells, so Shape strokes show while dragging; stitches no cached island owns yet get minor grid lines, outline of the selected piece), `drawPieceGrid` (grid lines only on edges touching a stitch, major counted from each piece's bottom-right), `drawBoardNumbers` (cm along top/left; selected piece's own rows and stitches). Called from `draw` when `!forExport && !p.board`.
 - `js/seams.js` — lettered seams A–F between sweater pieces, worked out from piece kinds, arms and shapes (never stored): `pieceEdges(view, kind)` (side/arm/shoulder or cap/under, view coords, hem/cuff or outer corner first), `boardSeams(p)` (pairing table, ticks via `seamTicks`; cached per island cache, `ticks` holds two lists per pair), `drawSeams` (terracotta A/B, plum C/D, teal E/F; board only, called from `draw` when `mat`, hidden while a piece is dragged).
-- `js/pieces-ui.js` — the Pieces tool and `#pieceBox`: `selectPiece`, `syncPieceFields` (size fields `#cols`/`#rows` show the selected piece and hide with none), `piecesDown/Move/Up` (drag preview is `pieceDrag`, drawn by `draw`/`board-draw.js`), `pieceEdit` (one undo step, refusal toast), rename, Remove, `fieldResize`. `#pieceKnit` calls `knitSelected`. `#pieceDup` is wired; `#piece3d` opens the 3D pane for the selected piece.
-- `js/library.js` — folders and patterns list: `renderTree` (meta text: "n pieces" or the one piece's size), `openPattern`/`closePattern`, `deletePattern`, `drawThumb`, gauge/ratio controls, picture list.
-- `js/editor.js` — the chart: `draw`, tools (`setTool`, `flood`, `setCell`), palette (`renderPalette`), select/move, undo (`snap`/`restore`/`pushUndo`/`doUndo`; `restore` takes cells, boxes and which records exist from the snapshot but keeps the live `name`/`knit`/`round`/`note`/`arm` of records that still exist: `keepLiveFields`), pointer gestures; `announceCarve` (end of a Shape stroke that changed cells: board padded back to the margin, and a new piece record is selected with toast "New piece: <name>"). Board-level fields (name, folder, gauge, major, numbers) are written to `cur.board || cur`, so they survive while knitting.
+- `js/pieces-ui.js` — the Pieces tool and `#pieceBox`: `selectPiece`, `placePieceBox` (the bubble beside the piece), `syncPieceFields` (size fields `#cols`/`#rows` show the selected piece and hide with none), `piecesDown/Move/Up` (drag preview is `pieceDrag`, drawn by `draw`/`board-draw.js`), `pieceEdit` (one undo step, refusal toast), rename, Remove, `fieldResize`. `#pieceKnit` calls `knitSelected`. `#pieceDup` is wired; `#piece3d` opens the 3D pane for the selected piece.
+- `js/library.js` — folders and patterns list: `renderTree` (rename ✎ on every row; meta text: "n pieces" or the one piece's size), `openPattern`/`closePattern`, `deletePattern`, `drawThumb`, gauge/ratio controls, picture list.
+- `js/editor.js` — the chart: `draw` (on the design board the canvas covers the whole visible mat), fitting (`fitZoom`, `fitBoard`, `centreBoard`, `matRoom`, `piecesBox`; new projects carry `p.fit` until first opened), tools (`setTool`, `flood`, `setCell`), palette (`renderPalette`), select/move, undo (`snap`/`restore`/`pushUndo`/`doUndo`; `restore` takes cells, boxes and which records exist from the snapshot but keeps the live `name`/`knit`/`round`/`note`/`arm` of records that still exist: `keepLiveFields`), pointer gestures; `announceCarve` (end of a Shape stroke that changed cells: board padded back to the margin, and a new piece record is selected with toast "New piece: <name>"). Board-level fields (name, folder, gauge, major, numbers) are written to `cur.board || cur`, so they survive while knitting.
 - `js/pictures.js` — tracing pictures: `setImage`, crop (`openCrop`), fill from picture (`pixelate`, B/W uses darkest/lightest swatch).
 - `js/knit.js` — knit mode, on one piece: `knitPiece(rec)` sets `cur` to the piece's view and `lastKnit`, `knitSelected` (`#knitBtn`; toasts `PICK_MSG` with no piece), `stopKnit` puts `cur` back to the board; `startKnit`, row flipping (`isMirrored`), front/back badge, done rows, skipped-row warning, wake lock, preview.
 - `js/backup.js` — backup file and restore (`mergeBackup`), daily snapshots (`restoreSnapshot`).
@@ -53,11 +53,13 @@ Scripts, in load order (classic scripts sharing globals)
   - `js/pattern/import-ui.js` — the `#importDlg` dialog (opened by Home's `#importPatternBtn`) and `importPattern(text, size)`: a board through `boardFrom` with Back, Front, Left and Right sleeve, the pattern's gauge, rib notes and `p.importSource`; opens the reader panel if there are questions; `showWholeImport` zooms (down to 2) so every piece is in view, and `stackSleeves` puts the sleeves under Back and Front when one row can't fit; toasts the number of questions. Styles `css/pattern-import.css`.
   - `js/pattern/rebuild.js` — `readImported(importSource)` (reads again with her answers: edited words, gauge, rows for an unread line or a length, kept questions), `readerWarning(p, rec)` (the sentence knit mode's `#readerBanner` and printed pages carry), `answerReader` (one undo step; only changed pieces are rebuilt), `rebuildPiece`, `carryPaint`.
   - `js/pattern/questions-panel.js` — `#readerPanel` in place of the side panel (a sheet on phones): `openReader`/`closeReader`, question cards, "What I assumed", plain English view, `showBand` (sets `readerBand`, drawn by `drawReaderBand` in `js/board-draw.js`); reopened by `#readerOpen`.
-- `css/board-frame.css` — the dark-oak edge (`--oak`) round the chart area; the design board's mat (`--mat`) runs right up to it. CSS only, so never in print/export.
-- `js/files-panel.js` — the files panel over the mat: `#filesTab` (left edge; phones use `#libToggle`), ✕ `#filesClose`, Esc, outside press (a press on the chart does not paint), focus in and back. Opening and closing is just `.open` on `#library`.
+- `css/board-frame.css` — the oak table: the wood is painted on `.app`, `#stage`'s see-through border lets it show round the mat (`#stage`'s inner box is the visible mat); the board is centred on it, clear of the bottom bar. Knit mode keeps its paper inside an oak edge. CSS only, so never in print/export.
+- `js/files-panel.js` — the files panel (the open project's Name `#patName` and Folder `#moveTo` sit in `#openProject` under its row; `renderTree` moves it there) over the mat: `#filesTab` (left edge; phones use `#libToggle`), ✕ `#filesClose`, Esc, outside press (a press on the chart does not paint), focus in and back. Opening and closing is just `.open` on `#library`.
 - `js/name-popup.js`, `css/name-popup.css` — `askProjectName(p)` and `#nameDlg`: asked over a new board made from a preset or the blank tile (`js/home.js`); Cancel/Esc keep the default name.
 - `css/files-glass.css` — the files panel and its tab: dark glass (`--smoke*` tokens in `css/app.css`), outlined buttons, 44 px rows, open pattern in the accent.
-- `js/topmenu.js` — phone top bar (under 600 px): the ⋯ menu `#moreMenu` with 3D view, Print / PDF, Export PNG, Settings (`MORE_ITEMS`, `openMoreMenu`/`closeMoreMenu`); each item clicks the real button and shows only when that button isn't hidden.
+- `css/glass.css` — the design screen's layout and liquid glass: tokens `--top-h --edge --bar-space`, top buttons (3D centred, `aria-busy` style), `#bottomBar`, the `#side` drawer, `#pieceBox` bubble, `body.to-studio` fade. `--glass*` tokens in `css/app.css`.
+- `js/bottom-bar.js` — the bar's colours: which four show (`isExtraSwatch`, used by `renderPalette`), the all-colours card (`#palette.open`) closing on Esc or a press elsewhere.
+- `js/settings-drawer.js` — `openDrawer('yarns'|'size'|'picture'|'pattern')`/`closeDrawer`, `#drawerTab`, ✕ `#sideToggle`, Esc and mat press (never paints), section summaries, knitting (drawer holds `#knitSide` and Print, open from 900 px), redraws when the mat changes size.
 - `js/home.js` — splash (`runSplash`), home screen, 29 presets (`startPreset`, `boardFrom` (parts laid left to right through `addPiece`; "Whole sweater" is one board: Back, Front, Left sleeve, mirrored Right sleeve), `patternFrom` (a one-part `boardFrom`), shape builders `grid`/`bodyPiece`).
 - `js/main.js` — startup, runs last.
 
@@ -70,7 +72,8 @@ Yarn search helper (runs on Cloudflare, not on the site)
 | Feature | Where |
 |---|---|
 | Zoom (pinch, Ctrl/⌘-scroll) | `js/editor.js` `zoomChartAt` (wheel, two-finger pointers, Safari gestures) |
-| Folders, patterns, thumbnails | `js/library.js` `renderTree`, `drawThumb`; panel `js/files-panel.js` |
+| Folders, patterns, thumbnails, rename, choose folder | `js/library.js` `renderTree`, `drawThumb`; panel `js/files-panel.js` |
+| Bottom bar, Settings drawer, glass | `js/bottom-bar.js`, `js/settings-drawer.js`, `css/glass.css` |
 | Grid size, gauge, stitch ratio | `js/library.js` ratio controls; `js/core.js` `aspect` |
 | Paint, fill, erase, pick, no-stitch | `js/editor.js` `setTool`, `setCell`, `flood` |
 | Palette and swatches | `js/editor.js` `renderPalette`; yarn swatch menu `js/yarns.js` `openSwatchYarns` |
@@ -94,7 +97,6 @@ Yarn search helper (runs on Cloudflare, not on the site)
 | Print / PDF | `js/print.js` |
 | Home, presets, splash | `js/home.js` |
 | Name your project popup | `js/name-popup.js`, called from `js/home.js` |
-| Phone top bar ⋯ menu | `js/topmenu.js`; styles `#moreBtn`, `.moremenu` in `css/app.css` |
 | Import a written pattern (paste, PDF, photo) | `js/pattern/`; Home button `#importPatternBtn` |
 | Questions from the reader | `js/pattern/questions-panel.js`, `rebuild.js`; banner `js/knit.js`, print line `js/print.js` |
 | Studio (3D room, pieces join, seam handles) | `js/studio/`; button `#view3dBtn` |
@@ -115,7 +117,7 @@ Yarn search helper (runs on Cloudflare, not on the site)
 - `test/board.test.js` — islands → pieces, old patterns open as boards with the margin, split/merge keep records, undo, padding moves pictures, Select keeps mat as mat, old backup.
 - `test/board-knit.test.js` — knit one piece, progress saves, round per piece, no piece chosen, print a piece, Continue, closing while knitting.
 - `test/pieces.test.js` — Pieces tool: select, drag, refused move, rename, remove, size fields, undo, phone.
-- `test/interface.test.js` — files panel, dark glass, oak edge, name popup, straight to the board. `helpers.js` `openFiles(pg)` opens the panel, `closeName(pg)` dismisses the name popup.
+- `test/interface.test.js` — files panel, dark glass, oak edge, name popup, straight to the board. `helpers.js` `openFiles(pg)` opens the panel, `openSettings(pg, section)`/`closeSettings(pg)` the drawer, `closeName(pg)` dismisses the name popup.
 - `test/regression.test.js` — core editing, restore old backup, sync, phone layout.
 - `test/yarns.test.js` — shelf, linking, undo, deleting used yarns.
 - `test/yarn-colours.test.js` — reading colours from photos.
@@ -126,7 +128,7 @@ Yarn search helper (runs on Cloudflare, not on the site)
 - `test/view3d.test.js` — 3D opens, flips, big and shaped pieces, live refresh, speed, closing mid-load, the biggest charts' pixel budget, lost graphics context, round pieces as a closing tube (hat crown, inside out, mitten without slider).
 - `test/split.test.js` — 3D pane above the chart, handle drag, edges and tab, keyboard, remembered split, pattern switching, phone, tiny pane snaps shut, handle screen-reader label, 3D focus ring.
 - `test/look.test.js` — palette, contrast (incl. High contrast button), button spacing and size, motion (incl. dialog backdrop), no sideways scroll.
-- `test/topmenu.test.js` — phone ⋯ menu: name has room, lists only what's available, items work, closing, arrow keys, touch size, wide screens unchanged.
+- `test/screen.test.js` — the all-table design screen: no cream, one mat size, fit, mat lines, bottom bar, Settings drawer, rename in Files, glass, contrast, touch sizes, piece bubble, knit drawer, 3D hand-off styles.
 - `test/joins.test.js` — round pieces' closing edges, dashed lines on round charts only, none in print/export.
 - `test/zoom.test.js` — Ctrl-scroll, pinch, Safari gestures, clamp 2–80, no paint on a two-finger pinch, picture layer, knit mode.
 - `test/studio*.test.js` — the studio: shell and move, room and mirror, the cosy things (`studio-extras`), light, assembly, seam handles, and `studio-together` (the whole sweater joined in the room, framed under the mirror, turned phone, hat, drawing budgets, still when nothing changes).
