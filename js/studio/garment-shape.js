@@ -1,7 +1,8 @@
 /* ---------- garment shapes: where each flat point goes when the pieces join ---------- */
 // Pure maths for the studio's assembly (js/studio/assembly.js): which seams a board has, the cross-section a
 // body or sleeve wraps round (a lens at r = 0, an ellipse at r = 1, same length all the way), and the small
-// helpers the placement uses. Lengths are cm. Nothing here touches three.js.
+// helpers the placement uses, plus the invisible form a sweater is worn on and the sleeve's line and tube.
+// Lengths are cm. Nothing here touches three.js.
 
 // Seam parts: boardSeams groups pairs by letter; E and F hold both the body's side seam and a sleeve's own
 // underarm seam, so they split into `<letter>-body` and `<letter>-sleeve`. A to D keep their letter.
@@ -67,4 +68,68 @@ const gsLerp = (a, b, t) => a + (b - a) * t;
 function gsTaper(x, r){
   x = gsClamp(x, 0, 1);
   return (1 - r) * x + r * Math.sin(Math.PI / 2 * x);
+}
+
+/* ---- the invisible form ---- */
+// A sweater reads as worn when it wraps a body it never shows. The tables are for a body 50 cm wide with the
+// underarm 36 cm and the neck 60 cm above the hem; gsForm stretches them to the piece's own width and armhole.
+const GS_HALF = [[0,21.8],[5,23.2],[20,22.4],[36,23],[46,20.6],[52,20.8],[57,21]];
+const GS_FRONT = [[0,8.2],[5,9],[20,8.8],[40,10.4],[52,8.8],[60,7]];
+const GS_BACK = [[0,7.6],[5,8.6],[20,7],[40,9.6],[52,8.5],[60,6]];
+const GS_SLOPE = Math.tan(19 * Math.PI / 180);
+function gsKey(tab, x){
+  if(x <= tab[0][0]) return tab[0][1];
+  for(let i = 1; i < tab.length; i++) if(x <= tab[i][0]) return gsLerp(tab[i - 1][1], tab[i][1], gsSmooth((x - tab[i - 1][0]) / (tab[i][0] - tab[i - 1][0])));
+  return tab[tab.length - 1][1];
+}
+// {width, under, top} of the body piece in cm; armhole false means the sides are never opened
+function gsForm({width, under, top, armhole}){
+  const k = width / 50, proto = y => y < under ? y * 36 / under : 36 + (y - under) * 24 / Math.max(1, top - under);
+  return {k, under, top, ky:top / 60, proto,
+    half:y => gsKey(GS_HALF, proto(y)) * k,
+    depth:(y, front) => gsKey(front ? GS_FRONT : GS_BACK, proto(y)) * k,
+    // half depth of the armhole opening: nothing at the underarm (front meets back there), closing again at the shoulder
+    armZ:y => armhole ? 5.6 * k * gsSmooth((y - under) / (0.25 * (top - under))) * gsSmooth((top - 2 - y) / (0.4 * (top - under))) : 0};
+}
+
+/* ---- the sleeve: a centreline from the underarm and a tube round it ---- */
+const gsAdd = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+const gsSub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const gsDot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const gsNorm = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const gsMix = (a, b, t) => [gsLerp(a[0], b[0], t), gsLerp(a[1], b[1], t), gsLerp(a[2], b[2], t)];
+// The line starts at `from` (cm `len` up the flat sleeve, its underarm row) and walks down to the cuff: 36 degrees
+// out, easing to 25 below the elbow and coming a little forward. side is -1 for the wearer's right arm (-x).
+// Returns h => {c, d}: the point and downward direction at flat height h.
+function gsArmLine(side, from, len){
+  const dir = (a, f) => { a *= Math.PI / 180; f *= Math.PI / 180; return gsNorm([side * Math.sin(a), -Math.cos(a) * Math.cos(f), Math.sin(f) * Math.cos(a)]); };
+  const d1 = dir(36, 3), d2 = dir(25, 20), step = len / 80, pts = [];
+  let p = from;
+  for(let i = 0; i <= 80; i++){
+    const h = len - i * step, d = gsNorm(gsMix(d1, d2, gsSmooth((0.675 * len - h) / (0.325 * len))));
+    pts.push({c:p, d}); p = gsAdd(p, d, step);
+  }
+  return h => {
+    const x = gsClamp((len - h) / step, 0, 79.999), a = Math.floor(x), t = x - a;
+    return {c:gsMix(pts[a].c, pts[a + 1].c, t), d:gsNorm(gsMix(pts[a].d, pts[a + 1].d, t))};
+  };
+}
+// A point on the tube. theta: 0 outward, +PI/2 forward, +-PI the underarm seam. width is the flat row (cm), which
+// is the way round. r 0 flattens the tube, 1 makes it round. Folds die before the seam so its two edges stay one.
+function gsTube(side, line, theta, h, width, r, len){
+  const {c, d} = line(h);
+  let e1 = [side, 0, 0]; e1 = gsNorm(gsAdd(e1, d, -gsDot(e1, d)));
+  let e2 = [0, 0, 1]; e2 = gsNorm(gsAdd(gsAdd(e2, d, -gsDot(e2, d)), e1, -gsDot(e2, e1)));
+  const ky = len / 40, H = h / ky, bump = (at, w) => Math.exp(-(((H - at) / w) ** 2));
+  let rad = width / (2 * Math.PI);
+  if(H < 7) rad *= 0.9 + 0.1 * gsSmooth((H - 5) / 2);   // the ribbed cuff pulls in
+  rad *= 1 + 0.07 * bump(9, 2.3);                        // cloth bunches above it
+  const oa = Math.cos(theta), fa = Math.sin(theta), seam = gsSmooth((Math.PI - Math.abs(theta)) / 0.6);
+  let f = 0.85 * Math.sin((H - 21) * 1.45 + theta * 0.9) * bump(21, 5.2) * gsSmooth(-oa * 0.55 + fa * 0.85 + 0.1);   // crook of the elbow
+  f += 0.42 * Math.sin(H * 2.1 + theta * 1.6) * bump(10.5, 3);
+  f += 0.4 * Math.sin(H * 0.75 - theta * 2.2) * bump(33, 6) * gsSmooth(0.2 - oa);                                   // drag under the arm
+  if(H < 6) f += 0.2 * Math.sin(theta * 26);
+  rad += f * 0.8 * seam;
+  const sag = 0.9 * bump(18, 8) * Math.max(0, -oa);
+  return gsAdd(gsAdd(gsAdd(c, e1, oa * rad * gsLerp(1.15, 0.92, r) - sag * 0.6), e2, fa * rad * gsLerp(0.45, 1.05, r)), [0, 1, 0], -sag);
 }

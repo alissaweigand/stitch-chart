@@ -242,12 +242,13 @@ test('inside out swaps the faces, and dispose frees the meshes', async () => {
   const r = await pg.evaluate(() => {
     const sides = () => { const s = []; asm.group.traverse(m => { if (m.isMesh) s.push(m.userData.face + ':' + m.material.side); }); return s.join(); };
     const a = sides(); asm.setInsideOut(true); const b = sides(); asm.setInsideOut(false);
-    const mats = []; asm.group.traverse(m => { if (m.isMesh) mats.push([m.material.type, m.material.roughness, m.castShadow]); });
+    const mats = []; asm.group.traverse(m => { if (m.isMesh) mats.push([m.material.type, m.material.roughness, m.castShadow, m.userData.face]); });
     asm.dispose(); let left = 0; asm.group.traverse(() => left++);
     return { a, b, back: sides() === a, mats, left };
   });
   assert.notEqual(r.a, r.b);
-  assert.ok(r.mats.every(([t, ro, cs]) => t === 'MeshStandardMaterial' && ro === 0.9 && cs === true));
+  // only the outside faces and the ribbed bands cast shadows: the inside faces would draw the same triangles twice
+  assert.ok(r.mats.every(([t, ro, cs, face]) => t === 'MeshStandardMaterial' && ro === 0.9 && cs === (face !== 'back')), JSON.stringify(r.mats));
   assert.equal(r.left, 1, 'only the empty group is left');
   await pg.ctx.close();
 });
@@ -275,7 +276,8 @@ test('the stepped shoulders lie along one smooth seam line', async () => {
         // around each shoulder seam, the highest point of the piece in each 1 cm slice of x (stitches that are drawn only)
         for (const k of ['A', 'B']) {
           const mx = asm.seamMid(k).x, top = new Map();
-          used.forEach(i => { const p = vs[i]; if (Math.abs(p[0] - mx) <= 4.5) { const s = Math.round(p[0]); top.set(s, Math.max(top.get(s) ?? -1e9, p[1])); } });
+          // whole slices only: a column of stitches lying on a slice's edge would otherwise be split between two
+          used.forEach(i => { const p = vs[i], s = Math.round(p[0]); if (Math.abs(s - mx) <= 4) { top.set(s, Math.max(top.get(s) ?? -1e9, p[1])); } });
           const xs = [...top.keys()].sort((a, b) => a - b);
           // a straight sloping seam has no bend; a stepped edge has a bend at every step
           for (let q = 1; q < xs.length - 1; q++) if (xs[q + 1] - xs[q] === 1 && xs[q] - xs[q - 1] === 1) w = Math.max(w, Math.abs(top.get(xs[q + 1]) - 2 * top.get(xs[q]) + top.get(xs[q - 1])));
@@ -307,4 +309,129 @@ test('a piece has at most 120 x 160 vertices however many stitches it has', asyn
   assert.ok(r.counts.every(n => n <= 125 * 165 * 1.1), `vertex counts ${r.counts}`);
   assert.ok(r.gaps.every(g => g <= 0.3), `gaps ${r.gaps}`);
   await pg.ctx.close();
+});
+
+// ---- the soft A-pose (studio v2): a worn shape, measured on the joined sweater
+// every drawn vertex of one piece (stitches that exist), world space
+const DRAWN = `window.drawn = id => { const p = asm.pieces.find(q => q.id === id), vs = verts(id), used = new Set(); let base = 0;
+  p.mesh.traverse(m => { if (m.isMesh && m.userData.face === 'front') { m.geometry.index.array.forEach(i => used.add(base + i)); base += m.geometry.attributes.position.count; } });
+  return [...used].map(i => vs[i]); }`;
+async function worn(opts = {}) {
+  const pg = await app(); await sweater(pg); await build(pg, opts);
+  await pg.evaluate(DRAWN); await pg.evaluate(() => asm.setT(1));
+  const ids = { front: await id(pg, 'front'), back: await id(pg, 'back'), right: await id(pg, 'sleeve', 'right'), left: await id(pg, 'sleeve', 'left') };
+  return { pg, ids };
+}
+
+test('shoulders slope about 19 degrees', async () => {
+  const { pg, ids } = await worn();
+  const angles = await pg.evaluate(f => {
+    const vs = drawn(f);
+    return [-1, 1].map(side => {
+      const pts = [];
+      for (let a = 11; a < 21; a++) { const s = vs.filter(v => v[0] * side >= a && v[0] * side < a + 1); if (s.length) pts.push([a + 0.5, Math.max(...s.map(v => v[1]))]); }
+      const mx = pts.reduce((n, p) => n + p[0], 0) / pts.length, my = pts.reduce((n, p) => n + p[1], 0) / pts.length;
+      const b = pts.reduce((n, p) => n + (p[0] - mx) * (p[1] - my), 0) / pts.reduce((n, p) => n + (p[0] - mx) ** 2, 0);
+      return -Math.atan(b) * 180 / Math.PI;
+    });
+  }, ids.front);
+  angles.forEach(a => assert.ok(a >= 14 && a <= 24, 'shoulder angles ' + angles));
+  await pg.ctx.close();
+});
+
+test('sleeves in a soft A-pose', async () => {
+  const { pg, ids } = await worn();
+  for (const arm of ['left', 'right']) {
+    const r = await pg.evaluate(([a, sid]) => {
+      const L = asm.armLine(a), V = x => new T3.Vector3(...x), u = V(L.underarm), e = V(L.elbow), c = V(L.cuff);
+      const d = c.clone().sub(u), deg = x => x * 180 / Math.PI;
+      const vs = drawn(sid), low = Math.min(...vs.map(v => v[1])), cuff = vs.filter(v => v[1] < low + 3), m = [0, 1, 2].map(k => cuff.reduce((n, v) => n + v[k], 0) / cuff.length);
+      return { out: deg(Math.atan2(d.x, -d.y)), bend: deg(e.clone().sub(u).angleTo(c.clone().sub(e))), off: c.distanceTo(V(m)) };
+    }, [arm, ids[arm]]);
+    const out = arm === 'right' ? -r.out : r.out;   // the wearer's right arm goes to -x
+    assert.ok(out >= 27 && out <= 40, `${arm} sleeve angle ${out}`);
+    assert.ok(r.bend >= 5 && r.bend <= 22, `${arm} elbow bend ${r.bend}`);
+    assert.ok(r.off <= 8, `${arm} cuff is ${r.off} cm from the arm line`);
+  }
+  await pg.ctx.close();
+});
+
+test('armholes are open', async () => {
+  const { pg, ids } = await worn();
+  const r = await pg.evaluate(([f, b]) => {
+    const F = drawn(f), B = drawn(b), hem = Math.min(...F.map(v => v[1])), top = Math.max(...F.map(v => v[1]));
+    // the underarm, from the sleeve's arm line; 40 % of the way from there to the shoulder
+    const under = asm.armLine('left').underarm[1], y = under + 0.4 * (top - under);
+    return [-1, 1].map(side => {
+      const edge = vs => { const s = vs.filter(v => Math.abs(v[1] - y) < 1.5 && v[0] * side > 0), w = Math.max(...s.map(v => v[0] * side)); const near = s.filter(v => v[0] * side > w - 3); return { w, z: near.map(v => v[2]) }; };
+      const fe = edge(F), be = edge(B);
+      return Math.max(...fe.z) - Math.min(...be.z);
+    });
+  }, [ids.front, ids.back]);
+  r.forEach(d => assert.ok(d >= 6, 'armhole opening ' + r));
+  await pg.ctx.close();
+});
+
+test('you can see the inside of the back neck', async () => {
+  const { pg, ids } = await worn();
+  const r = await pg.evaluate(([f, b]) => [f, b].map(pid => {
+    // the neck's edge: the highest drawn point of the piece in the middle 1 cm
+    const s = drawn(pid).filter(v => Math.abs(v[0]) < 0.6), top = s.reduce((a, v) => v[1] > a[1] ? v : a);
+    return { y: top[1], z: top[2] };
+  }), [ids.front, ids.back]);
+  assert.ok(r[0].y <= r[1].y - 4, `front neck ${r[0].y} vs back neck ${r[1].y}`);
+  assert.ok(r[1].z < -1.5, 'back neck z ' + r[1].z);
+  await pg.ctx.close();
+});
+
+test('ribbing pulls in', async () => {
+  const { pg, ids } = await worn();
+  const r = await pg.evaluate(f => {
+    const vs = drawn(f), hem = Math.min(...vs.map(v => v[1]));
+    const width = (a, b) => { const s = vs.filter(v => v[1] >= hem + a && v[1] <= hem + b).map(v => v[0]); return Math.max(...s) - Math.min(...s); };
+    return { hem: width(0, 1), up: width(7.5, 8.5) };
+  }, ids.front);
+  assert.ok(r.hem <= 0.97 * r.up, JSON.stringify(r));
+  await pg.ctx.close();
+});
+
+test('rounded chest, no mannequin', async () => {
+  const { pg, ids } = await worn();
+  const r = await pg.evaluate(([f, b]) => {
+    const all = drawn(f).concat(drawn(b)), under = asm.armLine('left').underarm[1];
+    const z = all.filter(v => Math.abs(v[1] - under) < 2).map(v => v[2]);
+    const names = []; asm.group.children.forEach(c => names.push(c.name));
+    return { depth: Math.max(...z) - Math.min(...z), names };
+  }, [ids.front, ids.back]);
+  assert.ok(r.depth >= 14, 'chest depth ' + r.depth);
+  assert.ok(r.names.every(n => /^(piece-|trim$)/.test(n)), r.names.join());
+  assert.ok(r.names.filter(n => n === 'trim').length === 4, 'neck, hem and two cuffs: ' + r.names);
+  await pg.ctx.close();
+});
+
+test('sleeves stay outside the body', async () => {
+  const { pg, ids } = await worn();
+  const worst = await pg.evaluate(([f, b, rs, ls]) => {
+    const body = drawn(f).concat(drawn(b)), under = asm.armLine('left').underarm[1], hem = Math.min(...body.map(v => v[1]));
+    const half = new Map(); body.forEach(v => { const k = Math.round(v[1]); half.set(k, Math.max(half.get(k) || 0, Math.abs(v[0]))); });
+    let worst = 0;
+    drawn(rs).concat(drawn(ls)).forEach(v => { const k = Math.round(v[1]); if (v[1] < under - 1 && v[1] > hem && half.has(k)) worst = Math.max(worst, half.get(k) - Math.abs(v[0])); });
+    return worst;
+  }, [ids.front, ids.back, ids.right, ids.left]);
+  assert.ok(worst <= 1, `a sleeve is ${worst} cm inside the body`);
+  await pg.ctx.close();
+});
+
+test('trim is light', async () => {
+  for (const quality of ['full', 'phone']) {
+    const { pg } = await worn({ quality });
+    const r = await pg.evaluate(() => {
+      let tris = 0, meshes = 0;
+      asm.group.traverse(m => { if (!m.isMesh) return; const n = m.castShadow ? 2 : 1; meshes += n; tris += n * m.geometry.index.count / 3; });
+      return { tris, meshes, gaps: asm.seamKeys.map(k => asm.seamGap(k)) };
+    });
+    assert.ok(r.tris <= 340000 && r.meshes <= 40, `${quality}: ${JSON.stringify(r)}`);
+    assert.ok(r.gaps.every(g => g <= 0.3), `${quality} gaps ${r.gaps}`);
+    await pg.ctx.close();
+  }
 });
