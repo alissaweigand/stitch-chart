@@ -3,7 +3,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const { startServer, openApp, closeBrowser, THREE_LOCAL } = require('./helpers');
-const { studioPage, openEnd, DESK, PHONE } = require('./studio-helpers');
+const { studioPage, stripes, openEnd, DESK, PHONE } = require('./studio-helpers');
 
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js';
 let server;
@@ -105,3 +105,40 @@ test('a hat opens in the room below the mirror', async () => {
   assert.deepEqual(pg.errors, []);
   await pg.ctx.close();
 });
+
+// whole-scene budgets per frame (docs/2026-12-21-studio-v2-plan.md, Global Constraints)
+const BUDGET = { full: { calls: 300, tris: 800000 }, phone: { calls: 200, tris: 600000 } };
+
+for (const [name, viewport, quality] of [['desktop', DESK, 'full'], ['upright phone', PHONE, 'phone']]) {
+  test(`studio v2 ${name}: a striped sweater ends within the drawing budget`, async () => {
+    const pg = await studioPage({ viewport });
+    await stripes(pg);
+    await openEnd(pg);
+    const r = await pg.evaluate(() => ({ cost: studioDebug.cost, quality: studioDebug.quality }));
+    assert.equal(r.quality, quality);
+    assert.ok(r.cost.calls <= BUDGET[quality].calls && r.cost.tris <= BUDGET[quality].tris, `over budget: ${JSON.stringify(r.cost)}`);
+    assert.deepEqual(pg.errors, []);
+    await pg.ctx.close();
+  });
+}
+
+for (const [name, opts] of [['under reduced motion', { viewport: DESK, reducedMotion: 'reduce' }], ['on a phone', { viewport: PHONE }]]) {
+  test(`still when nothing changes, ${name}`, async () => {
+    const pg = await studioPage(opts);
+    await openEnd(pg);
+    await pg.waitForTimeout(600);
+    // headless Chromium can hold the last queued frame back until something else asks for one, so ask, and let it draw
+    await pg.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const count = ms => pg.evaluate(async ms => {
+      let n = 0; const real = studio.post.render;
+      studio.post.render = () => { n++; real(); };
+      await new Promise(r => setTimeout(r, ms));
+      studio.post.render = real; return n;
+    }, ms);
+    assert.equal(await count(1000), 0);
+    // the counter does see a redraw when there is one, so the 0 above means something
+    const kicked = count(300); await pg.evaluate(() => studio.requestRender());
+    assert.ok(await kicked >= 1);
+    await pg.ctx.close();
+  });
+}

@@ -31,18 +31,18 @@ Scripts, in load order (classic scripts sharing globals)
 - `js/split.js` — the handle between 3D and chart: `setSplit`/`getSplit` (snaps shut below `MIN_3D_PX` = 96 px), `aria-valuetext` in `layoutSplit`, `showPane3d`, edge tab `#splitTab`, keyboard, remembered in `stitchchart:split`.
 - `js/studio/` — the studio: the top-bar 3D button (`#view3dBtn`) opens a full-screen library room (`#studio`); plan `docs/2026-12-21-studio-3d-plan.md`. World in cm, origin at the table top's centre.
   - `js/studio/studio.js` — `openStudio`/`closeStudio`, the `studio` object (renderer, scene, camera, layout, `frameHooks`, `post`), `studioDraw` (the one screen draw; `studioDebug.cost`), `studioDebug` for tests, controls bar. While still, it redraws only when `lights.tick` asks.
-  - `js/studio/layout.js` — `studioPlan(layout)`: where everything stands (room depth, mirror, desk, window, lamps, end camera), wide or upright; `studioGold`: the gold material with its own small reflection. Studio v2 plan `docs/2026-12-21-studio-v2-plan.md`.
-  - `js/studio/camera-move.js` — `studioCameraAt(t, layout, aspect)`: from straight above the mat to eye level; at the end the joined shape (`layout.garmentW/H`) fills about half the height (92 % of the width on an upright phone).
+  - `js/studio/layout.js` — `studioPlan(layout)`: where the room, mirror and camera stand (depth, the thirds, desk, window, lamps, end camera), wide or upright; `studioGold`: the gold material with its own small reflection. Studio v2 plan `docs/2026-12-21-studio-v2-plan.md`.
+  - `js/studio/camera-move.js` — `studioCameraAt(t, layout, aspect)`: from straight above the mat to a level view at 80 cm, lens-shifted (not tilted) per `studioPlan`, with the whole mirror above the floating sweater.
   - `js/studio/mat.js` — `drawMatTexture(board, pxPerCm)`: the board's mat for the table, no stitches.
-  - `js/studio/books.js` — real books for the shelves (empty until studio v2 lane A).
-  - `js/studio/room.js` — `buildRoom`: walls, bookcases, desk, left window, floor, table; adds the mirror from `buildMirror`. About 400 wide; depth from `studioPlan`.
-  - `js/studio/mirror.js` — `buildMirror`: the gold oval mirror and its blurry warm reflection; `studioRenderNow` refreshes it once the pieces leave the mat (rate-limited, forced at the end of the move).
-  - `js/studio/lighting.js` — `buildLighting`: warm main light (`mainLight`, the only shadow caster, a little in front of the piece), a soft wash over the back wall (`wallWash`), window daylight, fill, tone mapping.
-  - `js/studio/garment-shape.js` — `seamParts` (seam keys A–D, E/F-body, E/F-sleeve), `crossSection` (lens to ellipse), garment placement.
-  - `js/studio/garment-trim.js` — ribbing at neck, hem and cuffs (empty until studio v2 lane D).
-  - `js/studio/assembly.js` — `buildAssembly`: piece meshes that lift off the mat and join; `setT`, `setRound`. At most 120 × 160 vertices a piece (the texture keeps every stitch); shoulders snap to a smooth seam line (`lineY`); sleeve caps spread along the armhole by length.
+  - `js/studio/books.js` — `buildBooks` (instanced books for the shelves) and room geometry helpers: `roomRand`, `roomBox` (rounded box), `roomMerge` (one mesh per material).
+  - `js/studio/room.js` — `buildRoom`: bookcases in the outer thirds, panelled wainscot and desk (lamp shades, small things) in the middle, left window, floor, rug, work table; adds the mirror from `buildMirror`. No lights here.
+  - `js/studio/mirror.js` — `buildMirror`: carved gold oval frame (one mesh), its shadow on the wall, and the flipped, blurred, warm reflection; `studioRenderNow` refreshes it once the pieces leave the mat (rate-limited, forced at the end of the move).
+  - `js/studio/lighting.js` — `buildLighting`: golden-hour sun, soft key on the sweater (`mainLight`, the only shadow caster), warm fill and wall wash, lamp lights, window beams, dust (`tick`, still on phones and under reduced motion); tone mapping.
+  - `js/studio/post.js` — `createPost`: draws the frame with bloom, a warm grade and vignette; slow phones drop the bloom.
+  - `js/studio/garment-shape.js` — `seamParts` (seam keys A–D, E/F-body, E/F-sleeve), `crossSection` (lens to ellipse), the invisible form a sweater is worn on (`gsForm`), sleeve line and tube (`gsArmLine`, `gsTube`).
+  - `js/studio/garment-trim.js` — `buildGarmentTrim`: rib bands at neck, hem and cuffs, shown once joined.
+  - `js/studio/assembly.js` — `buildAssembly`: piece meshes that lift off the mat and join into a soft A-pose; `setT`, `setRound`, `armLine`. At most 120 × 160 vertices a piece, 90 × 120 on phones (the texture keeps every stitch).
   - `js/studio/seam-handles.js` — `mountSeamHandles`: up/down roundness handles, saved in `board.seamRound`.
-  - `js/studio/post.js` — `createPost`: draws the frame (plain for now; studio v2 lane B adds bloom and vignette).
 - `css/studio.css`, `css/studio-handles.css` — studio and seam-handle styles.
 - `js/pattern/` — Import a written pattern (sweaters with set-in sleeves); design and plan `docs/2026-12-21-pattern-import-*.md`. Read on the device; the text is never sent.
   - `js/pattern/read.js` — `readPattern(text, {size})`: sizes, gauge, steps per piece, questions, assumptions, plain-English lines, or a `refusal` for other sweater kinds. Needs `shape.js` loaded: what the shaper can't carry out becomes a question.
@@ -122,7 +122,7 @@ Yarn search helper (runs on Cloudflare, not on the site)
 - `test/topmenu.test.js` — phone ⋯ menu: name has room, lists only what's available, items work, closing, arrow keys, touch size, wide screens unchanged.
 - `test/joins.test.js` — round pieces' closing edges, dashed lines on round charts only, none in print/export.
 - `test/zoom.test.js` — Ctrl-scroll, pinch, Safari gestures, clamp 2–80, no paint on a two-finger pinch, picture layer, knit mode.
-- `test/studio*.test.js` — the studio: shell and move, room and mirror, light, assembly, seam handles, and `studio-together` (the whole sweater joined in the room, framed with mirror and window).
+- `test/studio*.test.js` — the studio: shell and move, room and mirror, light, assembly, seam handles, and `studio-together` (the whole sweater joined in the room, framed under the mirror, turned phone, hat, drawing budgets, still when nothing changes).
 - `test/pattern-read.test.js`, `test/pattern-shape.test.js`, `test/pattern-extract.test.js` — the reader, the shaper, and text from PDF and photo.
 - `test/pattern-import.test.js` — the import dialog to a board: pieces, seams, studio, refusals, PDF and photo, phone, offline list.
 - `test/pattern-questions.test.js` — the reader panel, answering and undo, paint kept, knit banner, print line, board fit after import, phone.
