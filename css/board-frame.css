@@ -11,7 +11,7 @@ html{background:var(--oak)}
 #splitTab.bottom:not([hidden]) ~ .stage{border-width:0}
 #splitTab.bottom:not([hidden]) ~ .stage::after{display:none}
 /* knit mode keeps its paper */
-.stage:has(> #cvWrap:not([hidden]) > canvas.knit){background-color:var(--sunken);display:block;border-width:var(--edge);border-color:var(--oak)}
+.stage:has(> #cvWrap:not([hidden]) > canvas.knit){background-color:var(--sunken);display:block;border-width:var(--edge);border-color:var(--oak);border-radius:0}
 /* the board floats in the middle of the mat; the spacer keeps its last rows clear of the bottom bar */
 .stage > .cvwrap:has(> canvas:not(.knit)){flex:none;margin:auto;box-shadow:none;border-radius:0}
 .stage:has(> #cvWrap > canvas:not(.knit))::after{content:"";flex:0 0 var(--bar-space)}
