@@ -1,9 +1,9 @@
 // Keeps Stitch Chart working offline. Your designs are not stored here;
 // they live in the browser's own storage (and on GitHub if sync is on).
-const CACHE = 'stitch-chart-v20';
+const CACHE = 'stitch-chart-v21';
 const SHELL = [
   './', './index.html', './css/app.css', './css/studio.css', './css/studio-handles.css', './css/pattern-import.css', './manifest.webmanifest',
-  './js/core.js', './js/yarns.js', './js/yarn-colours.js', './js/stitch-texture.js', './js/board.js', './js/joins.js', './js/board-draw.js', './js/seams.js', './js/library.js', './js/editor.js', './js/pieces-ui.js', './js/pictures.js', './js/knit.js', './js/backup.js', './js/sync.js', './js/print.js', './js/view3d.js', './js/split.js', './js/studio/camera-move.js', './js/studio/mat.js', './js/studio/room.js', './js/studio/mirror.js', './js/studio/lighting.js', './js/studio/garment-shape.js', './js/studio/assembly.js', './js/studio/seam-handles.js', './js/studio/studio.js', './js/topmenu.js', './js/home.js', './js/pattern/extract.js', './js/pattern/glossary.js', './js/pattern/read.js', './js/pattern/shape.js', './js/pattern/import-ui.js', './js/main.js',
+  './js/core.js', './js/yarns.js', './js/yarn-colours.js', './js/stitch-texture.js', './js/board.js', './js/joins.js', './js/board-draw.js', './js/seams.js', './js/library.js', './js/editor.js', './js/pieces-ui.js', './js/pictures.js', './js/knit.js', './js/backup.js', './js/sync.js', './js/print.js', './js/view3d.js', './js/split.js', './js/studio/camera-move.js', './js/studio/mat.js', './js/studio/layout.js', './js/studio/books.js', './js/studio/room.js', './js/studio/mirror.js', './js/studio/lighting.js', './js/studio/garment-shape.js', './js/studio/garment-trim.js', './js/studio/assembly.js', './js/studio/seam-handles.js', './js/studio/post.js', './js/studio/studio.js', './js/topmenu.js', './js/home.js', './js/pattern/extract.js', './js/pattern/glossary.js', './js/pattern/shape.js', './js/pattern/read.js', './js/pattern/import-ui.js', './js/main.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'
 ];
 

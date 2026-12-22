@@ -123,13 +123,11 @@ test('an empty box asks for the pattern', async () => {
   await pg.ctx.close();
 });
 
-test('questions are counted in a toast, shaper problems included', async () => {
+test('questions are counted in a toast, impossible numbers included', async () => {
   const pg = await openImport();
+  // the reader already turns the shaper's problems into questions, so each is counted once
   const messy = fixture('messy.txt');
-  const want = await pg.evaluate(t => {
-    const r = readPattern(t);
-    return r.questions.length + r.pieces.reduce((n, pc) => n + shapePiece(pc.steps, r.gauge).problems.length, 0);
-  }, messy);
+  const want = await pg.evaluate(t => readPattern(t).questions.length, messy);
   assert.ok(want > 0);
   await importText(pg, messy);
   assert.equal((await pg.textContent('#toast')).trim(), `The reader has ${want} question${want === 1 ? '' : 's'}.`);

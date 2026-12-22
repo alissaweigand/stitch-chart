@@ -21,12 +21,10 @@ function importPattern(text, size){
   if(!text.trim()) throw new Error('Paste the pattern first, or add a PDF or photo of it.');
   const read = readPattern(text, {size});
   if(read.refusal) throw new Error(read.refusal);
-  let questions = read.questions.length;
   const parts = [];
   for(const piece of read.pieces){
     const g = shapePiece(piece.steps, read.gauge);
     if(!g.cols || !g.rows) throw new Error(`I couldn't work out any rows for the ${piece.name}, so nothing was made. Check that it has a “Cast on” line.`);
-    questions += g.problems.length;
     const part = {name: piece.name, kind: piece.kind, g, note: importNote(piece.steps, read.gauge)};
     if(piece.kind === 'sleeve' && piece.count === 2)
       parts.push({...part, name: 'Left sleeve', arm: 'left'}, {...part, name: 'Right sleeve', arm: 'right', mirror: true});
@@ -39,7 +37,7 @@ function importPattern(text, size){
   }
   p.importSource = {text, size: read.size, answers: {}, version: 1};
   save(); renderTree(); fillMoveTo(); hideHome(); openPattern(p);
-  return {p, questions};
+  return {p, questions: read.questions.length};
 }
 
 /* ---------- the dialog ---------- */
