@@ -3,7 +3,7 @@
 // World in cm, y up, origin at the centre of the table top. t runs 0..1 over STUDIO_MS, eased.
 const STUDIO_MS = 2500, STUDIO_FADE_MS = 200;
 const studio = window.studio = {open: false, quality: 'full', THREE: null, renderer: null, scene: null, camera: null,
-  layout: null, room: null, lights: null, assembly: null, handles: null, t: 0, frameHooks: [], requestRender(){ studioKick(); }};
+  layout: null, room: null, lights: null, post: null, assembly: null, handles: null, t: 0, frameHooks: [], requestRender(){ studioKick(); }};
 // the test window every lane fills in
 const studioDebug = window.studioDebug = {ready: false, t: 0, camera: null, quality: 'full', room: null, lights: [],
   pieces: [], seamGap: {}, handles: {}, mirrorRefreshes: 0, fps: 0, canvas: null};
@@ -102,6 +102,7 @@ function studioMakeRenderer(THREE){
 function studioResize(){
   const stage = $('studioStage'), w = Math.max(1, stage.clientWidth), h = Math.max(1, stage.clientHeight);
   studio.renderer.setSize(w, h); studio.camera.aspect = w / h; studio.camera.updateProjectionMatrix();
+  if(studio.post) studio.post.setSize(w, h);
   studioKick();
 }
 
@@ -112,6 +113,7 @@ function studioBuild(THREE, board){
   const layout = studio.layout = {matW, matD, tableW: Math.max(160, matW + 30), tableD: Math.max(90, matD + 30), hoverY: 40, radius: 30, board};
   const scene = studio.scene = new THREE.Scene(); scene.background = new THREE.Color('#14100C');
   studio.frameHooks.length = 0;
+  const stage = $('studioStage'); layout.aspect = stage.clientWidth / stage.clientHeight;   // the plan differs for an upright screen
   studio.room = buildRoom(THREE, renderer, layout, quality); scene.add(studio.room.group);
   studio.lights = buildLighting(THREE, renderer, scene, studio.room, layout, quality); scene.add(studio.lights.group);
   // TEMPORARY: until lane 3's real lighting lands (its group is empty), a warm hemisphere light so shots aren't black
@@ -124,6 +126,7 @@ function studioBuild(THREE, board){
   mat.rotation.x = -Math.PI / 2; mat.position.y = 0.1; mat.receiveShadow = true; mat.name = 'mat';
   scene.add(mat); sx.mat = mat;
   studioBuildPieces(board);
+  studio.post = createPost(THREE, renderer, scene, studio.camera, quality);
   studio.renderer.domElement.style.touchAction = 'none';
   sx.insideOut = false;
   studioSyncBar(board);
@@ -161,6 +164,7 @@ function studioTeardown(){
   if(studio.handles){ studio.handles.dispose(); studio.handles = null; }
   if(studio.assembly){ studio.assembly.dispose(); studio.assembly = null; }
   if(studio.lights){ studio.lights.dispose(); studio.lights = null; }
+  if(studio.post){ studio.post.dispose(); studio.post = null; }
   if(studio.room){ studio.room.dispose(); studio.room = null; }
   if(sx.mat){ sx.mat.material.map.dispose(); sx.mat.material.dispose(); sx.mat.geometry.dispose(); sx.mat = null; }
   if(sx.tempLight){ sx.tempLight = null; }
@@ -190,7 +194,17 @@ function studioRenderNow(){
     studio.room.mirror.refresh(studio.scene, [0, studio.layout.hoverY, 0], end);
   }
   if(studio.t < 0.999) sx.mirrorAtEnd = false;
-  studio.renderer.render(studio.scene, studio.camera);
+  studioDraw();
+}
+
+// the one place the screen is drawn: it times the frame (post drops bloom on slow phones) and counts its cost
+function studioDraw(){
+  const info = studio.renderer.info;
+  info.autoReset = false; info.reset();   // count every pass of this frame, not just the last
+  const t0 = performance.now();
+  studio.post.render();
+  studio.post.note(performance.now() - t0);
+  studioDebug.cost = {calls: info.render.calls, tris: info.render.triangles};
 }
 
 function studioFrame(now){
@@ -208,9 +222,11 @@ function studioFrame(now){
   }
   studioRenderNow();
   studio.frameHooks.forEach(f => f(dt));
+  // the only redraws while nothing is moving: drifting dust, once the move has ended
+  if(!studioReduced() && studio.t >= 0.999 && studio.lights.tick && studio.lights.tick(dt)) studioKick();
   sx.fpsAcc += dt; sx.fpsN++; if(sx.fpsAcc > 500){ studioDebug.fps = Math.round(sx.fpsN * 1000 / sx.fpsAcc); sx.fpsAcc = sx.fpsN = 0; }
   if(!sx.raf && (sx.moving || gliding || sx.want)) sx.raf = requestAnimationFrame(studioFrame);
-  else sx.last = 0;
+  else if(!sx.raf) sx.last = 0;   // a kick during this frame already queued the next; keep its time step
 }
 
 // turn the joined shape about its centre; up and down tilt only a little

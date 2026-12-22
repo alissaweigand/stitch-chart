@@ -1,5 +1,5 @@
-/* ---------- the mirror's blurry, warm reflection ---------- */
-// Lane 2 (Task 2). room.js calls these when buildRoom runs (this file loads after room.js, so nothing here runs at load time).
+/* ---------- the gold mirror and its blurry, warm reflection ---------- */
+// room.js calls buildMirror when buildRoom runs (this file loads after room.js, so nothing here runs at load time).
 // What the mirror shows is the piece seen from the mirror: a camera at the glass looking at the piece sees its far
 // side, which is exactly what a real mirror behind the piece would show. The picture is rendered small, then
 // averaged down and tinted warm so it reads as old, slightly clouded glass.
@@ -54,4 +54,44 @@ function mirrorRig(THREE, renderer, quality, centre, w, h, glassMesh){
     },
     dispose(){ target.dispose(); blurTarget.dispose(); tri.dispose(); mat.dispose(); }};
   return rig;
+}
+
+// ornate oval gold frame: a flat rim, an inner ring, beads round the edge, a scroll crest on top
+function goldFrame(THREE, w, h, mat){
+  const gr = new THREE.Group(), rx = w / 2 + 3, ry = h / 2 + 3;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(1, 0.12, 12, 64), mat); rim.scale.set(rx, ry, 9); gr.add(rim);
+  const inner = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 8, 64), mat); inner.scale.set(w / 2 + 0.2, h / 2 + 0.2, 7); inner.position.z = 0.5; gr.add(inner);
+  const n = 40, beads = new THREE.InstancedMesh(new THREE.SphereGeometry(1.25, 8, 6), mat, n), m4 = new THREE.Matrix4();
+  for(let i = 0; i < n; i++){ const a = i / n * Math.PI * 2; m4.makeTranslation(Math.cos(a) * (rx + 2.6), Math.sin(a) * (ry + 2.6), 0.6); beads.setMatrixAt(i, m4); }
+  gr.add(beads);
+  for(const s of [-1, 1]){                                                  // two curled scrolls and a finial
+    const sc = new THREE.Mesh(new THREE.TorusGeometry(1, 0.16, 8, 24, Math.PI * 1.5), mat); sc.scale.set(5, 5, 4);
+    sc.position.set(s * 6, ry + 7, 0.5); sc.rotation.z = s > 0 ? Math.PI * 0.25 : Math.PI * 0.75; gr.add(sc);   // curl outwards
+  }
+  const fin = new THREE.Mesh(new THREE.SphereGeometry(3, 12, 10), mat); fin.position.set(0, ry + 8, 0.5); gr.add(fin);
+  gr.userData.beads = beads;
+  return gr;
+}
+
+// glass oval facing +z in its gold frame, sized and placed by studioPlan(...).mirror
+function buildMirror(THREE, renderer, quality, plan){
+  const {centre, w: mw, h: mh} = plan.mirror;
+  const group = new THREE.Group(); group.name = 'mirrorGroup';
+  const gold = new THREE.MeshStandardMaterial({color: 0xC9A24A, metalness: 0.65, roughness: 0.38, emissive: 0x2A1E08});
+  const glassMat = new THREE.MeshStandardMaterial({color: 0x3A2A1A, roughness: 0.25, metalness: 0.4});
+  const glass = new THREE.Mesh(new THREE.CircleGeometry(1, 48), glassMat);
+  glass.name = 'mirror'; glass.scale.set(mw / 2, mh / 2, 1); glass.position.set(...centre); group.add(glass);
+  const frame = goldFrame(THREE, mw, mh, gold); frame.name = 'mirrorFrame'; frame.position.set(centre[0], centre[1], centre[2] - 0.5); group.add(frame);
+  const rig = mirrorRig(THREE, renderer, quality, centre, mw, mh, glass);
+  const mirror = {centre, w: mw, h: mh, mesh: glass, target: rig.target,
+    refresh(scene, look, force){
+      const drew = rig.refresh(scene, look, force);
+      if(drew && !glassMat.emissiveMap){ glassMat.emissiveMap = rig.texture; glassMat.emissive.set(0xFFF4E0); glassMat.emissiveIntensity = 0.95; glassMat.color.set(0x0A0705); glassMat.needsUpdate = true; }
+      return drew;
+    }};
+  const dispose = () => {
+    group.traverse(o => { if(o.geometry) o.geometry.dispose(); if(o.isInstancedMesh) o.dispose(); });
+    gold.dispose(); glassMat.dispose(); rig.dispose(); group.clear();
+  };
+  return {group, mirror, dispose};
 }

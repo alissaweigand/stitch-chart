@@ -1,0 +1,215 @@
+<!doctype html><meta charset="utf-8"><title>Sweater shape prototype</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(ellipse at 50% 38%,#5a463a 0%,#2e231d 55%,#1c1511 100%)}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
+<body><script type="module">
+// Throwaway: four flat pieces (cm, proportions of the app's Sweater preset at 20 sts / 28 rows per 10 cm)
+// wrapped round an invisible form. ?opt=1|2|3
+import * as THREE from 'three';
+const opt = +new URLSearchParams(location.search).get('opt') || 1;
+const POSE = {
+  1:{a1:4,  a2:1,  f1:2, f2:14, yaw:0,   fr:0},
+  2:{a1:36, a2:25, f1:3, f2:20, yaw:0,   fr:0},
+  3:{a1:30, a2:17, f1:3, f2:20, yaw:-27, fr:13},
+}[opt];
+const {sin,cos,abs,min,max,sqrt,PI,sign,pow,exp} = Math;
+const clamp=(x,a,b)=>min(b,max(a,x)), sm=x=>{x=clamp(x,0,1);return x*x*(3-2*x)}, lerp=(a,b,t)=>a+(b-a)*t;
+const key=(tab,x)=>{ if(x<=tab[0][0]) return tab[0][1]; for(let i=1;i<tab.length;i++) if(x<=tab[i][0]) return lerp(tab[i-1][1],tab[i][1],sm((x-tab[i-1][0])/(tab[i][0]-tab[i-1][0])) ); return tab[tab.length-1][1]; };
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+
+/* ---- flat patterns (cm) ---- */
+const BODY_W=50, ARM_H=36, NECK=8.2;
+const bodyHalf = h => h<ARM_H ? 25 : 25 - 5*sm((h-ARM_H)/7);                       // armhole cut
+const bodyTop = (x,front) => { const a=abs(x); if(a>=NECK) return 60-2*clamp((a-NECK)/12,0,1); return 60-(front?7:1.5)*pow(1-(a/NECK)**2,.6); };
+const SL_U=40, SL_TOP=53.6;
+const slHalf = h => h<7 ? 11 : h<SL_U ? min(20.5,11+9.5*(h-7)/31) : 3.5+17*pow(.5+.5*cos(PI*clamp((h-SL_U)/(SL_TOP-SL_U),0,1)),.75);
+const slCapTop = xf => { if(xf>=slHalf(SL_U)) return SL_U; let lo=SL_U,hi=SL_TOP; for(let i=0;i<30;i++){const m=(lo+hi)/2; slHalf(m)>xf?lo=m:hi=m;} return lo; };
+
+/* ---- the invisible form ---- */
+const formA = y => key([[0,21.8],[5,23.2],[20,22.4],[36,23],[46,20.6],[52,20.8],[57,21]],y);   // half width
+const formF = y => key([[0,8.2],[5,9],[20,8.8],[40,10.4],[52,8.8],[60,7]],y);                       // front depth
+const formB = y => key([[0,7.6],[5,8.6],[20,7],[40,9.6],[52,8.5],[60,6]],y);
+const armZ  = y => 5.6*sm((y-31)/11)*sm((58-y)/10);                     // armhole opening, half depth
+const NY=61.5, SLOPE=Math.tan(19*PI/180);
+const N3=NECK*1.05;
+const topY = (x,front) => { const a=abs(x); if(a>=N3) return NY-(a-N3)*SLOPE; return NY-(front?7.2:.4)*pow(1-(a/N3)**2,.6); };
+
+function bodyPoint(s,h,front){          // s -1..1 across this row of the piece, h cm up the piece
+  const xf=s*bodyHalf(h), T=bodyTop(xf,front);
+  const un=s, th=un*PI/2;
+  const xN = sign(un)*pow(abs(sin(th)),.9);
+  // where this column sits on the form, then lift rows so the pattern's top lands on the shoulder line
+  const at=y=>lerp(xN*formA(y), xf*formA(y)/bodyHalf(h), sm((y-40)/14));   // evenly spread across the yoke
+  const y = h + (topY(xf*N3/NECK,front)-T)*sm((h-30)/(T-30));
+  let x=at(y);   // shift by the flat column, so bands stay level
+  const az=armZ(y), D=front?formF(y):formB(y);
+  let z = az + (D-az)*pow(max(0,cos(th)),.62);
+  const d = max(0,topY(x,front)-y);
+  const nk = abs(x)<N3 ? pow(1-(x/N3)**2,.5) : 0;
+  const zt = front ? 6.6*nk : -4.2*nk;                        // ridge / neck opening in plan view
+  const tz = sin(PI/2*clamp(d/(front?9:8),0,1));
+  z = lerp(zt, (front?1:-1)*z, tz) - 1*(1-tz);
+  // cloth: ribbing pulls in, soft blouse above it, drag folds off the underarm
+  const rib = h<6 ? 1 : 0;
+  const pull = 1-.045*sm((7-h)/3);
+  x*=pull; z*=pull;
+  const n = front?1:-1, side=abs(un);
+  let f = 0;
+  f += .75*exp(-(((h-8.6-1.2*side)/1.7)**2)) - .45*exp(-(((h-12.5-2*side)/1.6)**2));
+  f += .35*exp(-(((h-17+3*side)/1.8)**2))*sm(side*1.6);
+  f += .55*sin((h*.55 + side*11)*1.0)*exp(-(((h-29)/7)**2))*sm((side-.45)/.4);
+  f += .25*sin(un*7+1.3)*sm((22-h)/14)*(1-rib);                         // gentle vertical hang
+  z += n*f*tz*(1-pow(side,6));   // folds die at the side seam, so front and back stay joined x += sign(un)*.3*f*side;
+  if(rib) z += n*.22*sin(un*78)*tz*(1-pow(side,6));
+  return V(x,y,z);
+}
+
+/* ---- sleeves: tube along an arm line, cap run into the armhole loop ---- */
+function armholePoint(side,theta){    // theta 0 = shoulder point, ±PI = underarm; + is front
+  const front=theta>=0, tau=1-abs(theta)/PI;   // 0 underarm .. 1 shoulder
+  let h=lerp(ARM_H, bodyTop(20,front), tau);
+  const p=bodyPoint(side,h,front); return p;
+}
+function armLine(side){
+  const P=POSE, fwd = side>0 ? P.fr : 0;
+  const dir=(a,f)=>V(side*sin(a*PI/180), -cos(a*PI/180)*cos(f*PI/180), sin(f*PI/180)*cos(a*PI/180)).normalize();
+  const d1=dir(P.a1,P.f1+fwd), d2=dir(P.a2,P.f2+fwd);
+  const u=armholePoint(side,PI); u.z=-.5;
+  const outw=V(side*cos(P.a1*PI/180), sin(P.a1*PI/180), 0);
+  const C40=u.clone().addScaledVector(outw, opt===1?5.5:5.6).add(V(0,opt===1?.5:0,0));
+  // walk from the underarm ring (h=40) to the cuff, bending at the elbow (h≈21); and a little way up (h=46)
+  const pts=[]; let p=C40.clone();
+  for(let h=40;h>=-.01;h-=.5){ const k=sm((27-h)/13), d=d1.clone().lerp(d2,k).normalize(); pts.push({h,c:p.clone(),d}); p.addScaledVector(d,.5); }
+  return h=>{ const i=clamp((40-h)*2,0,pts.length-1.001), a=Math.floor(i), t=i-a;
+    const A=pts[a],B=pts[min(a+1,pts.length-1)]; return {c:A.c.clone().lerp(B.c,t), d:A.d.clone().lerp(B.d,t).normalize()}; };
+}
+function tubePoint(side,line,theta,h){
+  const {c,d}=line(h);
+  let e1=V(side,0,0); e1.addScaledVector(d,-e1.dot(d)).normalize();             // outward
+  const e2=V(0,0,1); e2.addScaledVector(d,-e2.dot(d)).addScaledVector(e1,-e2.dot(e1)).normalize();   // forward
+  const C=2*max(11,slHalf(min(h,SL_U)));
+  let r=C/(2*PI);
+  if(h<7) r*=.9+.1*sm((h-5)/2);
+  r*= 1+.07*exp(-(((h-9)/2.3)**2));                               // bunches above the cuff
+  const oa=cos(theta), fa=sin(theta);
+  // folds: crook of the elbow (front/inner), a few rings above the cuff, drag under the arm
+  const inner=sm((-oa*.55+fa*.85+.1));
+  let f = .85*sin((h-21)*1.45 + theta*.9)*exp(-(((h-21)/5.2)**2))*inner;
+  f += .42*sin(h*2.1 + theta*1.6)*exp(-(((h-10.5)/3)**2));
+  f += .4*sin(h*.75 - theta*2.2)*exp(-(((h-33)/6)**2))*sm(-oa+.2);
+  if(h<6) f += .2*sin(theta*26);
+  r+=f*.8;
+  // hanging cloth sags: a bit fuller under the elbow and forearm
+  const sag = .9*exp(-(((h-18)/8)**2))*max(0,-oa);
+  return c.addScaledVector(e1, oa*r*.92 - sag*.6).addScaledVector(e2, fa*r*1.05).add(V(0,-sag,0));
+}
+function clearBody(p){   // never let a sleeve sink into the form
+  if(p.y>-2 && p.y<34){ const s=sign(p.x), A=formA(max(0,p.y))*sqrt(max(0,1-(p.z/13)**2)); const d=A+.35-abs(p.x); if(d>0) p.x+=s*d; }
+  return p;
+}
+const H0=31;   // below this the sleeve is a plain tube; above it runs into the armhole
+function sleevePoint(side,line,theta,h){   // theta -PI..PI, h flat cm
+  if(h<=H0) return clearBody(tubePoint(side,line,theta,h));
+  const top=slCapTop(abs(theta)/PI*slHalf(SL_U)), k=clamp((h-H0)/(top-H0),0,1);
+  const P0=clearBody(tubePoint(side,line,theta,H0)), Pm=clearBody(tubePoint(side,line,theta,H0-1));
+  const P1=armholePoint(side,theta);
+  const len=P0.distanceTo(P1);
+  const T0=P0.clone().sub(Pm).normalize().multiplyScalar(len);
+  // arrive along the cloth of the shoulder: inward and up at the top, straight at the underarm
+  const up=(1+cos(theta))/2;
+  const T1=P1.clone().sub(P0).normalize().lerp(V(-side*cos(19*PI/180), sin(19*PI/180), 0), up*up*.9).normalize().multiplyScalar(len*(.45+.4*up));
+  const k2=k*k,k3=k2*k;
+  return P0.multiplyScalar(2*k3-3*k2+1).addScaledVector(T0,k3-2*k2+k).addScaledVector(P1,-2*k3+3*k2).addScaledVector(T1,k3-k2);
+}
+
+/* ---- knit textures: V stitches on the flat piece ---- */
+const BASE='#d9c6a1', INK='#2f4257', RUST='#a85536', GOLD='#c99a47';
+function colourAt(x,h,sleeve){
+  const rib = h<6; if(rib) return BASE;
+  const band=(h0)=>{ const j=Math.floor((h-h0)/.357), i=Math.floor((x+60)/.5);
+    if(j<0||j>19) return null;
+    if(j===0||j===19) return RUST; if(j===2||j===17) return INK;
+    if(j===1||j===18||j===3||j===16) return null;
+    const a=((i%12)+12)%12, dx=abs(a-6), dy=abs(j-9.5)-.5;
+    if(dx+dy<=5 && dx+dy>=3) return INK; if(dx+dy<=1) return RUST; if(dx===6&&dy<2) return GOLD; return null; };
+  return (sleeve? band(8.5) : band(9)) || (sleeve? null : band(40)) || (sleeve?band(40.5):null) || BASE;
+}
+function knit(xmin,xmax,hmax,sleeve){
+  const sw=.5, rh=.357, nx=Math.ceil((xmax-xmin)/sw), ny=Math.ceil(hmax/rh), px=12, py=9;
+  const c=document.createElement('canvas'), b=document.createElement('canvas'); c.width=b.width=nx*px; c.height=b.height=ny*py;
+  const g=c.getContext('2d'), gb=b.getContext('2d'); gb.fillStyle='#000'; gb.fillRect(0,0,b.width,b.height);
+  let seed=7; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  for(let j=0;j<ny;j++) for(let i=0;i<nx;i++){
+    const x=xmin+(i+.5)*sw, h=(j+.5)*rh, col=colourAt(x,h,sleeve), X=i*px, Y=c.height-(j+1)*py, rib=h<6, purl=rib&&(i%4>1);
+    g.fillStyle=col; g.fillRect(X,Y,px,py); g.fillStyle='rgba(40,22,10,.3)'; g.fillRect(X,Y,px,py);
+    const l=rnd()*.1-.05;
+    for(const d of [-1,1]){
+      const cx=X+px/2+d*px*.23, cy=Y+py/2;
+      for(const [ctx,st] of [[g,col],[gb,purl?'#555':'#ddd']]){ ctx.save(); ctx.translate(cx,cy); ctx.rotate(-d*.42); ctx.fillStyle=st; ctx.beginPath(); ctx.ellipse(0,0,px*.23,py*.68,0,0,2*PI); ctx.fill(); ctx.restore(); }
+      g.fillStyle=`rgba(${l>0?255:0},${l>0?245:0},${l>0?225:0},${abs(l)*1.6})`; g.beginPath(); g.ellipse(cx,cy,px*.15,py*.5,-d*.42,0,2*PI); g.fill();
+    }
+    if(purl){ g.fillStyle='rgba(40,22,10,.28)'; g.fillRect(X,Y,px,py); }
+  }
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8;
+  const bt=new THREE.CanvasTexture(b); bt.anisotropy=8;
+  return {map:t,bump:bt,xmin,w:nx*sw,h:ny*rh};
+}
+
+/* ---- scene ---- */
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true}); R.setPixelRatio(2); R.setSize(innerWidth,innerHeight); document.body.appendChild(R.domElement);
+R.shadowMap.enabled=true; R.shadowMap.type=THREE.VSMShadowMap; R.toneMapping=THREE.ACESFilmicToneMapping; R.toneMappingExposure=1.08;
+const scene=new THREE.Scene(), sweater=new THREE.Group(); scene.add(sweater);
+
+function mesh(nu,nv,fn,uvfn,tex,flip){
+  const pos=[],uv=[],idx=[];
+  for(let j=0;j<=nv;j++) for(let i=0;i<=nu;i++){ const {p,x,h}=uvfn(i/nu,j/nv); pos.push(...p.toArray()); uv.push((x-tex.xmin)/tex.w, h/tex.h); }
+  for(let j=0;j<nv;j++) for(let i=0;i<nu;i++){ const a=j*(nu+1)+i,b=a+1,d=a+nu+1,c=d+1; flip? idx.push(a,d,b,b,d,c) : idx.push(a,b,d,b,c,d); }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); g.setIndex(idx); g.computeVertexNormals();
+  const o={map:tex.map,bumpMap:tex.bump,bumpScale:2.2,roughness:.96,metalness:0};
+  const out=new THREE.Mesh(g,new THREE.MeshStandardMaterial({...o,side:THREE.FrontSide}));
+  const inside=new THREE.Mesh(g,new THREE.MeshStandardMaterial({...o,side:THREE.BackSide,color:0x8a776a}));
+  for(const m of [out,inside]){ m.castShadow=true; m.receiveShadow=true; m.material.shadowSide=THREE.DoubleSide; sweater.add(m); }
+}
+const bodyTex=knit(-25,25,62,false), slTex=knit(-21,21,55,true);
+for(const front of [true,false])
+  mesh(150,170,null,(u,v)=>{ const s=(u*2-1); let h=v*60; for(let i=0;i<4;i++) h=v*bodyTop(s*bodyHalf(h),front);
+    return {p:bodyPoint(s,h,front), x:(front?1:-1)*s*bodyHalf(h), h}; }, bodyTex, !front);
+const lines={};
+for(const side of [-1,1]){
+  const line=lines[side]=armLine(side);
+  mesh(128,170,null,(u,v)=>{ const th=(u*2-1)*PI, xf=abs(th)/PI*slHalf(SL_U), top=slCapTop(xf), h=v*top;
+    const half=slHalf(min(h,SL_U)); return {p:sleevePoint(side,line,th,h), x:(th/PI)*half, h}; }, slTex, side>0);
+}
+
+/* ---- ribbed bands and rolled edges give the cloth thickness ---- */
+function band(points,r,ribs,closed=true){
+  const curve=new THREE.CatmullRomCurve3(points,closed,'centripetal'), g=new THREE.TubeGeometry(curve,420,r,14,closed);
+  const c=document.createElement('canvas'); c.width=16; c.height=16; const x=c.getContext('2d');
+  x.fillStyle=BASE; x.fillRect(0,0,16,16); x.fillStyle='rgba(60,35,15,.35)'; x.fillRect(10,0,6,16);
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(ribs,1);
+  const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:1.5,roughness:.97})); m.castShadow=m.receiveShadow=true; sweater.add(m);
+}
+const ring=(n,f)=>Array.from({length:n},(_,i)=>f(i/n));
+// neckband: along the neckline, front then back
+const neckPt=(u)=>{ const front=u<.5, x=front? -NECK+u*2*2*NECK : NECK-(u-.5)*2*2*NECK; let h=bodyTop(x,front); return bodyPoint(x/bodyHalf(h),h,front); };
+band(ring(64,neckPt).map(p=>p.add(V(0,.4,0))),.85,95);
+band(ring(80,u=>{const front=u<.5, s=front?-1+u*4:1-(u-.5)*4; return bodyPoint(clamp(s,-1,1),.15,front);}),.3,260);
+for(const side of [-1,1]) band(ring(48,u=>sleevePoint(side,lines[side],(u*2-1)*PI,.15)),.38,44);
+// seams: a fine welt where pieces are sewn (armholes)
+const seamMat=new THREE.MeshStandardMaterial({color:0x8f7a58,roughness:1});
+for(const side of [-1,1]){ const pts=ring(60,u=>armholePoint(side,(u*2-1)*PI)); const m=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts,true),200,.16,6,true),seamMat); sweater.add(m); }
+
+sweater.rotation.y=POSE.yaw*PI/180;
+scene.add(new THREE.HemisphereLight(0xfff0dd,0x3a2b22,.95));
+const keyL=new THREE.DirectionalLight(0xffe8cc,2.3); keyL.position.set(-55,100,75); keyL.target.position.set(0,30,0); keyL.castShadow=true;
+Object.assign(keyL.shadow.camera,{left:-60,right:60,top:60,bottom:-60,near:20,far:260}); keyL.shadow.mapSize.set(2048,2048); keyL.shadow.radius=9; keyL.shadow.blurSamples=20; keyL.shadow.bias=-.0004; keyL.shadow.normalBias=.5;
+scene.add(keyL,keyL.target);
+const fill=new THREE.DirectionalLight(0xdfe6ff,.55); fill.position.set(70,40,60); scene.add(fill);
+const rim=new THREE.DirectionalLight(0xffd6a8,1.2); rim.position.set(40,80,-70); scene.add(rim);
+// soft pool under the floating sweater
+const sc=document.createElement('canvas'); sc.width=sc.height=256; const sg=sc.getContext('2d'), gr=sg.createRadialGradient(128,128,0,128,128,128); gr.addColorStop(0,'rgba(8,4,2,.6)'); gr.addColorStop(1,'rgba(8,4,2,0)'); sg.fillStyle=gr; sg.fillRect(0,0,256,256);
+const pool=new THREE.Mesh(new THREE.PlaneGeometry(80,44),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(sc),transparent:true,depthWrite:false})); pool.rotation.x=-PI/2; pool.position.y=-14; scene.add(pool);
+
+const cam=new THREE.PerspectiveCamera(24,innerWidth/innerHeight,1,2000), el=12*PI/180, dist=opt===1?200:opt===2?244:236;
+cam.position.set(0,26+dist*sin(el),dist*cos(el)); cam.lookAt(0,27,0);
+R.render(scene,cam); window.done=true;
+</script></body>
