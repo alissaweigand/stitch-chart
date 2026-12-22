@@ -91,6 +91,18 @@ function underShelfCanvas(){
   return c;
 }
 
+// one ceiling coffer: a sunk field inside stepped mouldings, with a small carved boss
+function cofferCanvas(size){
+  const c = woodCanvas('#4A2A16', null, size, 51), g = c.getContext('2d');
+  const ring = (inset, colour, w) => { g.strokeStyle = colour; g.lineWidth = w; g.strokeRect(inset, inset, size - 2 * inset, size - 2 * inset); };
+  ring(size * 0.14, 'rgba(0,0,0,.7)', size / 14); ring(size * 0.2, 'rgba(232,170,100,.6)', size / 40);
+  ring(size * 0.25, 'rgba(0,0,0,.55)', size / 30); ring(size * 0.29, 'rgba(232,170,100,.3)', size / 70);
+  for(const [r, colour] of [[0.12, 'rgba(0,0,0,.6)'], [0.09, 'rgba(214,158,82,.65)'], [0.045, 'rgba(60,28,10,.8)']]){
+    g.fillStyle = colour; g.beginPath(); g.arc(size / 2, size / 2, size * r, 0, 7); g.fill();
+  }
+  return c;
+}
+
 // adds a mesh at (x, y, z); cast = whether it throws a shadow
 function roomAdd(THREE, group, geo, mat, x, y, z, cast){
   const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = !!cast; m.receiveShadow = true; group.add(m); return m;
@@ -188,7 +200,27 @@ function roomWindow(THREE, {centre, w, h}, mats){
   return roomMerge(THREE, gr);
 }
 
-// floor, ceiling, walls, the middle third's wainscot and the crown moulding
+// A coffered, beamed ceiling. An upright screen sees it above the bookcases. No lamp reaches its underside,
+// so it carries its own dim golden glow. The studio hides it while the camera is above it, or it would cover the mat.
+const COFFER = 40;
+function roomCeiling(THREE, plan, mats, ts){
+  const gr = new THREE.Group(), {wallHalf, zBack, zFront} = plan, width = 2 * wallHalf, length = zFront - zBack;
+  const glow = (map, i) => new THREE.MeshStandardMaterial({map, emissiveMap: map, emissive: new THREE.Color('#FFC890').multiplyScalar(i), roughness: 0.8});
+  // the coffers line up with the beams: a beam edge every COFFER cm from the middle and from the back wall
+  const field = roomTex(THREE, cofferCanvas(ts), width / COFFER, length / COFFER);
+  field.offset.set((0.5 - wallHalf / COFFER) % 1, (-length / COFFER) % 1);
+  roomAdd(THREE, gr, new THREE.PlaneGeometry(width, length), glow(field, 0.45), 0, ROOM_CEIL_Y, (zBack + zFront) / 2).rotation.x = Math.PI / 2;
+  const beam = glow(mats.wood.map, 0.55);
+  const box = (bw, bh, bd, x, y, z, m, bevel) => roomAdd(THREE, gr, roomBox(THREE, bw, bh, bd, bevel), m, x, y, z);
+  for(let x = COFFER / 2; x < wallHalf; x += COFFER) for(const s of [-1, 1]){
+    box(7, 8, length, s * x, ROOM_CEIL_Y - 4, zBack + length / 2, beam, 1.6);
+    box(1.2, 0.8, length, s * x, ROOM_CEIL_Y - 8.2, zBack + length / 2, mats.giltDull, 0.3);
+  }
+  for(let z = zBack + COFFER; z < zFront; z += COFFER) box(width, 6, 7, 0, ROOM_CEIL_Y - 3, z, beam, 1.6);
+  return roomMerge(THREE, gr);
+}
+
+// floor, walls, the middle third's wainscot and the crown moulding
 function roomShell(THREE, plan, mats, ts){
   const gr = new THREE.Group(), {wallHalf, zBack, zFront, inner} = plan;
   const width = 2 * wallHalf, length = zFront - zBack, wallH = ROOM_CEIL_Y - ROOM_FLOOR_Y, midY = (ROOM_CEIL_Y + ROOM_FLOOR_Y) / 2, midZ = (zBack + zFront) / 2;
@@ -196,13 +228,11 @@ function roomShell(THREE, plan, mats, ts){
   const paper = std({map: roomTex(THREE, paperCanvas(ts), 2 * inner / 44, wallH / 44), roughness: 0.95});
   const sides = std({map: roomTex(THREE, woodCanvas('#2E1A10', 'panel', ts, 11), Math.round(length / 62), 2), roughness: 0.75});
   const floorMat = std({map: roomTex(THREE, woodCanvas('#35200F', 'boards', ts, 21), length / 120, width / 90), roughness: 0.5});
-  const ceilMat = std({map: roomTex(THREE, woodCanvas('#22140C', 'boards', ts, 51), 3, 3)});
   const add = (geo, m, x, y, z) => roomAdd(THREE, gr, geo, m, x, y, z);
   const box = (bw, bh, bd, x, y, z, m, bevel) => add(roomBox(THREE, bw, bh, bd, bevel), m, x, y, z);
 
   const floor = add(new THREE.PlaneGeometry(length, width), floorMat, 0, ROOM_FLOOR_Y, midZ);
   floor.name = 'floor'; floor.rotation.set(-Math.PI / 2, 0, Math.PI / 2);   // boards run towards the back wall
-  add(new THREE.PlaneGeometry(width, length), ceilMat, 0, ROOM_CEIL_Y, midZ).rotation.x = Math.PI / 2;
   add(new THREE.PlaneGeometry(2 * inner, wallH), paper, 0, midY, zBack);   // only the middle shows: the bookcases cover the rest
   for(const s of [-1, 1]) add(new THREE.PlaneGeometry(length, wallH), sides, s * wallHalf, midY, midZ).rotation.y = -s * Math.PI / 2;
 
@@ -271,6 +301,7 @@ function buildRoom(THREE, renderer, layout, quality){
   const shell = roomShell(THREE, plan, mats, ts);
   group.add(shell.getObjectByName('floor'));                  // the floor is its own part of the room
   put(shell, 'walls');
+  const ceiling = put(roomCeiling(THREE, plan, mats, ts), 'ceiling');
   put(bookWall(THREE, -wallHalf, -inner, zBack, mats, 101), 'backShelvesLeft');
   put(bookWall(THREE, inner, wallHalf, zBack, mats, 118), 'backShelvesRight');
   put(roomDesk(THREE, plan, mats), 'desk');
@@ -296,7 +327,7 @@ function buildRoom(THREE, renderer, layout, quality){
     renderer.renderLists && renderer.renderLists.dispose();
     group.clear();
   };
-  return {group, table: {w: layout.tableW, d: layout.tableD, topY: 0}, mirror: mirrorPart.mirror,
+  return {group, table: {w: layout.tableW, d: layout.tableD, topY: 0}, mirror: mirrorPart.mirror, ceiling,
     window: plan.window, pendant: [0, 150, 0], lamps: plan.lamps,
     bounds: {xMin: -wallHalf, xMax: wallHalf, zBack, ceilingY: ROOM_CEIL_Y}, dispose};
 }

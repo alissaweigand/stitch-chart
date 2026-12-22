@@ -142,3 +142,26 @@ for (const [name, opts] of [['under reduced motion', { viewport: DESK, reducedMo
     await pg.ctx.close();
   });
 }
+
+test('upright phone: the top of the end view is room, not a black band', async () => {
+  const pg = await studioPage({ viewport: PHONE });
+  await openEnd(pg);
+  // right of "Back to mat", the top tenth of the picture (a black band measures 0; dark wood stays low)
+  const png = await pg.screenshot({ clip: { x: 140, y: 0, width: 250, height: 84 } });
+  const s = await pg.evaluate(async b64 => {
+    const img = await createImageBitmap(await (await fetch('data:image/png;base64,' + b64)).blob());
+    const c = new OffscreenCanvas(img.width, img.height), g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, img.width, img.height).data, l = [];
+    for (let i = 0; i < d.length; i += 4) l.push(0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]);
+    const mean = l.reduce((a, b) => a + b, 0) / l.length;
+    return { mean, sd: Math.sqrt(l.reduce((a, b) => a + (b - mean) ** 2, 0) / l.length) };
+  }, png.toString('base64'));
+  assert.ok(s.mean > 8 && s.sd > 5, 'top of the view: ' + JSON.stringify(s));
+  // from above, the ceiling must not come between the camera and the mat
+  const seen = () => pg.evaluate(() => studio.room.group.getObjectByName('ceiling').visible);
+  assert.equal(await seen(), true);
+  await pg.evaluate(() => { sx.p = 0; studioRenderNow(); });
+  assert.equal(await seen(), false);
+  await pg.ctx.close();
+});

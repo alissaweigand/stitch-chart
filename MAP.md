@@ -35,7 +35,7 @@ Scripts, in load order (classic scripts sharing globals)
   - `js/studio/camera-move.js` — `studioCameraAt(t, layout, aspect)`: from straight above the mat to a level view at 80 cm, lens-shifted (not tilted) per `studioPlan`, with the whole mirror above the floating sweater.
   - `js/studio/mat.js` — `drawMatTexture(board, pxPerCm)`: the board's mat for the table, no stitches.
   - `js/studio/books.js` — `buildBooks` (instanced books for the shelves) and room geometry helpers: `roomRand`, `roomBox` (rounded box), `roomMerge` (one mesh per material).
-  - `js/studio/room.js` — `buildRoom`: bookcases in the outer thirds, panelled wainscot and desk (lamp shades, small things) in the middle, left window, floor, rug, work table; adds the mirror from `buildMirror`. No lights here.
+  - `js/studio/room.js` — `buildRoom`: bookcases in the outer thirds, panelled wainscot and desk (lamp shades, small things) in the middle, left window, floor, coffered beamed `ceiling` (seen on upright screens; hidden while the camera is above it), rug, work table; adds the mirror from `buildMirror`. No lights here.
   - `js/studio/mirror.js` — `buildMirror`: carved gold oval frame (one mesh), its shadow on the wall, and the flipped, blurred, warm reflection; `studioRenderNow` refreshes it once the pieces leave the mat (rate-limited, forced at the end of the move).
   - `js/studio/lighting.js` — `buildLighting`: golden-hour sun, soft key on the sweater (`mainLight`, the only shadow caster), warm fill and wall wash, lamp lights, window beams, dust (`tick`, still on phones and under reduced motion); tone mapping.
   - `js/studio/post.js` — `createPost`: draws the frame with bloom, a warm grade and vignette; slow phones drop the bloom.
