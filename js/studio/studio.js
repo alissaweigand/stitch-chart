@@ -296,7 +296,7 @@ function studioApplyCamera(){
   // the lens shift moves the view up or down without tilting, so the plan's room above and below eye level is what shows
   const stage = $('studioStage'), w = Math.max(1, stage.clientWidth), h = Math.max(1, stage.clientHeight);
   if(cam.shift || cam.shiftX) c.setViewOffset(w, h, cam.shiftX * w, cam.shift * h, w, h); else c.clearViewOffset();   // both update the projection
-  if(studio.room) studio.room.ceiling.visible = pos[1] < ROOM_CEIL_Y - 10;   // from above, the mat shows through
+  if(studio.room) studio.room.ceiling.visible = studio.t > 0 && pos[1] < ROOM_CEIL_Y - 10;   // from above, the mat shows through
   studioDebug.camera = {pos, target: cam.target};
 }
 
