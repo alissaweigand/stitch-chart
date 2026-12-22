@@ -4,7 +4,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { startServer, openApp, closeBrowser, cellPoint, text, ROOT } = require('./helpers');
+const { startServer, openApp, closeBrowser, cellPoint, text, ROOT, openSettings } = require('./helpers');
 
 const fixture = n => fs.readFileSync(path.join(ROOT, 'test/fixtures/patterns', n), 'utf8');
 const MESSY = fixture('messy.txt'), CREW = fixture('crew.txt');
@@ -74,7 +74,7 @@ test('tap highlights', async () => {
   await pg.click('#readerClose');
   assert.equal(await pg.evaluate(() => readerBand), null);
   assert.equal(await pg.isVisible('#readerPanel'), false);
-  await pg.click('#readerOpen');
+  await openSettings(pg, 'pattern'); await pg.click('#readerOpen');
   assert.ok(await pg.isVisible('#readerPanel'));
   await done(pg);
 });

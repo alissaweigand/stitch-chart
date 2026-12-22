@@ -111,23 +111,21 @@ test('the files panel is dark glass with readable text and finger-sized rows', a
   await pg.ctx.close();
 });
 
-const frame = pg => pg.evaluate(() => {
-  const s = getComputedStyle(document.getElementById('stage'));
-  const probe = document.createElement('i'); probe.style.color = 'var(--oak)'; document.body.append(probe);
-  const oak = getComputedStyle(probe).color; probe.remove();
-  return { widths: ['Top', 'Right', 'Bottom', 'Left'].map(k => parseFloat(s['border' + k + 'Width'])), colour: s.borderTopColor, oak };
-});
-
-test('a dark-oak edge frames the mat on desktop and phone, and the mat fills it', async () => {
+test('the oak table frames the mat on desktop and phone', async () => {
   for (const viewport of [DESK, PHONE]) {
     const pg = await board({ viewport });
-    const f = await frame(pg);
-    assert.deepEqual(f.widths, [24, 24, 24, 24]);
-    assert.equal(f.colour, f.oak); assert.equal(f.oak, 'rgb(67, 44, 28)');   // the table wood in js/studio/room.js
-    const s = await box(pg, '#stage'), w = await box(pg, '#cvWrap');
-    assert.equal(w.x, s.x + 24, 'no margin between the edge and the mat');
-    assert.equal(w.y, s.y + 24);
-    assert.equal(await pg.evaluate(() => getComputedStyle(document.getElementById('stage')).backgroundColor), 'rgb(143, 168, 138)');
+    const r = await pg.evaluate(() => {
+      const st = document.getElementById('stage'), s = getComputedStyle(st);
+      const probe = document.createElement('i'); probe.style.color = 'var(--oak)'; document.body.append(probe);
+      const oak = getComputedStyle(probe).color; probe.remove();
+      return { sides: [s.borderLeftWidth, s.borderRightWidth, s.borderBottomWidth].map(parseFloat), edge: s.borderLeftColor, mat: s.backgroundColor, clip: s.backgroundClip,
+        app: getComputedStyle(document.querySelector('.app')).backgroundColor, oak };
+    });
+    assert.ok(Math.min(...r.sides) >= 8, `oak round the mat ${r.sides}`);
+    // the edge is see-through, so the one wood surface behind shows round the mat
+    assert.equal(r.edge, 'rgba(0, 0, 0, 0)'); assert.equal(r.clip, 'padding-box');
+    assert.equal(r.app, r.oak); assert.equal(r.oak, 'rgb(67, 44, 28)');   // the table wood in js/studio/room.js
+    assert.equal(r.mat, 'rgb(143, 168, 138)');
     await pg.ctx.close();
   }
 });

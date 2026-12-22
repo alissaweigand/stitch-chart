@@ -6,6 +6,7 @@
 button.glass:hover{background:rgba(58,40,26,.78);border-color:var(--smoke-edge);color:var(--on-smoke)}
 .glass :focus-visible,button.glass:focus-visible,.top button:focus-visible{outline:2px solid var(--on-smoke);outline-offset:2px}
 
+.splittab{z-index:7}   /* over the piece bubble, which can sit at the top of the mat */
 .app{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:var(--top-h) minmax(0,1fr);height:100%}
 .work{grid-row:2}
 
@@ -38,7 +39,7 @@ button.glass:hover{background:rgba(58,40,26,.78);border-color:var(--smoke-edge);
 #undoBtn{margin-left:var(--space-2);box-shadow:-9px 0 0 -8px var(--smoke-edge)}
 
 /* the bar shows four colours; the chosen one opens them all in a card above */
-.palslot{position:relative;display:flex;align-items:center;margin:0 0 0 var(--space-2);height:52px;padding-left:var(--space-2);box-shadow:-9px 0 0 -8px var(--smoke-edge)}
+.palslot{position:relative;display:flex;align-items:center;margin:0 0 0 var(--space-2);height:52px;min-width:190px;   /* holds its place while the card is open */padding-left:var(--space-2);box-shadow:-9px 0 0 -8px var(--smoke-edge)}
 .bottombar .palette{gap:2px}
 .bottombar .sw{flex:none;display:block;width:44px;height:44px;min-width:44px;min-height:44px;border:6px solid transparent;border-radius:50%;background-clip:padding-box!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.55);padding:0}
 .bottombar .sw.on{outline:2px solid #fff;outline-offset:-3px}
@@ -150,7 +151,8 @@ body.to-studio .bottombar{pointer-events:none}
   .bottombar{flex-wrap:wrap;gap:4px var(--space-2);padding:6px 4px;width:100%}
   .bottombar .tools{width:100%;justify-content:space-between;gap:var(--space-2);padding-bottom:4px;border-bottom:1px solid var(--smoke-edge)}
   .bottombar .tools button{flex:1;min-width:44px}
-  .palslot{order:1;margin:0;padding:0;box-shadow:none}
+  .palslot{order:1;position:static;margin:0;padding:0;min-width:182px;box-shadow:none}
+  .palette.open{right:auto;left:0;transform:none;bottom:calc(100% + 8px)}
   #addPieceBtn{order:2;min-height:44px}
   #addPieceBtn span{display:none}
   #undoBtn{order:3;margin:0;min-height:44px}

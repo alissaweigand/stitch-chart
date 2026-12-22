@@ -171,6 +171,12 @@ test('the bar shows four colours including the chosen one; tapping it shows them
   assert.deepEqual(await shown(), [0, 1, 2, 3, 4, 5]);
   const card = await pg.evaluate(() => { const s = getComputedStyle(document.getElementById('palette')); return [s.backdropFilter, s.position]; });
   assert.match(card[0], /blur/); assert.equal(card[1], 'absolute');
+  const fits = await openApp({ viewport: PHONE });
+  await fits.evaluate(() => { openPattern(newPattern(null)); save(); });
+  await fits.click('#palette .sw.on');
+  const [c, bar] = [await rect(fits, '#palette'), await rect(fits, '#bottomBar')];
+  assert.ok(c.x >= 0 && c.x + c.w <= 390 && c.y + c.h <= bar.y, `the card is on screen, above the bar ${JSON.stringify([c, bar])}`);
+  await fits.ctx.close();
   await pg.locator('#palette .sw').nth(4).click();
   assert.equal(await pg.evaluate(() => swatch), 4);
   assert.deepEqual(await shown(), [0, 1, 2, 4]);

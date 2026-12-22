@@ -1,7 +1,7 @@
 // Knit mode, print and Home's Continue card work on one piece at a time, through a piece view.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startServer, openApp, closeBrowser, text, openFiles } = require('./helpers');
+const { startServer, openApp, closeBrowser, text, openFiles, openSettings } = require('./helpers');
 
 let server;
 before(async () => { server = await startServer(); });
@@ -84,7 +84,7 @@ test('no piece chosen', async () => {
   await pg.evaluate(() => { $('toast').textContent = ''; });
   await pg.click('#knitBtn'); await pg.waitForTimeout(150);
   assert.match(await text(pg, '#toast'), new RegExp(MSG.replace('.', '\\.')));
-  await pg.click('#printBtn'); await pg.waitForTimeout(150);
+  await openSettings(pg, 'pattern'); await pg.click('#printBtn'); await pg.waitForTimeout(150);
   assert.equal(await pg.isVisible('#pdlg'), false);
   assert.deepEqual(pg.errors, []);
   await pg.ctx.close();
