@@ -14,7 +14,6 @@ let srv;
 test.before(async () => { srv = await startServer(); });
 test.after(async () => { await closeBrowser(); await srv.close(); });
 
-// index.html doesn't load the script yet (the import dialog's task does), so the test adds it.
 async function open() {
   const pg = await openApp();
   pg.libRequests = [];
@@ -23,7 +22,6 @@ async function open() {
     pg.requests.push(r);
     if (/pdfjs|tesseract/.test(r.url())) pg.libRequests.push(r.url());
   });
-  await pg.addScriptTag({ url: '/js/pattern/extract.js' });
   return pg;
 }
 // runs readPatternText on a File in the page; errors come back as data so messages can be compared

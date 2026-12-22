@@ -1,0 +1,22 @@
+/* Import a written pattern: the Home button and the dialog (oat and wool tokens from app.css). */
+.import-btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;margin-top:var(--space-4);min-height:64px;padding:var(--space-3) var(--space-4);border-radius:var(--radius-lg);text-align:left;box-shadow:var(--shadow-1)}
+.import-btn b{font-family:var(--font-head);font-size:17px;font-weight:500}
+.import-btn span{font-size:13px;color:var(--ink2)}
+
+#importDlg{max-width:560px;max-height:calc(100% - 24px)}
+#importDlg h2{font-size:21px;font-weight:500;margin-bottom:var(--space-3)}
+#importDlg button{min-height:44px}
+.import-tabs{display:flex;gap:var(--space-1);padding:var(--space-1);margin-bottom:var(--space-3);background:var(--sunken);border:1px solid var(--line);border-radius:var(--radius)}
+.import-tabs button{flex:1 1 auto;border-color:transparent;background:transparent;padding:6px 4px;line-height:1.25}
+.import-tabs button[aria-selected="true"]{background:var(--panel);color:var(--accent);font-weight:600;box-shadow:var(--shadow-1)}
+.import-pick{margin-bottom:var(--space-3)}
+.import-pick button{width:100%;border-style:dashed}
+#importText{display:block;width:100%;height:min(240px,30vh);resize:vertical;padding:10px 12px;font:13px/1.5 var(--font-body);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-sm)}
+#importText:focus-visible{outline:2px solid var(--accent-bright);outline-offset:2px}
+#importSizes{margin-top:var(--space-3)}
+#importSizeList{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+#importSizeList button{min-width:56px}
+#importSizeList button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:#8F4527;font-weight:600}
+#importMsg{margin:var(--space-3) 0 0;font-size:13px;line-height:1.5}
+#importMsg.warn{padding:10px 12px;border-radius:var(--radius-sm);background:var(--accent-soft);color:var(--ink)}
+.import-label{display:block;font-size:12px;color:var(--ink2);margin-bottom:6px}

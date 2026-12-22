@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/studio.css">
 <link rel="stylesheet" href="css/studio-handles.css">
+<link rel="stylesheet" href="css/pattern-import.css">
 </head>
 <body>
 <div class="app">
@@ -305,6 +306,7 @@
     <section id="homePick">
       <h2 class="home-h">What are you making?</h2>
       <div class="tiles" id="tiles"></div>
+      <button class="import-btn" id="importPatternBtn"><b>Import a written pattern</b><span>Paste a sweater pattern, or add a PDF or photo, and get its pieces.</span></button>
     </section>
     <section id="homePresets" hidden>
       <button class="back" id="presetBack">&larr; All projects</button>
@@ -354,6 +356,20 @@
   <p class="ratioinfo" id="ysMsg"></p>
   <div class="acts"><button type="button" id="ysTest">Test</button><span style="flex:1"></span><button value="cancel">Cancel</button><button class="primary" type="button" id="ysSave">Save</button></div>
 </form></dialog>
+<dialog id="importDlg" aria-labelledby="importTitle"><form method="dialog"><h2 id="importTitle">Import a written pattern</h2>
+  <div class="import-tabs" role="tablist" aria-label="Where the pattern comes from">
+    <button type="button" role="tab" id="importTabPaste" aria-selected="true">Paste text</button>
+    <button type="button" role="tab" id="importTabPdf" aria-selected="false">Add a PDF</button>
+    <button type="button" role="tab" id="importTabPhoto" aria-selected="false">Take or choose a photo</button>
+  </div>
+  <div class="import-pick" id="importPanelPdf" hidden><button type="button" id="importPdfBtn">Choose a PDF</button><input type="file" id="importPdf" accept="application/pdf,.pdf" hidden></div>
+  <div class="import-pick" id="importPanelPhoto" hidden><button type="button" id="importPhotoBtn">Take or choose a photo</button><input type="file" id="importPhoto" accept="image/*" hidden></div>
+  <label class="import-label" for="importText">Pattern text. Fix any misread words here.</label>
+  <textarea id="importText" spellcheck="false" placeholder="BACK&#10;Cast on 98 sts…"></textarea>
+  <div id="importSizes" hidden><span class="import-label">Your size</span><div id="importSizeList" role="group" aria-label="Your size"></div></div>
+  <p id="importMsg" role="status" hidden></p>
+  <div class="acts"><button value="cancel">Cancel</button><button class="primary" type="button" id="importMake">Make the pieces</button></div>
+</form></dialog>
 <div id="printArea"></div>
 <div class="toast" id="toast"></div>
 
@@ -390,6 +406,11 @@
 <script src="js/studio/studio.js"></script>
 <script src="js/topmenu.js"></script>
 <script src="js/home.js"></script>
+<script src="js/pattern/extract.js"></script>
+<script src="js/pattern/glossary.js"></script>
+<script src="js/pattern/shape.js"></script>
+<script src="js/pattern/read.js"></script>
+<script src="js/pattern/import-ui.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
