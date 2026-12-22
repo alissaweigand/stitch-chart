@@ -1,5 +1,8 @@
 /* the studio: full-screen 3D room (lane 1) */
-.studio[hidden]{display:none}
+/* hidden, but still its full size: the room is built in it ahead of time, and it can be measured. Not seen,
+   not clicked, not tabbed to or read out. */
+.studio[hidden]{display:block!important;visibility:hidden}   /* app.css hides [hidden] with !important */
+@media print{.studio{display:none}}
 .studio{position:fixed;inset:0;z-index:40;background:#14100C;color:var(--accent-ink);
   padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 .studio-stage{position:absolute;inset:0;touch-action:none;cursor:grab;outline:none;transition:opacity 200ms linear}

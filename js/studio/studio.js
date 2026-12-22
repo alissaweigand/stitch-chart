@@ -10,9 +10,11 @@ const studio = window.studio = {open: false, quality: 'full', THREE: null, rende
 // the test window every lane fills in
 const studioDebug = window.studioDebug = {ready: false, t: 0, camera: null, quality: 'full', room: null, lights: [],
   pieces: [], seamGap: {}, handles: {}, mirrorRefreshes: 0, fps: 0, canvas: null};
+// test hook: draw any point of the move at once
+studioDebug.seek = p => { sx.p = p; studioRenderNow(); };
 // private state: p is linear progress (0..1), dir the way it is going (+1 opening, -1 closing)
 const sx = {n: 0, p: 0, dir: 1, moving: false, raf: 0, last: 0, want: false, built: false, zoom: 1, vel: 0, velX: 0,
-  insideOut: false, pointers: new Map(), pinch: 0, waiters: [], mat: null, tempLight: null, fpsAcc: 0, fpsN: 0, ro: null, handlesShown: false};
+  insideOut: false, pointers: new Map(), pinch: 0, waiters: [], hand: null, start: null, tempLight: null, fpsAcc: 0, fpsN: 0, ro: null, handlesShown: false};
 const studioReduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const studioBoard = () => cur && (cur.board || cur);
 const studioEase = p => 0.5 - 0.5 * Math.cos(Math.PI * p);
@@ -30,7 +32,7 @@ async function openStudio(){
   if(!board) return;
   if(!board.pieces || !board.pieces.length){ toast('Add a piece to see it in 3D.'); return; }
   const my = ++sx.n, stale = () => my !== sx.n || !studio.open;
-  studio.open = true; sx.dir = 1; sx.built = false; sx.p = 0; studio.t = studioDebug.t = 0; sx.zoom = 1;
+  studio.open = true; sx.start = studioStartPose(); sx.dir = 1; sx.built = false; sx.p = 0; studio.t = studioDebug.t = 0; sx.zoom = 1;
   studioDebug.ready = false;
   $('studio').hidden = false; $('studioBar').hidden = true;
   $('studioStage').style.opacity = studioReduced() ? '0' : '1';
@@ -108,28 +110,26 @@ function studioResize(){
   if(studio.post) studio.post.setSize(w, h);
   // turned between upright and wide: the plan puts the mirror and walls elsewhere, so the room is made again
   const L = studio.layout;
-  if(studio.room && (w / h < 1) !== (L.aspect < 1)){ L.aspect = w / h; studioDropRoom(); studioMakeRoom(); }
+  if(studio.room && (w / h < 1) !== (L.aspect < 1)){
+    L.aspect = w / h; sx.hand.dispose(); studioDropRoom(); studioMakeRoom();
+    sx.hand = studioMakeHandoff(studio.THREE, studio.renderer, studio.scene, studio.room, L, studioBoard());
+  }
   studioKick();
 }
 
 // build the mat, pieces and room for this board (everything is thrown away again on close)
 function studioBuild(THREE, board){
   const renderer = studio.renderer, quality = studio.quality;
-  const matW = board.cols * 10 / board.gsts + 2, matD = board.rows * 10 / board.grows + 2;
-  const layout = studio.layout = {matW, matD, tableW: Math.max(160, matW + 30), tableD: Math.max(90, matD + 30), hoverY: 40, radius: 30, board};
+  // the table is big enough for the board and its share of mat, and the mat then covers that share of it
+  const tableW = Math.max(160, (board.cols * 10 / board.gsts + 2) / HANDOFF_SHARE), tableD = Math.max(90, (board.rows * 10 / board.grows + 2) / HANDOFF_SHARE);
+  const layout = studio.layout = {matW: HANDOFF_SHARE * tableW, matD: HANDOFF_SHARE * tableD, tableW, tableD, hoverY: 40, radius: 30, board};
   const scene = studio.scene = new THREE.Scene(); scene.background = new THREE.Color('#14100C');
   studio.frameHooks.length = 0;
   const stage = $('studioStage'); layout.aspect = stage.clientWidth / stage.clientHeight;   // the plan differs for an upright screen
-  // the mat lies on the table at y = 0.1; its canvas top edge (board row 0) is the far edge, -z
-  const cap = quality === 'phone' ? 2048 : 4096, ppc = Math.min(8, cap / Math.max(matW, matD));
-  const tex = new THREE.CanvasTexture(drawMatTexture(board, ppc));
-  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const mat = new THREE.Mesh(new THREE.PlaneGeometry(matW, matD), new THREE.MeshStandardMaterial({map: tex, roughness: 1}));
-  mat.rotation.x = -Math.PI / 2; mat.position.y = 0.1; mat.receiveShadow = true; mat.name = 'mat';
-  scene.add(mat); sx.mat = mat;
   // pieces come first: the mirror hangs above them and the camera frames them, so both need their size
   studioMakePieces(board);
   studioMakeRoom();
+  sx.hand = studioMakeHandoff(THREE, renderer, scene, studio.room, layout, board);
   studioMountHandles(board);
   studio.renderer.domElement.style.touchAction = 'none';
   sx.insideOut = false;
@@ -165,6 +165,7 @@ function studioMakePieces(board){
   if(old){ studio.scene.remove(old.group); old.dispose(); }
   const a = studio.assembly = buildAssembly(THREE, board, layout, {seamRound: board.seamRound || {}, knitType: defaultKnitType(board), insideOut: sx.insideOut, quality: studio.quality});
   studio.scene.add(a.group);
+  a.group.traverse(o => { if(o.isMesh) o.renderOrder = 102; });   // after the mat, which is drawn over the oak (handoff.js)
   layout.radius = a.radius;
   // the joined shape's own size sets the hover height, mirror and camera
   a.setT(1); const gsz = new THREE.Box3().setFromObject(a.group, true).getSize(new THREE.Vector3());
@@ -195,20 +196,20 @@ function studioTeardown(){
   if(studio.lights){ studio.lights.dispose(); studio.lights = null; }
   if(studio.post){ studio.post.dispose(); studio.post = null; }
   if(studio.room){ studio.room.dispose(); studio.room = null; }
-  if(sx.mat){ sx.mat.material.map.dispose(); sx.mat.material.dispose(); sx.mat.geometry.dispose(); sx.mat = null; }
+  if(sx.hand){ sx.hand.dispose(); sx.hand = null; }
   if(sx.tempLight){ sx.tempLight = null; }
   studio.scene = null; studio.frameHooks.length = 0; sx.built = false; sx.pointers.clear();
 }
 
 function studioApplyCamera(){
   const c = studio.camera, L = studio.layout;
-  const cam = studioCameraAt(studio.t, L, c.aspect), z = sx.zoom;
+  const cam = studioCameraAt(studio.t, L, c.aspect, sx.start), z = sx.zoom;
   const pos = cam.pos.map((v, i) => cam.target[i] + (v - cam.target[i]) * z);
   c.position.set(...pos); c.up.set(...cam.up); c.lookAt(...cam.target);
   c.fov = cam.fov;
   // the lens shift moves the view up or down without tilting, so the plan's room above and below eye level is what shows
   const stage = $('studioStage'), w = Math.max(1, stage.clientWidth), h = Math.max(1, stage.clientHeight);
-  if(cam.shift) c.setViewOffset(w, h, 0, cam.shift * h, w, h); else c.clearViewOffset();   // both update the projection
+  if(cam.shift || cam.shiftX) c.setViewOffset(w, h, cam.shiftX * w, cam.shift * h, w, h); else c.clearViewOffset();   // both update the projection
   if(studio.room) studio.room.ceiling.visible = pos[1] < ROOM_CEIL_Y - 10;   // from above, the mat shows through
   studioDebug.camera = {pos, target: cam.target};
 }
@@ -217,6 +218,12 @@ function studioRenderNow(){
   if(!studio.scene || !studio.renderer) return;
   studio.t = studioDebug.t = studioEase(Math.min(1, Math.max(0, sx.p)));
   studioApplyCamera();
+  if(sx.hand) sx.hand.lay(studio.t, sx.start);
+  const beam = studio.lights && studio.lights.group.getObjectByName('windowBeam');
+  if(beam){   // no light beam lies across the mat until the room has opened up round it
+    if(beam.userData.opacity === undefined) beam.userData.opacity = beam.material.opacity;
+    beam.material.opacity = beam.userData.opacity * Math.min(1, studio.t / STUDIO_STEP);
+  }
   if(studio.assembly) studio.assembly.setT(studio.t);
   $('studioBar').hidden = studio.t < 0.99 || !studioDebug.ready;
   const hWant = studio.t >= 0.999 && $('studioHandles').getAttribute('aria-pressed') === 'true';
