@@ -1,7 +1,7 @@
 // Zoom the chart: trackpad pinch, Ctrl/⌘-scroll, Safari gestures, two fingers on a phone.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startServer, openApp, closeBrowser } = require('./helpers');
+const { startServer, openApp, closeBrowser, closeName } = require('./helpers');
 const { cellPoint } = require('./helpers');
 
 let server;
@@ -11,7 +11,7 @@ after(async () => { await closeBrowser(); await server.close(); });
 async function scarf(viewport) {
   const pg = await openApp({ skipHome: false, viewport });
   await pg.locator('.tile', { hasText: /^Scarf/ }).first().click();
-  await pg.locator('.card', { hasText: 'Simple scarf' }).click(); await pg.waitForTimeout(300);
+  await pg.locator('.card', { hasText: 'Simple scarf' }).click(); await closeName(pg); await pg.waitForTimeout(300);
   return pg;
 }
 const zoom = pg => pg.evaluate(() => cur.zoom);

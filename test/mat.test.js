@@ -1,20 +1,20 @@
 // The board's look: sage mat with a cm grid, mat showing through no-stitch cells, grid lines on pieces only.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startServer, openApp, closeBrowser } = require('./helpers');
+const { startServer, openApp, closeBrowser, openFiles, closeName } = require('./helpers');
 let server;
 before(async () => { server = await startServer(); });
 after(async () => { await closeBrowser(); await server.close(); });
 
 async function newPattern() {
   const pg = await openApp({ skipHome: true });
-  await pg.click('#newPatBtn'); await pg.waitForTimeout(300);
+  await openFiles(pg); await pg.click('#newPatBtn'); await pg.waitForTimeout(300);
   return pg;
 }
 async function beanie() {
   const pg = await openApp({ skipHome: false });
   await pg.locator('.tile', { hasText: /^Hat/ }).first().click();
-  await pg.locator('.card', { hasText: 'Simple beanie' }).click(); await pg.waitForTimeout(300);
+  await pg.locator('.card', { hasText: 'Simple beanie' }).click(); await closeName(pg); await pg.waitForTimeout(300);
   return pg;
 }
 // Put the board's top-left in view and define pixel readers in board coordinates (px inside the chart, margins excluded).

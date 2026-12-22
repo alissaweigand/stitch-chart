@@ -3,6 +3,10 @@
   /* oat and wool */
   --bg:#F6F0E6; --panel:#FFFDF8; --panel2:#F1E9DC; --sunken:#EFE6D8; --ink:#3B2F26; --ink2:#6E5F51; --line:#E6DCCB;
   --accent:#A9532F; --accent-ink:#FFF6EE; --accent-soft:#F6E3D6; --accent-bright:#C4673F; --danger:#A23B32;
+  /* dark smoke: the files panel over the mat */
+  --smoke:rgba(30,19,12,.68); --smoke-edge:rgba(255,232,206,.30); --smoke-fill:rgba(255,240,220,.10); --on-smoke:#FFF8EE;
+  /* the table: the 3D room's dark oak (js/studio/room.js), and the sage mat (MAT in js/board-draw.js) */
+  --oak:#432C1C; --mat:#8FA88A;
   --cell-empty:#FFFDF8; --grid-minor:#DCCFBB; --grid-major:#9C8B78;
   --radius:14px; --radius-sm:10px; --radius-lg:18px;
   --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-6:24px;
@@ -35,7 +39,7 @@ h1,h2,h3,.home-h,.home-name{font-family:var(--font-head);font-optical-sizing:aut
 h1{font-size:15px;font-weight:600;margin:0}
 h2{font-size:13px;font-weight:600;margin:0 0 8px;color:var(--ink)}
 
-.app{display:grid;grid-template-columns:240px 1fr 268px;grid-template-rows:48px 1fr;height:100%}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 268px;grid-template-rows:48px 1fr;height:100%}
 .top{grid-column:1/-1;position:relative;display:flex;align-items:center;gap:var(--space-2);padding:0 var(--space-4);background:var(--bg);border-bottom:1px solid var(--line)}
 /* the ⋯ menu only exists on phones (under 600 px) */
 #moreBtn,.moremenu{display:none}
@@ -49,7 +53,7 @@ h2{font-size:13px;font-weight:600;margin:0 0 8px;color:var(--ink)}
 .crumb{color:var(--ink2);white-space:nowrap}
 .menu-btn{display:none}
 
-.library{background:var(--bg);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.library{display:flex;flex-direction:column;min-height:0}
 .library .head{padding:var(--space-3);display:flex;border-bottom:1px solid var(--line)}
 .library .head button{flex:1;padding:6px 4px;font-size:13px}
 .tree{overflow:auto;flex:1;padding:8px}
@@ -263,11 +267,10 @@ dialog .acts{display:flex;justify-content:flex-end;gap:var(--space-3);margin-top
 
 @media (max-width:900px){
   .app{grid-template-columns:1fr}
-  .library,.side{position:fixed;top:48px;bottom:0;width:min(300px,86vw);z-index:10;transform:translateX(-105%);transition:transform .2s;box-shadow:0 0 30px rgba(0,0,0,.25)}
-  .library{left:0;top:calc(48px + env(safe-area-inset-top,0px))}
+  .side{position:fixed;top:48px;bottom:0;width:min(300px,86vw);z-index:10;transform:translateX(-105%);transition:transform .2s;box-shadow:0 0 30px rgba(0,0,0,.25)}
   .side{right:0;left:auto;transform:translateX(105%);top:calc(48px + env(safe-area-inset-top,0px))}
-  .library.open,.side.open{transform:none}
-  .menu-btn{display:inline-flex}
+  .side.open{transform:none}
+  .menu-btn{display:inline-flex;align-items:center;justify-content:center}
   .hint{display:none}
   .cvwrap{margin:12px}
 }

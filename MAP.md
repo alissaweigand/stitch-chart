@@ -52,6 +52,10 @@ Scripts, in load order (classic scripts sharing globals)
   - `js/pattern/import-ui.js` — the `#importDlg` dialog (opened by Home's `#importPatternBtn`) and `importPattern(text, size)`: a board through `boardFrom` with Back, Front, Left and Right sleeve, the pattern's gauge, rib notes and `p.importSource`; opens the reader panel if there are questions; `showWholeImport` zooms (down to 2) so every piece is in view, and `stackSleeves` puts the sleeves under Back and Front when one row can't fit; toasts the number of questions. Styles `css/pattern-import.css`.
   - `js/pattern/rebuild.js` — `readImported(importSource)` (reads again with her answers: edited words, gauge, rows for an unread line or a length, kept questions), `readerWarning(p, rec)` (the sentence knit mode's `#readerBanner` and printed pages carry), `answerReader` (one undo step; only changed pieces are rebuilt), `rebuildPiece`, `carryPaint`.
   - `js/pattern/questions-panel.js` — `#readerPanel` in place of the side panel (a sheet on phones): `openReader`/`closeReader`, question cards, "What I assumed", plain English view, `showBand` (sets `readerBand`, drawn by `drawReaderBand` in `js/board-draw.js`); reopened by `#readerOpen`.
+- `css/board-frame.css` — the dark-oak edge (`--oak`) round the chart area; the design board's mat (`--mat`) runs right up to it. CSS only, so never in print/export.
+- `js/files-panel.js` — the files panel over the mat: `#filesTab` (left edge; phones use `#libToggle`), ✕ `#filesClose`, Esc, outside press (a press on the chart does not paint), focus in and back. Opening and closing is just `.open` on `#library`.
+- `js/name-popup.js`, `css/name-popup.css` — `askProjectName(p)` and `#nameDlg`: asked over a new board made from a preset or the blank tile (`js/home.js`); Cancel/Esc keep the default name.
+- `css/files-glass.css` — the files panel and its tab: dark glass (`--smoke*` tokens in `css/app.css`), outlined buttons, 44 px rows, open pattern in the accent.
 - `js/topmenu.js` — phone top bar (under 600 px): the ⋯ menu `#moreMenu` with 3D view, Print / PDF, Export PNG, Settings (`MORE_ITEMS`, `openMoreMenu`/`closeMoreMenu`); each item clicks the real button and shows only when that button isn't hidden.
 - `js/home.js` — splash (`runSplash`), home screen, 29 presets (`startPreset`, `boardFrom` (parts laid left to right through `addPiece`; "Whole sweater" is one board: Back, Front, Left sleeve, mirrored Right sleeve), `patternFrom` (a one-part `boardFrom`), shape builders `grid`/`bodyPiece`).
 - `js/main.js` — startup, runs last.
@@ -65,7 +69,7 @@ Yarn search helper (runs on Cloudflare, not on the site)
 | Feature | Where |
 |---|---|
 | Zoom (pinch, Ctrl/⌘-scroll) | `js/editor.js` `zoomChartAt` (wheel, two-finger pointers, Safari gestures) |
-| Folders, patterns, thumbnails | `js/library.js` `renderTree`, `drawThumb` |
+| Folders, patterns, thumbnails | `js/library.js` `renderTree`, `drawThumb`; panel `js/files-panel.js` |
 | Grid size, gauge, stitch ratio | `js/library.js` ratio controls; `js/core.js` `aspect` |
 | Paint, fill, erase, pick, no-stitch | `js/editor.js` `setTool`, `setCell`, `flood` |
 | Palette and swatches | `js/editor.js` `renderPalette`; yarn swatch menu `js/yarns.js` `openSwatchYarns` |
@@ -80,7 +84,7 @@ Yarn search helper (runs on Cloudflare, not on the site)
 | Yarn shelf, linking yarns | `js/yarns.js` `renderYarns`, `linkSwatch` |
 | Add a yarn I bought (search, photo) | `js/yarns.js` `byQuery`, `readYarnPhoto`; `js/yarn-colours.js`; `helper/yarn-helper.js` |
 | Multicolour stitches, high contrast | `js/yarns.js` `paintCell`, `speckleHash`, `view.contrast` |
-| Mat, shadows, piece grid, cm numbers, reader band | `js/board-draw.js`; called from `js/editor.js` `draw` |
+| Mat, shadows, piece grid, cm numbers, reader band | `js/board-draw.js`; called from `js/editor.js` `draw`; oak table edge `css/board-frame.css` |
 | Seams (letters, ticks) | `js/seams.js`; drawn in `js/editor.js` `draw` |
 | Joins on round pieces (chart lines) | `js/joins.js`; drawn in `js/editor.js` `draw` |
 | 3D view | `js/view3d.js` (round pieces: `roundRings`, `buildTube`); textures `js/stitch-texture.js`; split handle `js/split.js` |
@@ -88,6 +92,7 @@ Yarn search helper (runs on Cloudflare, not on the site)
 | GitHub sync | `js/sync.js` |
 | Print / PDF | `js/print.js` |
 | Home, presets, splash | `js/home.js` |
+| Name your project popup | `js/name-popup.js`, called from `js/home.js` |
 | Phone top bar ⋯ menu | `js/topmenu.js`; styles `#moreBtn`, `.moremenu` in `css/app.css` |
 | Import a written pattern (paste, PDF, photo) | `js/pattern/`; Home button `#importPatternBtn` |
 | Questions from the reader | `js/pattern/questions-panel.js`, `rebuild.js`; banner `js/knit.js`, print line `js/print.js` |
@@ -109,6 +114,7 @@ Yarn search helper (runs on Cloudflare, not on the site)
 - `test/board.test.js` — islands → pieces, old patterns open as boards with the margin, split/merge keep records, undo, padding moves pictures, Select keeps mat as mat, old backup.
 - `test/board-knit.test.js` — knit one piece, progress saves, round per piece, no piece chosen, print a piece, Continue, closing while knitting.
 - `test/pieces.test.js` — Pieces tool: select, drag, refused move, rename, remove, size fields, undo, phone.
+- `test/interface.test.js` — files panel, dark glass, oak edge, name popup, straight to the board. `helpers.js` `openFiles(pg)` opens the panel, `closeName(pg)` dismisses the name popup.
 - `test/regression.test.js` — core editing, restore old backup, sync, phone layout.
 - `test/yarns.test.js` — shelf, linking, undo, deleting used yarns.
 - `test/yarn-colours.test.js` — reading colours from photos.

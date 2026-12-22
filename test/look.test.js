@@ -1,7 +1,7 @@
 // The oat and wool look: palette, contrast, spacing, touch sizes, gentle motion.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startServer, openApp, closeBrowser } = require('./helpers');
+const { startServer, openApp, closeBrowser, openFiles } = require('./helpers');
 let server;
 before(async () => { server = await startServer(); });
 after(async () => { await closeBrowser(); await server.close(); });
@@ -28,7 +28,7 @@ test('text-contrast', async () => {
 
 test('buttons-spaced-and-sized', async () => {
   const pg = await openApp();
-  await pg.click('#newPatBtn');
+  await openFiles(pg); await pg.click('#newPatBtn');
   const g = await pg.evaluate(() => [...document.querySelectorAll('.top, .tools, .acts')].flatMap(bar => { const rs = [...bar.querySelectorAll('button')].filter(b => b.offsetParent).map(b => b.getBoundingClientRect()).sort((a, b) => a.left - b.left); return rs.slice(1).map((r, i) => Math.abs(r.top - rs[i].top) < 4 && r.left > rs[i].left ? r.left - rs[i].right : 99); }));
   assert.ok(Math.min(...g) >= 8, `smallest gap ${Math.min(...g)}`);
   await pg.ctx.close();
@@ -59,7 +59,7 @@ const primaries = pg => pg.evaluate(() => {
 test('no-sideways-scroll', async () => {
   const pg = await openApp({ viewport: PHONE, skipHome: false });
   assert.ok(await noSideways(pg) <= 390, 'home');
-  await pg.click('#homeMine'); await pg.click('#newPatBtn'); await pg.waitForTimeout(200);
+  await pg.click('#homeMine'); await openFiles(pg); await pg.click('#newPatBtn'); await pg.waitForTimeout(200);
   assert.ok(await noSideways(pg) <= 390, 'editor');
   await pg.click('#knitBtn'); await pg.waitForTimeout(300);
   if (await pg.isVisible('#kdlg[open] button.primary, dialog[open] button.primary')) await pg.click('dialog[open] button.primary');
@@ -71,7 +71,7 @@ test('no-sideways-scroll', async () => {
 test('one-primary-per-screen', async () => {
   const pg = await openApp({ skipHome: false });
   assert.ok(await primaries(pg) <= 1, `home has ${await primaries(pg)}`);
-  await pg.click('#homeMine'); await pg.click('#newPatBtn'); await pg.waitForTimeout(200);
+  await pg.click('#homeMine'); await openFiles(pg); await pg.click('#newPatBtn'); await pg.waitForTimeout(200);
   assert.ok(await primaries(pg) <= 1, `editor has ${await primaries(pg)}`);
   for (const id of ['ycdlg', 'bydlg', 'ysdlg', 'dlg']) {
     await pg.evaluate(i => document.getElementById(i).showModal(), id);

@@ -3,7 +3,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { startServer, openApp, closeBrowser, THREE_LOCAL } = require('./helpers');
+const { startServer, openApp, closeBrowser, THREE_LOCAL, closeName } = require('./helpers');
 
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js';
 const PHONE = { width: 390, height: 844 };
@@ -15,7 +15,7 @@ async function scarf(viewport = PHONE) {
   const pg = await openApp({ skipHome: false, viewport });
   await pg.ctx.route(THREE_URL, r => r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(THREE_LOCAL), headers: { 'Access-Control-Allow-Origin': '*' } }));
   await pg.locator('.tile', { hasText: /^Scarf/ }).first().click();
-  await pg.locator('.card', { hasText: 'Double-knit hearts' }).click(); await pg.waitForTimeout(300);
+  await pg.locator('.card', { hasText: 'Double-knit hearts' }).click(); await closeName(pg); await pg.waitForTimeout(300);
   return pg;
 }
 const items = pg => pg.evaluate(() => [...document.querySelectorAll('#moreMenu [role=menuitem]')].filter(b => !b.hidden).map(b => b.textContent.trim()));

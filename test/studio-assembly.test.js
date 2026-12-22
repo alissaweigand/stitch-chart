@@ -3,7 +3,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
-const { startServer, openApp, closeBrowser, THREE_LOCAL } = require('./helpers');
+const { startServer, openApp, closeBrowser, THREE_LOCAL, closeName } = require('./helpers');
 
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js';
 const KEYS = ['A', 'B', 'C', 'D', 'E-body', 'E-sleeve', 'F-body', 'F-sleeve'];
@@ -18,7 +18,7 @@ async function app(opts = {}) {
 }
 async function preset(pg, tile, card) {
   if (await pg.isHidden('#home')) await pg.click('#homeBtn');
-  await pg.locator('.tile', { hasText: new RegExp('^' + tile) }).first().click(); await pg.locator('.card', { hasText: new RegExp('^' + card) }).click(); await pg.waitForTimeout(300);
+  await pg.locator('.tile', { hasText: new RegExp('^' + tile) }).first().click(); await pg.locator('.card', { hasText: new RegExp('^' + card) }).click(); await closeName(pg); await pg.waitForTimeout(300);
 }
 const sweater = pg => preset(pg, 'Sweater', 'Whole sweater');
 // Build an assembly of the open board in the page: window.asm. Helpers read vertices in world space.

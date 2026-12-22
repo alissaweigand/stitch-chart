@@ -7,10 +7,16 @@ const MIN_3D_PX = 96;   // below this the 3D view's close button and controls ge
 
 function getSplit(){ return split; }
 
+// the height --split shares out: not the chart's oak edge, which keeps its thickness whatever the share
+function splitHeight(){
+  const s = getComputedStyle($('stage'));
+  return $('pane3d').offsetHeight + $('stage').offsetHeight - parseFloat(s.borderTopWidth) - parseFloat(s.borderBottomWidth);
+}
+
 function setSplit(f, snap, remember = true){
   f = Math.max(0, Math.min(1, +f || 0));
   if(snap){
-    const total = $('pane3d').offsetHeight + $('stage').offsetHeight, low = Math.max(.06, total ? MIN_3D_PX / total : 0);
+    const total = splitHeight(), low = Math.max(.06, total ? MIN_3D_PX / total : 0);
     f = f < low ? 0 : f > .94 ? 1 : f;
   }
   split = f;
@@ -44,10 +50,9 @@ function showPane3d(on){
 (() => {
   const h = $('splitHandle');
   let drag = null;
-  const total = () => $('pane3d').offsetHeight + $('stage').offsetHeight;
   h.addEventListener('pointerdown', e => {
     h.setPointerCapture(e.pointerId);
-    drag = {y: e.clientY, from: split, total: total(), moved: false};
+    drag = {y: e.clientY, from: split, total: splitHeight(), moved: false};
   });
   h.addEventListener('pointermove', e => {
     if(!drag) return;

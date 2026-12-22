@@ -3,7 +3,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { startServer, openApp, closeBrowser, fakeGitHub, text } = require('./helpers');
+const { startServer, openApp, closeBrowser, fakeGitHub, text, openFiles } = require('./helpers');
 
 let server;
 before(async () => { server = await startServer(); });
@@ -12,7 +12,7 @@ after(async () => { await closeBrowser(); await server.close(); });
 const NAVY = '#2B3A6B';
 // a black-and-white pattern: a black block in the top-left corner, everything else white
 async function bwPattern(pg) {
-  await pg.click('#newPatBtn');
+  await openFiles(pg); await pg.click('#newPatBtn');
   await pg.evaluate(() => {
     cur.palette = ['#000000', '#FFFFFF', '#C8102E', '#F2C14E', '#2E8B57', '#4F7CAC'];
     cur.cells = cur.cells.map((_, i) => (i % cur.cols < 5 && Math.floor(i / cur.cols) < 5) ? '#000000' : '#FFFFFF');
@@ -71,7 +71,7 @@ test('the shelf lists yarns and adds a plain colour', async () => {
 
 test('yarns-merge-across-devices', async () => {
   const gh = fakeGitHub();
-  const connect = async pg => { await pg.click('#syncBtn'); await pg.fill('#sOwner', 'alissa'); await pg.fill('#sRepo', 'stitch-chart-data'); await pg.fill('#sToken', 'good'); await pg.click('#sConnect'); await pg.waitForTimeout(1500); };
+  const connect = async pg => { await openFiles(pg); await pg.click('#syncBtn'); await pg.fill('#sOwner', 'alissa'); await pg.fill('#sRepo', 'stitch-chart-data'); await pg.fill('#sToken', 'good'); await pg.click('#sConnect'); await pg.waitForTimeout(1500); };
   const sync = async pg => { await pg.evaluate(() => syncNow()); await pg.waitForTimeout(1500); };
   const A = await openApp({ github: gh }), B = await openApp({ github: gh });
   await connect(A); await connect(B);
@@ -88,7 +88,7 @@ test('yarns-merge-across-devices', async () => {
 
 test('old-data-loads', async () => {
   const pg = await openApp();
-  await pg.click('#restoreBtn'); await pg.waitForSelector('#rdlg[open]');
+  await openFiles(pg); await pg.click('#restoreBtn'); await pg.waitForSelector('#rdlg[open]');
   await pg.setInputFiles('#restoreFile', path.join(__dirname, 'fixtures', 'backup-v1.json')); await pg.waitForTimeout(500);
   assert.deepEqual(await pg.evaluate(() => [cur.kind, Array.isArray(cur.seams), Array.isArray(store.yarns)]), ['other', true, true]);
   assert.deepEqual(pg.errors, []);

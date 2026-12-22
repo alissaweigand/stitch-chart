@@ -3,7 +3,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { startServer, openApp, closeBrowser, THREE_LOCAL } = require('./helpers');
+const { startServer, openApp, closeBrowser, THREE_LOCAL, openFiles, closeName } = require('./helpers');
 
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js';
 let server;
@@ -14,7 +14,7 @@ async function scarf(opts = {}) {
   const pg = await openApp({ skipHome: false, ...opts });
   await pg.ctx.route(THREE_URL, r => r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(THREE_LOCAL), headers: { 'Access-Control-Allow-Origin': '*' } }));
   await pg.locator('.tile', { hasText: /^Scarf/ }).first().click();
-  await pg.locator('.card', { hasText: 'Double-knit hearts' }).click(); await pg.waitForTimeout(300);
+  await pg.locator('.card', { hasText: 'Double-knit hearts' }).click(); await closeName(pg); await pg.waitForTimeout(300);
   return pg;
 }
 const box = (pg, sel) => pg.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: r.height, cx: r.left + r.width / 2, cy: r.top + r.height / 2 }; }, sel);
@@ -65,7 +65,7 @@ test('split-remembered', async () => {
   const pg = await scarf(); await open3d(pg);
   await pg.evaluate(() => setSplit(0.6)); await pg.waitForTimeout(100);
   await pg.reload(); await pg.waitForTimeout(300); await pg.mouse.click(5, 5); await pg.waitForTimeout(700);
-  await pg.click('#homeMine'); await pg.locator('.pat').first().click(); await pg.waitForTimeout(200);
+  await pg.click('#homeMine'); await openFiles(pg); await pg.locator('.pat').first().click(); await pg.waitForTimeout(200);
   await open3d(pg);
   assert.ok(Math.abs(await pg.evaluate(() => getSplit()) - 0.6) <= 0.02);
   await pg.ctx.close();
@@ -98,7 +98,7 @@ test('switch-pattern-refreshes', async () => {
   const pg = await scarf(); await open3d(pg);
   const w0 = await pg.evaluate(() => v3dDebug.W);
   await pg.click('#homeBtn'); await pg.locator('.tile', { hasText: /^Blanket/ }).first().click();
-  await pg.locator('.card').first().click(); await pg.waitForTimeout(900);
+  await pg.locator('.card').first().click(); await closeName(pg); await pg.waitForTimeout(900);
   assert.notEqual(await pg.evaluate(() => v3dDebug.W), w0, '3D shows the new pattern');
   assert.equal(await pg.evaluate(() => v3dDebug.name), await pg.evaluate(() => cur.name));
   assert.deepEqual(pg.errors, []);

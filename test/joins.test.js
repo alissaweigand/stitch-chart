@@ -1,7 +1,7 @@
 // Joins on pieces knit in the round: where the chart's edges and no-stitch gaps close up.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startServer, openApp, closeBrowser } = require('./helpers');
+const { startServer, openApp, closeBrowser, closeName } = require('./helpers');
 let server;
 before(async () => { server = await startServer(); });
 after(async () => { await closeBrowser(); await server.close(); });
@@ -9,7 +9,7 @@ after(async () => { await closeBrowser(); await server.close(); });
 async function preset(tile, card) {
   const pg = await openApp({ skipHome: false });
   await pg.locator('.tile', { hasText: new RegExp('^' + tile) }).first().click();
-  await pg.locator('.card', { hasText: card }).click(); await pg.waitForTimeout(300);
+  await pg.locator('.card', { hasText: card }).click(); await closeName(pg); await pg.waitForTimeout(300);
   return pg;
 }
 // teal pixels along the piece's left edge, rows 22-30 of the piece (the hat's body, just under the crown)

@@ -1,0 +1,10 @@
+/* The mat sits on a dark-oak table: a CSS edge round the chart area, so print and export never carry it. */
+.stage{border:24px solid var(--oak);
+  /* wood grain: one gradient across the whole area, of which only the edge shows, so the streaks run on round the corners */
+  border-image:repeating-linear-gradient(178deg,
+    color-mix(in srgb,var(--oak),#000 18%) 0 2px,var(--oak) 2px 8px,color-mix(in srgb,var(--oak),#ffdcb4 7%) 8px 10px,var(--oak) 10px 19px) 24}
+/* dragged all the way down, the chart is gone and so is its edge */
+#splitTab.bottom:not([hidden]) ~ .stage{border-width:0}
+/* on the design board the mat runs right up to the wood; knit mode keeps its paper margin */
+.stage:has(> #cvWrap:not([hidden]) > canvas:not(.knit)){background:var(--mat)}
+.stage > #cvWrap:has(> canvas:not(.knit)){margin:0;box-shadow:none;border-radius:0}

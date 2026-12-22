@@ -3,7 +3,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { startServer, openApp, closeBrowser, text, cellPoint } = require('./helpers');
+const { startServer, openApp, closeBrowser, text, cellPoint, openFiles, closeName } = require('./helpers');
 
 let server;
 before(async () => { server = await startServer(); });
@@ -18,7 +18,7 @@ function oldPattern(over) {
 async function appWith(pattern) {
   const lib = { folders: [], patterns: [pattern], open: {}, yarns: [] };
   const pg = await openApp({ skipHome: true, init: { fn: v => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('stitchchart:v1', JSON.stringify(v)); sessionStorage.setItem('seeded', '1'); } }, arg: lib } });
-  await pg.click('.pat >> text=' + pattern.name); await pg.waitForTimeout(300);
+  await openFiles(pg); await pg.click('.pat >> text=' + pattern.name); await pg.waitForTimeout(300);
   return pg;
 }
 const piecesOf = pg => pg.evaluate(() => JSON.parse(JSON.stringify(cur.pieces)));
@@ -151,7 +151,7 @@ test('old backup restores as boards, with knit progress on its piece', async () 
   const fixture = JSON.parse(old);
   const names = fixture.patterns.map(p => p.name);
   for (const name of names) {
-    await pg.click('.pat >> text=' + name); await pg.waitForTimeout(300);
+    await openFiles(pg); await pg.click('.pat >> text=' + name); await pg.waitForTimeout(300);
     const s = await pg.evaluate(() => ({ n: cur.pieces.length, knit: cur.pieces[0] && cur.pieces[0].knit && cur.pieces[0].knit.row, cols: cur.cols }));
     assert.ok(s.n >= 1, name + ' has a piece');
     const src = fixture.patterns.find(p => p.name === name);
@@ -166,7 +166,7 @@ test('old backup restores as boards, with knit progress on its piece', async () 
 // ---- Home and library make boards (Task 8) ----
 async function startFrom(tile, card) {
   const pg = await openApp({ skipHome: false });
-  await pg.locator('.tile', { hasText: tile }).click(); await pg.locator('.card', { hasText: card }).click(); await pg.waitForTimeout(400);
+  await pg.locator('.tile', { hasText: tile }).click(); await pg.locator('.card', { hasText: card }).click(); await closeName(pg); await pg.waitForTimeout(400);
   return pg;
 }
 
@@ -195,14 +195,14 @@ test('a single preset is a one-piece board', async () => {
 test('sweater presets keep front, back and sleeve kinds', async () => {
   const pg = await startFrom('Sweater', 'Plain front');
   assert.equal(await pg.evaluate(() => cur.pieces[0].kind), 'front');
-  await pg.click('#homeBtn'); await pg.locator('.tile', { hasText: 'Sweater' }).click(); await pg.locator('.card', { hasText: /^Back/ }).click(); await pg.waitForTimeout(300);
+  await pg.click('#homeBtn'); await pg.locator('.tile', { hasText: 'Sweater' }).click(); await pg.locator('.card', { hasText: /^Back/ }).click(); await closeName(pg); await pg.waitForTimeout(300);
   assert.equal(await pg.evaluate(() => cur.pieces[0].kind), 'back');
   await pg.ctx.close();
 });
 
 test('new pattern is one 40 x 50 rect piece', async () => {
   const pg = await openApp({ skipHome: false });
-  await pg.locator('.tile', { hasText: 'Something else' }).click(); await pg.waitForTimeout(300);
+  await pg.locator('.tile', { hasText: 'Something else' }).click(); await closeName(pg); await pg.waitForTimeout(300);
   const s = await pg.evaluate(() => ({ recs: cur.pieces.map(r => [r.name, r.kind, r.box.w, r.box.h]), cols: cur.cols, rows: cur.rows }));
   assert.deepEqual(s.recs, [['Untitled pattern', 'rect', 40, 50]]);
   assert.deepEqual([s.cols, s.rows], [64, 74]);

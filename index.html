@@ -17,12 +17,15 @@
 <link rel="stylesheet" href="css/studio.css">
 <link rel="stylesheet" href="css/studio-handles.css">
 <link rel="stylesheet" href="css/pattern-import.css">
+<link rel="stylesheet" href="css/files-glass.css">
+<link rel="stylesheet" href="css/board-frame.css">
+<link rel="stylesheet" href="css/name-popup.css">
 </head>
 <body>
 <div class="app">
   <header class="top">
     <button class="quiet" id="homeBtn" title="Home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-6h4v6"/></svg></button>
-    <button class="quiet menu-btn" id="libToggle" title="Patterns">☰</button>
+    <button class="quiet menu-btn" id="libToggle" title="Files" aria-label="Files" aria-expanded="false" aria-controls="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"/></svg></button>
     <h1>Stitch Chart</h1>
     <div class="title" id="titleWrap" hidden>
       <span class="crumb" id="crumb"></span>
@@ -38,7 +41,8 @@
     <div class="moremenu" id="moreMenu" role="menu" aria-label="More" hidden></div>
   </header>
 
-  <aside class="library" id="library">
+  <aside class="library" id="library" aria-label="Files">
+    <div class="fileshead"><h2>Files</h2><button class="quiet" id="filesClose" aria-label="Close files">✕</button></div>
     <div class="head">
       <button id="newFolderBtn">New folder</button>
       <button id="newPatBtn">New pattern</button>
@@ -53,6 +57,7 @@
   </aside>
 
   <main class="work">
+    <button class="filestab" id="filesTab" aria-expanded="false" aria-controls="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"/></svg><span>Files</span></button>
     <div class="toolbar" id="toolbar" hidden>
       <div class="tools" role="radiogroup" aria-label="Tool">
         <button data-tool="paint" class="on" title="Paint (B) — click or drag over stitches"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 7l3 3"/></svg>Paint</button>
@@ -98,7 +103,7 @@
     <div class="splithandle" id="splitHandle" role="separator" aria-orientation="horizontal" aria-label="3D view height" aria-controls="pane3d" aria-valuemin="0" aria-valuemax="100" tabindex="0" hidden><i></i></div>
     <button class="splittab" id="splitTab" hidden>Show 3D</button>
     <div class="stage" id="stage">
-      <div class="welcome" id="welcome"><div><b>Make a chart</b>Create a new pattern on the left, drop a picture behind the grid, and paint the stitches you want. Everything saves in this browser as you go.</div></div>
+      <div class="welcome" id="welcome"><div><b>Make a chart</b>Open Files to create a new pattern, drop a picture behind the grid, and paint the stitches you want. Everything saves in this browser as you go.</div></div>
       <div class="cvwrap" id="cvWrap" hidden><canvas id="cv"></canvas></div>
     </div>
     <div class="knitruns" id="knitRuns" hidden></div>
@@ -244,6 +249,9 @@
 </div>
 
 <dialog id="dlg"><form method="dialog"><h2 id="dlgTitle"></h2><input type="text" id="dlgInput" autocomplete="off"><div class="acts"><button value="cancel">Cancel</button><button class="primary" value="ok" id="dlgOk">Save</button></div></form></dialog>
+<dialog id="nameDlg" aria-labelledby="nameTitle"><form method="dialog"><h2 id="nameTitle">Name your project</h2><p id="nameHelp">You can change it any time at the top of the board.</p>
+  <input type="text" id="nameInput" aria-labelledby="nameTitle" aria-describedby="nameHelp" autocomplete="off">
+  <div class="acts"><button type="button" id="nameCancel">Cancel</button><button class="primary" value="ok">Create</button></div></form></dialog>
 <dialog id="cdlg"><form method="dialog"><p id="cdlgMsg" style="margin:0;line-height:1.5"></p><div class="acts"><button value="cancel">Cancel</button><button class="primary" value="ok" id="cdlgOk">Delete</button></div></form></dialog>
 <dialog id="addPieceDlg"><form method="dialog"><h2>Add piece</h2>
   <p class="ratioinfo" style="margin:0 0 10px">It lands on free mat to the right, ready to trim with Shape.</p>
@@ -417,6 +425,8 @@
 <script src="js/studio/post.js"></script>
 <script src="js/studio/studio.js"></script>
 <script src="js/topmenu.js"></script>
+<script src="js/files-panel.js"></script>
+<script src="js/name-popup.js"></script>
 <script src="js/home.js"></script>
 <script src="js/pattern/extract.js"></script>
 <script src="js/pattern/glossary.js"></script>

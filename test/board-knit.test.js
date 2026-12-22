@@ -1,7 +1,7 @@
 // Knit mode, print and Home's Continue card work on one piece at a time, through a piece view.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startServer, openApp, closeBrowser, text } = require('./helpers');
+const { startServer, openApp, closeBrowser, text, openFiles } = require('./helpers');
 
 let server;
 before(async () => { server = await startServer(); });
@@ -24,7 +24,7 @@ function other() {
 async function appWith(patterns, opts = {}) {
   const lib = { folders: [], patterns, open: {}, yarns: [] };
   const pg = await openApp(Object.assign({ skipHome: true, init: { fn: v => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('stitchchart:v1', JSON.stringify(v)); sessionStorage.setItem('seeded', '1'); } }, arg: lib } }, opts));
-  await pg.click('.pat >> text=' + patterns[0].name); await pg.waitForTimeout(300);
+  await openFiles(pg); await pg.click('.pat >> text=' + patterns[0].name); await pg.waitForTimeout(300);
   return pg;
 }
 const pick = (pg, i) => pg.evaluate(i => selectPiece(cur.pieces[i].id), i);
@@ -125,7 +125,7 @@ test('closing while knitting', async () => {
   const pg = await appWith([twoPieces(), other()]);
   await pick(pg, 1); await knitIt(pg);
   assert.equal(await pg.evaluate(() => !!cur.board), true);
-  await pg.click('.pat >> text=Other'); await pg.waitForTimeout(300);
+  await openFiles(pg); await pg.click('.pat >> text=Other'); await pg.waitForTimeout(300);
   const s = await pg.evaluate(() => ({ id: cur.id, board: !!cur.board, knit }));
   assert.equal(s.id, 'bk2'); assert.equal(s.board, false); assert.equal(s.knit, false);
   // the first board is intact and its piece kept the progress

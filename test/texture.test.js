@@ -1,10 +1,10 @@
 // The pictures wrapped onto the 3D piece: front and back, split into tiles a phone can handle.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startServer, openApp, closeBrowser } = require('./helpers');
+const { startServer, openApp, closeBrowser, openFiles } = require('./helpers');
 
 let server, pg;
-before(async () => { server = await startServer(); pg = await openApp(); await pg.click('#newPatBtn'); });
+before(async () => { server = await startServer(); pg = await openApp(); await openFiles(pg); await pg.click('#newPatBtn'); });
 after(async () => { await pg.ctx.close(); await closeBrowser(); await server.close(); });
 
 // colours are checked in the middle of a stitch's left leg, where the yarn shows its true colour

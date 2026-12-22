@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { startServer, openApp, closeBrowser, text } = require('./helpers');
+const { startServer, openApp, closeBrowser, text, openFiles } = require('./helpers');
 
 const HELPER = 'https://helper.test';
 let server, NAVY_PNG, STRIPES_PNG;
@@ -27,7 +27,7 @@ async function withHelper({ search, photo }) {
     if (u.pathname === '/photo') return r.fulfill({ status: 200, contentType: 'image/png', body: photo(u), headers: { 'Access-Control-Allow-Origin': '*' } });
     return r.fulfill({ status: 404, body: '{}' });
   });
-  await pg.click('#newPatBtn');
+  await openFiles(pg); await pg.click('#newPatBtn');
   return pg;
 }
 const results = n => ({ results: Array.from({ length: n }, (_, i) => ({ title: `Pound of Love, Navy ${i + 1}`, url: `https://shop${i}.example.com/navy`, site: `shop${i}.example.com` })) });

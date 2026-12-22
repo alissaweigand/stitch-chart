@@ -2,7 +2,7 @@
 // and black-and-white fill paints with the darkest and lightest of your colours.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startServer, openApp, closeBrowser } = require('./helpers');
+const { startServer, openApp, closeBrowser, openFiles } = require('./helpers');
 
 let server;
 before(async () => { server = await startServer(); });
@@ -20,7 +20,7 @@ const cellPixels = (pg, q, r) => pg.evaluate(([q, r]) => {
 const near = (a, b) => { const x = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16)), y = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16)); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) < 25; };
 
 async function multiYarnPattern(pg) {
-  await pg.click('#newPatBtn');
+  await openFiles(pg); await pg.click('#newPatBtn');
   await pg.evaluate(src => {
     cur.zoom = 16;
     const y = addYarn({ id: 'ymix', name: 'Rainbow', colours: [{ hex: src[0], share: 0.4 }, { hex: src[1], share: 0.3 }, { hex: src[2], share: 0.3 }] });
@@ -46,7 +46,7 @@ test('speckle-is-stable', async () => {
 });
 
 test('contrast-shows-design', async () => {
-  const pg = await openApp(); await pg.click('#newPatBtn');
+  const pg = await openApp(); await openFiles(pg); await pg.click('#newPatBtn');
   await pg.evaluate(() => {
     cur.palette[0] = '#000000'; cur.cells = cur.cells.map((c, i) => i < 3 ? '#000000' : c);
     const y = addYarn({ name: 'Navy', colours: [{ hex: '#2B3A6B', share: 1 }] }); linkSwatch(cur, 0, y.id); draw();
@@ -62,7 +62,7 @@ test('contrast-shows-design', async () => {
 });
 
 test('bw-fill-uses-yarns', async () => {
-  const pg = await openApp(); await pg.click('#newPatBtn');
+  const pg = await openApp(); await openFiles(pg); await pg.click('#newPatBtn');
   await pg.evaluate(async () => {
     const navy = addYarn({ id: 'yn', name: 'Navy', colours: [{ hex: '#2B3A6B', share: 1 }] }), cream = addYarn({ id: 'yc', name: 'Cream', colours: [{ hex: '#F3EBDD', share: 1 }] });
     cur.palette = [yarnToken(navy.id), yarnToken(cream.id), '#C8102E', '#F2C14E', '#2E8B57', '#4F7CAC'];

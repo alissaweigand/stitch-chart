@@ -1,7 +1,7 @@
 // The Pieces tool: tap to select, drag to move, rename, remove, and the size fields resizing the selected piece.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startServer, openApp, closeBrowser, cellPoint } = require('./helpers');
+const { startServer, openApp, closeBrowser, cellPoint, openFiles } = require('./helpers');
 
 let server;
 before(async () => { server = await startServer(); });
@@ -18,7 +18,7 @@ function twoPieces(over) {
 async function appWith(pattern) {
   const lib = { folders: [], patterns: [pattern], open: {}, yarns: [] };
   const pg = await openApp({ skipHome: true, init: { fn: v => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('stitchchart:v1', JSON.stringify(v)); sessionStorage.setItem('seeded', '1'); } }, arg: lib } });
-  await pg.click('.pat >> text=' + pattern.name); await pg.waitForTimeout(300);
+  await openFiles(pg); await pg.click('.pat >> text=' + pattern.name); await pg.waitForTimeout(300);
   return pg;
 }
 const state = pg => pg.evaluate(() => ({ sel: selPiece, cols: cur.cols, rows: cur.rows, recs: JSON.parse(JSON.stringify(cur.pieces)),

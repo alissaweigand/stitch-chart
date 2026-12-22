@@ -3,7 +3,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { startServer, openApp, closeBrowser, THREE_LOCAL } = require('./helpers');
+const { startServer, openApp, closeBrowser, THREE_LOCAL, openFiles, closeName } = require('./helpers');
 
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js';
 let server;
@@ -17,7 +17,7 @@ async function app(opts = {}) {
 }
 async function preset(pg, tile, card) {
   if(await pg.isHidden('#home')) await pg.click('#homeBtn');
-  await pg.locator('.tile', { hasText: new RegExp('^' + tile) }).first().click(); await pg.locator('.card', { hasText: card }).click(); await pg.waitForTimeout(300);
+  await pg.locator('.tile', { hasText: new RegExp('^' + tile) }).first().click(); await pg.locator('.card', { hasText: card }).click(); await closeName(pg); await pg.waitForTimeout(300);
 }
 const ready = pg => pg.waitForFunction(() => window.v3dDebug && v3dDebug.ready, null, { timeout: 8000 });
 // share of the 3D canvas that isn't plain background
@@ -48,7 +48,7 @@ test('3d-flip-changes-view', async () => {
 
 test('three-big-and-shaped', async () => {
   const pg = await app();
-  await pg.click('#newPatBtn');
+  await openFiles(pg); await pg.click('#newPatBtn');
   const ms = await pg.evaluate(async () => { const rec = addPiece(cur, {name: 'Big', kind: 'rectangle', round: false, cols: 1000, rows: 5000, cells: new Array(1000 * 5000).fill('')}); const t = performance.now(); await open3D(pieceView(cur, rec)); return performance.now() - t; });
   assert.ok(ms < 3000, `opened in ${ms|0} ms`);
   assert.ok(await pg.evaluate(() => v3dDebug.tiles >= 2));
@@ -99,7 +99,7 @@ test('a device without 3D gets a clear message, not an endless wait', async () =
 
 test('a mid-size chart opens quickly and stays inside the pixel budget for both sides', async () => {
   const pg = await app();
-  await pg.click('#newPatBtn');
+  await openFiles(pg); await pg.click('#newPatBtn');
   const r = await pg.evaluate(async () => {
     addPiece(cur, {name: 'Big', kind: 'rectangle', round: false, cols: 500, rows: 3000, cells: Array.from({length: 500 * 3000}, (_, i) => i % 3 ? '' : '#2E4A8C')});
     const v = pieceView(cur, cur.pieces[cur.pieces.length - 1]);
@@ -183,7 +183,7 @@ test('closing and reopening while 3D loads builds the piece once', async () => {
 
 test('the biggest charts with tall stitches stay inside the pixel budget', async () => {
   const pg = await app();
-  await pg.click('#newPatBtn');
+  await openFiles(pg); await pg.click('#newPatBtn');
   const r = await pg.evaluate(async () => {
     cur.gsts = 30; cur.grows = 10; const rec = addPiece(cur, {name: 'Big', kind: 'rectangle', round: false, cols: 1000, rows: 5000, cells: new Array(1000 * 5000).fill('')});   // stitches three times taller than wide
     let px = 0; const b = buildTextures;

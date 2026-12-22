@@ -1,7 +1,7 @@
 // Shared by the studio tests and screenshots: open a preset, paint it, open the 3D room to the end of the move.
 const fs = require('fs');
 const path = require('path');
-const { openApp, THREE_LOCAL, ROOT } = require('./helpers');
+const { openApp, THREE_LOCAL, ROOT, closeName } = require('./helpers');
 
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js';
 const DESK = { width: 1200, height: 800 }, PHONE = { width: 390, height: 844 };
@@ -10,7 +10,7 @@ async function studioPage({ viewport = DESK, reducedMotion, preset = ['Sweater',
   const pg = await openApp({ skipHome: false, viewport, reducedMotion });
   await pg.ctx.route(THREE_URL, r => r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(THREE_LOCAL), headers: { 'Access-Control-Allow-Origin': '*' } }));
   await pg.locator('.tile', { hasText: new RegExp('^' + preset[0]) }).first().click();
-  await pg.locator('.card', { hasText: preset[1] }).click(); await pg.waitForTimeout(300);
+  await pg.locator('.card', { hasText: preset[1] }).click(); await closeName(pg); await pg.waitForTimeout(300);
   return pg;
 }
 // stripes in the 6th to 8th row of every eight, two colours in turn, so screenshots show how the chart sits

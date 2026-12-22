@@ -80,7 +80,11 @@ async function openApp(opts = {}) {
   await page.waitForTimeout(300);
   await page.mouse.click(5, 5);                       // skip the splash
   await page.waitForTimeout(700);
-  if (opts.skipHome !== false) await page.click('#homeMine');
+  if (opts.skipHome !== false) {
+    await page.click('#homeMine');
+    // on a wide screen put the files panel away again, so tests start on the bare board
+    if ((opts.viewport || { width: 1280 }).width > 900) await page.click('#filesClose');
+  }
   page.ctx = ctx;
   return page;
 }
@@ -93,6 +97,15 @@ async function cellPoint(pg, q, r) {
     requestAnimationFrame(() => requestAnimationFrame(() => { const w = $('cvWrap').getBoundingClientRect(); res({ x: w.left + cx, y: w.top + cy }); }));
   }), [q, r]);
 }
+// Open the files panel (from the edge tab, or the top bar on a phone) if it is shut.
+async function openFiles(pg) {
+  if (await pg.evaluate(() => !document.getElementById('library').classList.contains('open'))) await pg.click((await pg.isVisible('#filesTab')) ? '#filesTab' : '#libToggle');
+  await pg.waitForTimeout(250);
+}
+// A preset or blank project from home asks for a name; keep the default and carry on.
+async function closeName(pg) {
+  if (await pg.isVisible('#nameDlg')) await pg.click('#nameCancel');
+}
 const text = async (page, sel) => (await page.textContent(sel)).replace(/\s+/g, ' ').trim();
 
-module.exports = { THREE_LOCAL, PORT, startServer, openApp, closeBrowser, fakeGitHub, text, cellPoint, ROOT };
+module.exports = { THREE_LOCAL, PORT, startServer, openApp, closeBrowser, fakeGitHub, text, cellPoint, openFiles, closeName, ROOT };

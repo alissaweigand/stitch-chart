@@ -216,7 +216,7 @@ function startPreset(proj, d){
     const g = presetGrid(d);
     p = patternFrom(d.name, { cols: g.cols, rows: g.rows, cells: g.cells }, d.round != null ? d.round : proj.round, d.note, null, d.kind || (proj.id === 'sweater' ? 'front' : proj.id));
   }
-  save(); renderTree(); fillMoveTo(); hideHome(); openPattern(p);
+  save(); renderTree(); fillMoveTo(); hideHome(); openPattern(p); askProjectName(p);
   toast(d.set ? 'Back, front and both sleeves are on your Sweater board.' : 'Paint on it, or tap Knit this design when you\u2019re ready.');
 }
 function showPresets(proj){
@@ -275,7 +275,7 @@ function showHome(){
       const nm = document.createElement('b'); nm.textContent = proj.name;
       const sub = document.createElement('span'); sub.textContent = proj.presets ? `${proj.presets.length} designs` : proj.sub2;
       b.append(nm, sub);
-      b.onclick = () => { if(proj.presets) showPresets(proj); else { const p = newPattern(null); save(); renderTree(); hideHome(); openPattern(p); } };
+      b.onclick = () => { if(proj.presets) showPresets(proj); else { const p = newPattern(null); save(); renderTree(); hideHome(); openPattern(p); askProjectName(p); } };
       t.append(b);
     });
     $('homeLogo').innerHTML = '<svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#A9532F"/>' +
@@ -286,5 +286,5 @@ function showHome(){
 function hideHome(){ $('home').hidden = true; }
 $('homeBtn').onclick = showHome;
 $('presetBack').onclick = showPick;
-$('homeMine').onclick = () => { hideHome(); if(innerWidth <= 900) $('library').classList.add('open'); };
+$('homeMine').onclick = () => { hideHome(); $('library').classList.add('open'); };
 

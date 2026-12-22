@@ -2,7 +2,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
-const { startServer, openApp, closeBrowser, THREE_LOCAL } = require('./helpers');
+const { startServer, openApp, closeBrowser, THREE_LOCAL, closeName } = require('./helpers');
 const { studioPage, stripes, openEnd, DESK, PHONE } = require('./studio-helpers');
 
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js';
@@ -14,7 +14,7 @@ async function sweater(opts = {}) {
   const pg = await openApp({ skipHome: false, ...opts });
   await pg.ctx.route(THREE_URL, r => r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(THREE_LOCAL), headers: { 'Access-Control-Allow-Origin': '*' } }));
   await pg.locator('.tile', { hasText: /^Sweater/ }).first().click();
-  await pg.locator('.card', { hasText: 'Whole sweater' }).click(); await pg.waitForTimeout(300);
+  await pg.locator('.card', { hasText: 'Whole sweater' }).click(); await closeName(pg); await pg.waitForTimeout(300);
   return pg;
 }
 const atEnd = pg => pg.waitForFunction(() => studioDebug.ready && studioDebug.t >= 0.999, null, { timeout: 20000 });
