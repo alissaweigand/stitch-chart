@@ -35,7 +35,8 @@ Scripts, in load order (classic scripts sharing globals)
   - `js/studio/camera-move.js` — `studioCameraAt(t, layout, aspect)`: from straight above the mat to a level view at 80 cm, lens-shifted (not tilted) per `studioPlan`, with the whole mirror above the floating sweater.
   - `js/studio/mat.js` — `drawMatTexture(board, pxPerCm)`: the board's mat for the table, no stitches.
   - `js/studio/books.js` — `buildBooks` (instanced books for the shelves) and room geometry helpers: `roomRand`, `roomBox` (rounded box), `roomMerge` (one mesh per material).
-  - `js/studio/room.js` — `buildRoom`: bookcases in the outer thirds, panelled wainscot and desk (lamp shades, small things) in the middle, left window, floor, coffered beamed `ceiling` (seen on upright screens; hidden while the camera is above it), rug, work table; adds the mirror from `buildMirror`. No lights here.
+  - `js/studio/room.js` — `buildRoom`: bookcases in the outer thirds, panelled wainscot and desk (lamp shades, small things) in the middle, left window, floor, coffered beamed `ceiling` (seen on upright screens; hidden while the camera is above it), rug, work table; adds the mirror from `buildMirror` and the things from `buildRoomExtras`; `roomBays`/`roomShelfY`: the bookcases' open shelves. No lights here.
+  - `js/studio/room-extras.js` — `buildRoomExtras`: yarn balls on five shelves, the black-and-white plush cat (right bookcase), the watercolour (right side wall, painted wide because it is seen at a slant) and a blue wingback in each back corner; named `yarn`, `cat`, `painting`, `armchair-left`/`-right`, one or two meshes each.
   - `js/studio/mirror.js` — `buildMirror`: carved gold oval frame (one mesh), its shadow on the wall, and the flipped, blurred, warm reflection; `studioRenderNow` refreshes it once the pieces leave the mat (rate-limited, forced at the end of the move).
   - `js/studio/lighting.js` — `buildLighting`: golden-hour sun, soft key on the sweater (`mainLight`, the only shadow caster), warm fill and wall wash, lamp lights, window beams; tone mapping. The light is still (`tick` returns false).
   - `js/studio/post.js` — `createPost`: draws the frame with bloom, a very light blur of the room behind the piece (end of the move), a warm grade and vignette; slow phones drop the bloom and the blur.
@@ -128,7 +129,7 @@ Yarn search helper (runs on Cloudflare, not on the site)
 - `test/topmenu.test.js` — phone ⋯ menu: name has room, lists only what's available, items work, closing, arrow keys, touch size, wide screens unchanged.
 - `test/joins.test.js` — round pieces' closing edges, dashed lines on round charts only, none in print/export.
 - `test/zoom.test.js` — Ctrl-scroll, pinch, Safari gestures, clamp 2–80, no paint on a two-finger pinch, picture layer, knit mode.
-- `test/studio*.test.js` — the studio: shell and move, room and mirror, light, assembly, seam handles, and `studio-together` (the whole sweater joined in the room, framed under the mirror, turned phone, hat, drawing budgets, still when nothing changes).
+- `test/studio*.test.js` — the studio: shell and move, room and mirror, the cosy things (`studio-extras`), light, assembly, seam handles, and `studio-together` (the whole sweater joined in the room, framed under the mirror, turned phone, hat, drawing budgets, still when nothing changes).
 - `test/pattern-read.test.js`, `test/pattern-shape.test.js`, `test/pattern-extract.test.js` — the reader, the shaper, and text from PDF and photo.
 - `test/pattern-import.test.js` — the import dialog to a board: pieces, seams, studio, refusals, PDF and photo, phone, offline list.
 - `test/pattern-questions.test.js` — the reader panel, answering and undo, paint kept, knit banner, print line, board fit after import, phone.
