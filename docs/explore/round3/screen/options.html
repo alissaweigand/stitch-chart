@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Stitch Chart design screen: three options</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap">
+<style>
+/* throwaway mockup */
+:root{--oak:#432C1C;--mat:#8FA88A;--ink:#3B2F26;--accent:#A9532F;--on:#FFF8EE;--soft:rgba(255,248,238,.74);--edge:rgba(255,232,206,.30);--fill:rgba(255,240,220,.10);
+ --smoke:rgba(30,19,12,.68);--bf:blur(20px) brightness(.62) saturate(1.3)}
+*{box-sizing:border-box}
+body{margin:0;background:#1f1711;color:var(--on);font:14px/1.4 Figtree,system-ui,sans-serif;width:1272px}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;margin:0;font-weight:600}
+section{padding:28px 30px 32px}
+.head{display:flex;gap:16px;align-items:baseline;margin-bottom:16px}
+.head h2{font-size:46px;color:#E79A75;line-height:1}
+.head b{display:block;font:600 19px Fraunces,serif}
+.head span{color:var(--soft)}
+.row{display:flex;gap:20px;align-items:flex-start}
+.desk,.phone{position:relative;overflow:hidden;flex:none;
+ background:repeating-linear-gradient(178deg,#372417 0 2px,#432C1C 2px 8px,#4e3625 8px 10px,#432C1C 10px 19px)}
+.desk{width:1440px;height:900px;zoom:.65;border-radius:14px}
+.phone{width:390px;height:844px;zoom:.693;border-radius:44px}
+.mat{position:absolute;left:36px;right:36px;top:76px;bottom:30px;border-radius:8px;box-shadow:0 14px 34px rgba(0,0,0,.45);
+ background-color:var(--mat);
+ background-image:linear-gradient(rgba(255,255,255,.42) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.42) 1px,transparent 1px),linear-gradient(rgba(255,255,255,.14) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.14) 1px,transparent 1px);
+ background-size:200px 200px,200px 200px,20px 20px,20px 20px}
+.phone .mat{left:12px;right:12px;top:68px;bottom:14px}
+.art{position:absolute;filter:drop-shadow(1.5px 4px 6px rgba(30,45,30,.45))}
+.g{position:absolute;background:var(--smoke);border:1px solid var(--edge);color:var(--on);
+ -webkit-backdrop-filter:var(--bf);backdrop-filter:var(--bf);
+ box-shadow:inset 0 1px 0 rgba(255,240,220,.38),inset 0 -8px 16px rgba(255,230,200,.05),0 12px 30px rgba(20,12,6,.38)}
+.pill{border-radius:999px;display:flex;align-items:center;justify-content:center;gap:8px;height:48px;font-weight:600}
+.round{width:48px}
+.knit{position:absolute;top:14px;right:36px;height:48px;padding:0 22px;border-radius:999px;background:var(--accent);color:#FFF6EE;display:flex;align-items:center;font-weight:600;font-size:15px;box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 10px 24px rgba(20,12,6,.4)}
+.phone .knit{right:12px;top:12px;height:46px;padding:0 18px}
+svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.tab{left:0;top:50%;transform:translateY(-50%);width:44px;height:108px;border-radius:0 18px 18px 0;border-left:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:13px}
+.tab.r{left:auto;right:0;border-radius:18px 0 0 18px;border:1px solid var(--edge);border-right:0}
+.tab span{writing-mode:vertical-rl;transform:rotate(180deg)}
+.t{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:52px;height:50px;border-radius:14px;font-size:11px;font-weight:500;flex:none}
+.on{background:rgba(255,246,236,.93);color:#8A3F20;box-shadow:inset 0 1px 0 #fff,0 2px 8px rgba(0,0,0,.25)}
+.vr{width:1px;height:28px;background:var(--edge);margin:0 4px;flex:none}
+.hr{height:1px;background:var(--edge);margin:4px 6px}
+.sw{width:44px;height:44px;display:flex;align-items:center;justify-content:center;flex:none}
+.sw i{width:30px;height:30px;border-radius:50%;border:2px solid rgba(255,255,255,.55);box-shadow:inset 0 2px 3px rgba(255,255,255,.25)}
+.sw.on2 i{border:3px solid #fff;width:36px;height:36px}
+.col{display:flex;flex-direction:column;align-items:center;gap:2px}
+.flex{display:flex;align-items:center;justify-content:center;gap:2px}
+.card{border-radius:22px;padding:16px;font-size:13px}
+.card h3{font-size:17px;margin:0 0 10px}
+.lab{color:var(--soft);font-size:11.5px;margin:12px 0 5px}
+.b{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;border-radius:13px;border:1px solid var(--edge);background:var(--fill);padding:0 12px;font-weight:500;white-space:nowrap}
+.b.wide{width:100%}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.in{justify-content:space-between}
+.del{color:#FFC9BE;border-color:rgba(255,160,140,.45);width:100%;margin-top:18px}
+.delwrap{border-top:1px solid var(--edge);margin-top:14px}
+.delwrap .del{margin-top:14px}
+.yarn{display:flex;align-items:center;gap:10px;min-height:44px}
+.yarn i{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.5)}
+.yarn em{margin-left:auto;font-style:normal;color:var(--soft)}
+.acc{display:flex;align-items:center;gap:10px;min-height:52px;border-top:1px solid var(--edge);font:600 15px Fraunces,serif}
+.acc small{font:12px Figtree,sans-serif;color:var(--soft);margin-left:auto}
+.legend{margin-top:14px;display:grid;grid-template-columns:150px 1fr;gap:3px 12px;font-size:13px}
+.legend dt{font-weight:600}.legend dd{margin:0;color:var(--soft)}
+</style></head><body>
+<div id="root"></div>
+<script>
+const I={
+home:'<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/>',
+files:'<path d="M3 6h7l2 2h9v11H3z"/>',
+cube:'<path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z"/><path d="M3.5 7 12 11.5 20.5 7M12 11.5v10"/>',
+paint:'<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 7l3 3"/>',
+fill:'<path d="M5 12l7-7 7 7-7 7z"/><path d="M12 5V2"/><path d="M19.5 15c0 1.500-1 3-1 3s-1-1.500-1-3 1-2.500 1-2.500 1 1 1 2.500z"/>',
+erase:'<path d="M7 20h10"/><path d="M4 15l9-9 5 5-6 6H8z"/>',
+pick:'<path d="M4 20l3-1 9-9-2-2-9 9z"/><path d="M14 6l2-2a2 2 0 013 3l-2 2"/>',
+shape:'<path d="M4 20L12 4l8 16z" stroke-dasharray="2.5 2.5"/>',
+pieces:'<path d="M12 3v18M3 12h18M12 3l-2.500 2.500M12 3l2.500 2.500M12 21l-2.500-2.500M12 21l2.500-2.500M3 12l2.500-2.500M3 12l2.500 2.500M21 12l-2.500-2.500M21 12l-2.500 2.500"/>',
+select:'<path d="M4 4h4M10 4h4M16 4h4M4 10v4M20 10v4M4 16v4M10 20h4M16 20h4M4 4v4M20 4v4"/>',
+plus:'<path d="M12 5v14M5 12h14"/>',
+pic:'<path d="M4 5h16v14H4z"/><path d="M4 16l5-5 4 4 3-3 4 4"/><circle cx="15" cy="9" r="1.500"/>',
+undo:'<path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 016 6"/>',
+redo:'<path d="M15 7l5 5-5 5"/><path d="M20 12H10a6 6 0 00-6 6"/>',
+yarn:'<circle cx="12" cy="12" r="8.500"/><path d="M5 8c5 0 11 4 13 10M4 13c3 0 7 2 9 7M9 4.500c5 1 9 5 11 9"/>',
+ruler:'<path d="M3 16L16 3l5 5L8 21z"/><path d="M7 12l2 2M10 9l2 2M13 6l2 2"/>',
+book:'<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M5 17a3 3 0 013-3h11"/>',
+sliders:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+chev:'<path d="M6 9l6 6 6-6"/>', right:'<path d="M9 6l6 6-6 6"/>', x:'<path d="M6 6l12 12M18 6L6 18"/>'};
+const ic=n=>`<svg viewBox="0 0 24 24">${I[n]}</svg>`;
+const at=(s,cls,html)=>`<div class="${cls}" style="${s}">${html}</div>`;
+const t=(i,l,on)=>`<div class="t ${on?'on':''}">${ic(i)}${l?`<span>${l}</span>`:''}</div>`;
+const b=(l,i,c='')=>`<div class="b ${c}">${i?ic(i):''}${l}</div>`;
+const sel=(l)=>`<div class="b in wide">${l}${ic('chev')}</div>`;
+const COL=['#2B2D42','#C8102E','#F2C14E','#2E8B57','#F6F1EB','#4F7CAC'];
+const sws=n=>COL.slice(0,n||6).map((c,i)=>`<div class="sw ${i?'':'on2'}"><i style="background:${c}"></i></div>`).join('');
+const tools=labels=>['paint:Paint','fill:Fill','erase:Erase','pick:Pick','shape:Shape','pieces:Move','select:Select'].map((s,i)=>{const[k,l]=s.split(':');return t(k,labels?l:'',!i)}).join('');
+const bar=(phone)=> phone
+ ? at('left:10px;top:12px','g pill round',ic('home'))+at('left:62px;top:12px','g pill round',ic('files'))+at('left:153px;top:12px;width:84px','g pill',ic('cube')+'3D')+'<div class="knit">Knit</div>'
+ : at('left:36px;top:14px','g pill round',ic('home'))+at('left:664px;top:14px;width:112px','g pill',ic('cube')+'3D')+'<div class="knit">Knit this design</div>'+at('','g tab',ic('files')+'<span>Files</span>');
+
+/* shared card contents */
+const patternBody=`<div class="lab">Name</div><div class="b wide in">Sweater</div>
+<div class="lab">Folder</div>${sel('Unfiled')}
+<div class="lab">Save or share</div><div class="grid2">${b('Print / PDF')}${b('Export PNG')}</div>
+<div class="lab">This pattern</div><div class="grid2">${b('Duplicate')}${b('Clear stitches')}</div>
+<div class="delwrap">${b('Delete this pattern','','del')}</div>`;
+const yarnBody=`<div class="yarn"><i style="background:#2B2D42"></i>Navy, DK<em>›</em></div><div class="yarn"><i style="background:#C8102E"></i>Poppy, DK<em>›</em></div>
+<div class="grid2" style="margin-top:8px">${b('Add a yarn')}${b('Add a colour')}</div>
+<div class="yarn" style="border-top:1px solid var(--edge);margin-top:10px">High contrast<em>Off</em></div><div class="yarn">Yarn search settings<em>›</em></div>`;
+
+/* ---- option 1: tool rail left, four groups right ---- */
+const d1=(art)=>`<div class="mat"></div>${art||'<img class="art" src="art-all.png" style="left:170px;top:295px;width:1010px">'}${bar()}`
+ +at('left:56px;top:222px;padding:6px;border-radius:24px','g col',tools(true)+'<div class="hr" style="width:40px"></div>'+t('plus','Add'))
+ +at('left:476px;bottom:44px;padding:8px 12px;border-radius:999px','g flex',sws()+'<div class="vr"></div>'+t('undo','')+t('redo',''));
+const rail=on=>at('right:52px;top:298px;padding:8px;border-radius:26px','g col',[['yarn','Yarns'],['ruler','Size'],['pic','Picture'],['book','Pattern']].map(([i,l])=>`<div class="t ${l===on?'on':''}" style="width:66px;height:62px">${ic(i)}${l}</div>`).join(''));
+const desk1=d1()+rail('Pattern')+at('right:146px;top:180px;width:300px','g card','<h3>Pattern</h3>'+patternBody);
+const phone1=`<div class="mat"></div><img class="art" src="art-back.png" style="left:48px;top:96px;width:294px">${bar(true)}`
+ +at('left:14px;right:14px;bottom:254px','g card','<h3>Yarns</h3>'+yarnBody).replace('class="g card"','class="g card" data-y')
+ +at('left:12px;right:12px;bottom:92px;padding:6px 4px;border-radius:26px','g col',
+   `<div class="flex" style="gap:0">${['paint','fill','erase','pick','shape','pieces','select','plus'].map((k,i)=>`<div class="t ${i?'':'on'}" style="width:44px;height:44px">${ic(k)}</div>`).join('')}</div>
+    <div class="flex" style="gap:0">${sws()}<div class="vr"></div><div class="t" style="width:44px">${ic('undo')}</div><div class="t" style="width:44px">${ic('redo')}</div></div>`)
+ +at('left:12px;right:12px;bottom:20px;padding:6px;border-radius:26px;justify-content:space-around','g flex',[['yarn','Yarns',1],['ruler','Size'],['pic','Picture'],['book','Pattern']].map(([i,l,o])=>`<div class="t ${o?'on':''}" style="width:80px">${ic(i)}${l}</div>`).join(''));
+
+/* ---- option 2: one dock + one Settings drawer ---- */
+const dock2=at('left:322px;bottom:44px;padding:8px 14px;border-radius:30px;width:max-content','g flex',tools(true)+t('plus','Add')+'<div class="vr"></div>'+sws(4)+'<div class="vr"></div>'+t('undo','')+t('redo',''));
+const drawer=at('right:14px;top:74px;bottom:14px;width:320px;padding:12px 18px','g card',
+ `<div class="flex" style="justify-content:space-between;margin-bottom:6px"><h3 style="margin:0">Settings</h3>${b('','x')}</div>
+ <div class="acc">${ic('yarn')}Yarns<small>2 yarns</small>${ic('right')}</div>
+ <div class="acc">${ic('ruler')}Size and grid<small>20 × 28</small>${ic('right')}</div>
+ <div class="acc">${ic('pic')}Picture<small>none yet</small>${ic('right')}</div>
+ <div class="acc">${ic('book')}Pattern<small></small>${ic('chev')}</div>${patternBody}`);
+const desk2=`<div class="mat"></div><img class="art" src="art-all.png" style="left:100px;top:285px;width:950px">${bar().replace('left:664px','left:664px')}${dock2.replace('left:322px','left:150px')}${drawer}`;
+const phone2=`<div class="mat"></div><img class="art" src="art-back.png" style="left:48px;top:150px;width:294px">${bar(true)}`
+ +at('','g tab r',ic('sliders')+'<span>Settings</span>')
+ +at('left:12px;right:12px;bottom:20px;padding:8px 6px;border-radius:30px','g col',
+  `<div class="flex" style="gap:0">${[['paint','Paint'],['fill','Fill'],['erase','Erase'],['pick','Pick'],['shape','Shape'],['pieces','Move'],['select','Select']].map(([k,l],i)=>`<div class="t ${i?'':'on'}" style="width:50px">${ic(k)}${l}</div>`).join('')}</div>
+   <div class="hr" style="align-self:stretch"></div><div class="flex" style="gap:0">${sws(4)}<div class="vr"></div><div class="t" style="width:44px">${ic('plus')}</div><div class="t" style="width:44px">${ic('undo')}</div><div class="t" style="width:44px">${ic('redo')}</div></div>`);
+
+/* ---- option 3: tiny dock + More ---- */
+const dock3=(sel_)=>`<div class="t ${sel_?'':'on'}" style="width:96px;flex-direction:row;gap:7px;font-size:13px">${ic('paint')}Paint ${ic('chev')}</div><div class="vr"></div><div class="sw on2"><i style="background:#2B2D42"></i></div>${ic('chev')}<div class="vr"></div>${t('undo','')}${t('redo','')}<div class="vr"></div><div class="t ${sel_?'on':''}" style="width:86px;flex-direction:row;gap:7px;font-size:13px">${ic('more')}More</div>`;
+const tile=(i,l)=>`<div class="b" style="flex-direction:column;gap:3px;height:60px;font-size:12px;padding:0 4px">${ic(i)}${l}</div>`;
+const moreBody=`<div class="lab" style="margin-top:0">Draw</div><div class="grid3">${tile('shape','Shape')}${tile('pieces','Move pieces')}${tile('plus','Add piece')}</div>
+<div class="lab">Set up</div><div class="grid3">${tile('yarn','Yarns')}${tile('ruler','Size and grid')}${tile('pic','Picture')}</div>
+<div class="lab">This pattern</div><div class="grid3">${b('Rename')}${b('Folder')}${b('Duplicate')}${b('Print / PDF')}${b('Export PNG')}${b('Clear')}</div>
+<div class="delwrap">${b('Delete this pattern','','del')}</div>`;
+const desk3=`<div class="mat"></div><img class="art" src="art-all.png" style="left:100px;top:285px;width:1100px">${bar()}`
+ +at('left:104px;top:222px;padding:5px;border-radius:999px','g flex',b('Back','','')+b('Duplicate')+b('Knit this')+b('3D','cube')+b('Remove'))
+ +at('left:530px;bottom:44px;padding:8px 12px;border-radius:999px','g flex',dock3(true))
+ +at('left:800px;bottom:128px;width:360px','g card',moreBody);
+const phone3=`<div class="mat"></div><img class="art" src="art-back.png" style="left:48px;top:96px;width:294px">${bar(true)}`
+ +at('left:12px;right:12px;bottom:98px','g card',moreBody)
+ +at('left:12px;right:12px;bottom:20px;padding:7px 4px;border-radius:999px','g flex',
+ `<div class="t" style="width:92px;flex-direction:row;gap:6px;font-size:13px">${ic('paint')}Paint ${ic('chev')}</div><div class="vr"></div><div class="sw on2"><i style="background:#2B2D42"></i></div><div class="vr"></div><div class="t" style="width:44px">${ic('undo')}</div><div class="t" style="width:44px">${ic('redo')}</div><div class="vr"></div><div class="t on" style="width:82px;flex-direction:row;gap:6px;font-size:13px">${ic('more')}More</div>`);
+
+const OPT=[
+[1,'Tools down the left, four named groups down the right. Tap a group and its card opens beside it.','Everything has a fixed, labelled home; but there are two strips at the sides, and on the phone three rows at the bottom.',desk1,phone1,
+ [['Left strip','Paint, Fill, Erase, Pick, Shape, Move (was Pieces), Select, Add piece'],['Bottom','Colours, Undo, Redo'],['Yarns','Yarn list, add a yarn, add a colour, High contrast, yarn search settings'],['Size','Stitches and rows, stitch shape and gauge, stitch size, zoom, grid lines, numbering'],['Picture','Add, show, crop, replace, remove, opacity, size, fit, fill, center, picture layer, fill stitches from picture'],['Pattern','Name, folder, print, PNG, duplicate, clear, delete, questions from the reader, stitch count and Saved']]],
+[2,'One bar of tools at the bottom and one "Settings" drawer that pulls out from the right.','The calmest layout to learn (only two places to look); but the open drawer covers part of the mat.',desk2,phone2,
+ [['Bottom bar','Paint, Fill, Erase, Pick, Shape, Move, Select, Add piece, 4 colours (tap the chosen one for all), Undo, Redo'],['Settings drawer','Four fold-away sections: Yarns, Size and grid, Picture, Pattern (same contents as option 1)']]],
+[3,'A tiny bar: your tool, your colour, undo, redo and More. Tap a piece and its buttons appear right above it.','The most mat and the fewest buttons; but changing tool or colour takes two taps.',desk3,phone3,
+ [['Small bar','Current tool (tap for Paint, Fill, Erase, Pick, Select), current colour (tap for all six), Undo, Redo, More'],['More','Shape, Move pieces, Add piece, Yarns, Size and grid, Picture, Rename, Folder, Duplicate, Print, PNG, Clear, Delete'],['On a piece','Name, Duplicate, Knit this piece, 3D, Remove']]]];
+let h=OPT.map(([n,d,tr,desk,ph,leg])=>`<section id="o${n}"><div class="head"><h2>${n}</h2><div><b>${d}</b><span>Trade-off: ${tr}</span></div></div>
+<div class="row"><div class="desk">${desk}</div><div class="phone">${ph}</div></div><dl class="legend">${leg.map(([a,c])=>`<dt>${a}</dt><dd>${c}</dd>`).join('')}</dl></section>`).join('');
+/* glass strength */
+const cluster=(x)=>`<div style="position:relative;width:590px;height:250px;overflow:hidden;border-radius:14px;background:repeating-linear-gradient(178deg,#372417 0 2px,#432C1C 2px 8px,#4e3625 8px 10px,#432C1C 10px 19px)">
+ <div class="mat" style="left:40px;right:-20px;top:42px;bottom:-20px"></div><img class="art" src="art-all.png" style="left:60px;top:90px;width:900px">
+ <div style="${x}">${at('left:16px;top:14px','g pill round',ic('home'))}${at('left:245px;top:14px;width:104px','g pill',ic('cube')+'3D')}
+ ${at('left:70px;top:150px;padding:8px 12px;border-radius:999px','g flex',t('paint','Paint',true)+t('fill','Fill')+t('erase','Erase')+'<div class="vr"></div>'+sws(4)+'<div class="vr"></div>'+t('undo',''))}
+ ${at('left:400px;top:52px;width:170px;padding:12px','g card',b('Add a yarn','yarn','wide'))}</div></div>`;
+h+=`<section id="extra"><div class="head"><div><b style="font-size:24px">Glass strength: pick A or B</b><span>Same buttons, two kinds of glass.</span></div></div><div class="row">
+<div><b>A. Clearer</b> <span style="color:var(--soft)">more mat and stitches show through; small words are a little harder to read</span>${cluster('--smoke:rgba(30,19,12,.34);--bf:blur(9px) brightness(.84) saturate(1.5)')}</div>
+<div><b>B. Smokier</b> <span style="color:var(--soft)">matches the Files panel; always easy to read</span>${cluster('')}</div></div>
+<div class="head" style="margin-top:28px"><div><b style="font-size:24px">A thin scarf on the same mat</b><span>The mat stays wide; the scarf sits in the middle (shown with layout 1).</span></div></div>
+<div class="desk">${d1('<div class="art" style="left:640px;top:100px;width:160px;height:740px;background:repeating-linear-gradient(#2B2D42 0 24px,#F7F6F1 24px 48px,#C8102E 48px 60px,#F7F6F1 60px 84px)"></div>')+rail('')}</div></section>`;
+document.getElementById('root').innerHTML=h;
+</script></body></html>
