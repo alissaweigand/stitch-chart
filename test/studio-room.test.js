@@ -2,7 +2,6 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
-const path = require('path');
 const { startServer, openApp, closeBrowser, THREE_LOCAL } = require('./helpers');
 
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js';
@@ -16,29 +15,105 @@ async function app(opts = {}) {
   return pg;
 }
 // Page helper: a renderer, a scene and a room. Kept on window.T so each test can reach it.
-const setup = (pg, quality = 'full', tableW = 300) => pg.evaluate(async ([quality, tableW]) => {
+const setup = (pg, quality = 'full', tableW = 240, aspect = 1.5, tableD = 105) => pg.evaluate(async ([quality, tableW, aspect, tableD]) => {
   const THREE = await loadThree();
   const renderer = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true});
   renderer.setSize(400, 300);
   const scene = new THREE.Scene();
-  const room = buildRoom(THREE, renderer, {tableW, tableD: 200}, quality);
+  const layout = {tableW, tableD, aspect};
+  const room = buildRoom(THREE, renderer, layout, quality);
   scene.add(room.group);
-  window.T = {THREE, renderer, scene, room};
+  room.group.updateMatrixWorld(true);
+  window.T = {THREE, renderer, scene, room, layout, plan: studioPlan(layout)};
   return true;
-}, [quality, tableW]);
+}, [quality, tableW, aspect, tableD]);
 
 test('room has the brief\'s parts', async () => {
   const pg = await app(); await setup(pg);
   const names = await pg.evaluate(() => { const s = new Set(); T.room.group.traverse(o => o.name && s.add(o.name)); return [...s]; });
-  for (const n of ['backShelvesLeft', 'backShelvesRight', 'desk', 'mirror', 'mirrorFrame', 'window', 'rightShelves', 'floor', 'table']) assert.ok(names.includes(n), 'missing ' + n);
+  for (const n of ['backShelvesLeft', 'backShelvesRight', 'desk', 'mirror', 'mirrorFrame', 'window', 'floor', 'table']) assert.ok(names.includes(n), 'missing ' + n);
   assert.deepEqual(pg.errors, []);
   await pg.ctx.close();
 });
 
 test('table holds the mat', async () => {
   const pg = await app(); await setup(pg, 'full', 300);
-  const r = await pg.evaluate(() => ({w: T.room.table.w, topY: T.room.table.topY, width: T.room.bounds.xMax - T.room.bounds.xMin}));
-  assert.equal(r.w, 300); assert.equal(r.topY, 0); assert.ok(r.width >= r.w + 100, `room ${r.width} wide for a ${r.w} table`);   // room to walk round the table
+  const r = await pg.evaluate(() => ({w: T.room.table.w, topY: T.room.table.topY, half: -T.room.bounds.xMin}));
+  assert.equal(r.w, 300); assert.equal(r.topY, 0); assert.ok(r.half >= r.w / 2 + 20, `side wall at ${r.half}`);
+  await pg.ctx.close();
+});
+
+for (const [shape, aspect] of [['wide', 1.5], ['upright', 0.462]]) {
+  test('shelves fill the outer thirds, ' + shape, async () => {
+    const pg = await app(); await setup(pg, 'full', 240, aspect);
+    const r = await pg.evaluate(() => {
+      const box = n => { const b = new T.THREE.Box3().setFromObject(T.room.group.getObjectByName(n)); return {x0: b.min.x, x1: b.max.x, z0: b.min.z}; };
+      return {l: box('backShelvesLeft'), r: box('backShelvesRight'), d: box('desk'), inner: T.plan.inner, zBack: T.plan.zBack, half: T.plan.wallHalf};
+    });
+    assert.ok(r.l.x1 <= -r.inner + 1, `left ends at ${r.l.x1}`); assert.ok(r.r.x0 >= r.inner - 1, `right starts at ${r.r.x0}`);
+    assert.ok(r.l.x0 <= -r.half + 1 && r.r.x1 >= r.half - 1, 'shelves reach the side walls');
+    assert.ok(r.d.x0 >= -r.inner && r.d.x1 <= r.inner, `desk ${r.d.x0}..${r.d.x1}`);
+    for (const s of [r.l, r.r]) assert.ok(Math.abs(s.z0 - r.zBack) <= 1, `shelves back at ${s.z0}`);
+    await pg.ctx.close();
+  });
+}
+
+test('books are real and varied', async () => {
+  const pg = await app(); await setup(pg);
+  const found = await pg.evaluate(() => ['backShelvesLeft', 'backShelvesRight'].map(name => {
+    let best = {count: 0, heights: 0, colours: 0};
+    T.room.group.getObjectByName(name).traverse(o => {
+      if (!o.isInstancedMesh || !o.instanceColor) return;
+      const m = new T.THREE.Matrix4(), c = new T.THREE.Color(), p = new T.THREE.Vector3(), q = new T.THREE.Quaternion(), s = new T.THREE.Vector3();
+      const heights = new Set(), colours = new Set();
+      for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); m.decompose(p, q, s); heights.add(Math.round(s.y)); o.getColorAt(i, c); colours.add(c.getHexString()); }
+      if (o.count > best.count) best = {count: o.count, heights: heights.size, colours: colours.size};
+    });
+    return best;
+  }));
+  for (const b of found) { assert.ok(b.count >= 100, `books ${b.count}`); assert.ok(b.heights >= 10, `heights ${b.heights}`); assert.ok(b.colours >= 8, `colours ${b.colours}`); }
+  await pg.ctx.close();
+});
+
+for (const quality of ['full', 'phone']) {
+  test('room is cheap to draw, ' + quality, async () => {
+    const pg = await app(); await setup(pg, quality);
+    const cost = await pg.evaluate(() => {
+      const cam = new T.THREE.PerspectiveCamera(60, 4 / 3, 1, 2000); cam.position.set(0, 80, 220); cam.lookAt(0, 80, 0);
+      T.renderer.render(T.scene, cam);
+      return {calls: T.renderer.info.render.calls, tris: T.renderer.info.render.triangles};
+    });
+    assert.ok(cost.calls <= 60, `calls ${cost.calls}`); assert.ok(cost.tris <= 120000, `triangles ${cost.tris}`);
+    await pg.ctx.close();
+  });
+}
+
+test('nothing covers the mat from above', async () => {
+  const pg = await app(); await setup(pg, 'phone', 300, 0.462);
+  const hits = await pg.evaluate(() => [[-140, -40], [-140, 40], [140, -40], [140, 40]].map(([x, z]) => {
+    const from = new T.THREE.Vector3(0, 600, 0), ray = new T.THREE.Raycaster(from, new T.THREE.Vector3(x, 0.1, z).sub(from).normalize());
+    let o = ray.intersectObject(T.room.group, true)[0]?.object;
+    while (o && o.name !== 'table' && o.parent !== T.room.group) o = o.parent;
+    return o ? o.name : 'nothing';
+  }));
+  assert.deepEqual(hits, ['table', 'table', 'table', 'table']);
+  await pg.ctx.close();
+});
+
+test('rebuilding does not pile up', async () => {
+  const pg = await app(); await setup(pg);
+  const rounds = await pg.evaluate(() => {
+    const {THREE, renderer, scene, room, layout} = T;
+    scene.remove(room.group); room.dispose();
+    const cam = new THREE.PerspectiveCamera(60, 4 / 3, 1, 2000); cam.position.set(0, 80, 220); cam.lookAt(0, 80, 0);
+    return [1, 2, 3].map(() => {
+      const r = buildRoom(THREE, renderer, layout, 'full'); scene.add(r.group);
+      r.mirror.refresh(scene, [0, 40, 0], true); renderer.render(scene, cam);
+      scene.remove(r.group); r.dispose();
+      return {...renderer.info.memory};
+    });
+  });
+  assert.deepEqual(rounds[2], rounds[0]);
   await pg.ctx.close();
 });
 
@@ -55,7 +130,7 @@ test('mirror sits behind the table and faces us', async () => {
 
 test('window is on the left wall', async () => {
   const pg = await app(); await setup(pg);
-  assert.ok(await pg.evaluate(() => T.room.window.centre[0] < -200));
+  assert.ok(await pg.evaluate(() => Math.abs(T.room.window.centre[0] - T.room.bounds.xMin) <= 1));
   await pg.ctx.close();
 });
 
@@ -100,44 +175,3 @@ test('mirror shows the piece', async () => {
   assert.ok(r > g + 20, `red ${r} green ${g}`);
   await pg.ctx.close();
 });
-
-test('dispose frees everything', async () => {
-  const pg = await app(); await setup(pg);
-  const [before, after] = await pg.evaluate(() => {
-    const {renderer, scene, room} = T;
-    // the count before the room existed: dispose it, render, and compare with a fresh build
-    scene.remove(room.group); const base = renderer.info.memory.geometries;
-    const r2 = buildRoom(T.THREE, renderer, {tableW: 300, tableD: 200}, 'full'); scene.add(r2.group);
-    r2.mirror.refresh(scene, [0, 40, 0]); renderer.render(scene, new T.THREE.PerspectiveCamera());
-    const mid = renderer.info.memory.geometries;
-    scene.remove(r2.group); r2.dispose();
-    return [base, renderer.info.memory.geometries, mid];
-  });
-  assert.equal(after, before);
-  await pg.ctx.close();
-});
-
-// Look check: framing B, lit by a plain warm light made here (lighting is another lane's job).
-for (const [name, vp] of [['lane2-room', {width: 1100, height: 700}], ['lane2-room-phone', {width: 390, height: 760}]]) {
-  test('screenshot ' + name, async () => {
-    const pg = await app({viewport: vp}); await setup(pg, vp.width < 600 ? 'phone' : 'full');
-    await pg.evaluate(() => {
-      const {THREE, renderer, scene, room} = T;
-      renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight);
-      renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.3;
-      Object.assign(renderer.domElement.style, {position: 'fixed', inset: 0, zIndex: 99999});
-      document.body.appendChild(renderer.domElement);
-      scene.background = new THREE.Color(0x120c08);
-      scene.add(new THREE.AmbientLight(0xffc58a, 1.6));
-      const p = new THREE.PointLight(0xffc58a, 160000, 0, 2); p.position.set(0, 120, 60); scene.add(p);
-      const w = new THREE.PointLight(0xffd9a0, 90000, 0, 2); w.position.set(-200, 120, -80); scene.add(w);
-      const tm = new THREE.Mesh(new THREE.BoxGeometry(18, 14, 8), new THREE.MeshStandardMaterial({color: 0xaa4433})); tm.position.set(0, 12, 20); scene.add(tm);
-      room.mirror.refresh(scene, [0, 12, 20]);
-      const cam = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 1, 1500); cam.position.set(0, 40, 160); cam.lookAt(0, 40, 0);
-      renderer.render(scene, cam);
-    });
-    await pg.screenshot({path: path.join(__dirname, '..', 'docs', 'explore', 'studio', name + '.png')});
-    assert.deepEqual(pg.errors, []);
-    await pg.ctx.close();
-  });
-}
