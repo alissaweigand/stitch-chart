@@ -1,7 +1,7 @@
 /* ---------- the finish on the studio's picture ---------- */
 // The scene is drawn in linear light into an off-screen picture, the brightest spots are blurred into a gentle
 // glow, the room far behind the piece is softened a touch, and one last pass grades it warm, darkens the edges
-// and maps it to the screen.
+// and maps it to the screen. At the start of the move the grade, edges and glow are off (studioFlat, handoff.js).
 const STUDIO_SLOW_MS = 40;   // a phone whose typical first frames take longer than this goes without the glow and the blur
 const STUDIO_BLUR = 0.0007;  // blur radius as a share of the picture's height: very light
 
@@ -46,8 +46,8 @@ function createPost(THREE, renderer, scene, camera, quality){
     '  c += (texture2D(src, vUv + step * 3.231) + texture2D(src, vUv - step * 3.231)) * 0.070;\n' +
     '  gl_FragColor = c; }');
   // three.js does not tone-map into a render target, so it happens here; the vignette comes last, on screen values
-  const finish = pass(Object.assign({src: {value: sceneRT.texture}, glow: {value: a.texture}, strength: {value: 0.35}, blurred: {value: c.texture}}, dof()),
-    'uniform sampler2D src; uniform sampler2D glow; uniform sampler2D blurred; uniform float strength;\n' + STUDIO_COC +
+  const finish = pass(Object.assign({src: {value: sceneRT.texture}, glow: {value: a.texture}, strength: {value: 0.35}, blurred: {value: c.texture}, flatAmt: {value: 0}}, dof()),
+    'uniform sampler2D src; uniform sampler2D glow; uniform sampler2D blurred; uniform float strength, flatAmt;\n' + STUDIO_COC +
     'void main(){ vec3 s = texture2D(src, vUv).rgb; float k = amount > 0.0 ? min(1.0, coc(vUv) * 2.0) : 0.0;\n' +
     '  if(k > 0.0){ vec4 bl = texture2D(blurred, vUv); if(bl.a > 0.001) s = mix(s, bl.rgb / bl.a, k); }\n' +
     '  vec3 c = s + texture2D(glow, vUv).rgb * strength;\n' +
@@ -55,7 +55,9 @@ function createPost(THREE, renderer, scene, camera, quality){
     '  #include <tonemapping_fragment>\n' +
     '  #include <colorspace_fragment>\n' +
     '  float e = length((vUv - vec2(0.5, 0.52)) * vec2(1.0, 0.9));\n' +
-    '  gl_FragColor.rgb *= 1.0 - 0.42 * smoothstep(0.28, 0.78, e); }');
+    '  gl_FragColor.rgb *= 1.0 - 0.42 * smoothstep(0.28, 0.78, e);\n' +
+    // at the start of the move: the colours as they are, to match the design screen (handoff.js)
+    '  gl_FragColor.rgb = mix(gl_FragColor.rgb, linearToOutputTexel(vec4(s, 1.0)).rgb, flatAmt); }');
 
   const quad = new THREE.Mesh(tri, finish); quad.frustumCulled = false;
   const quadScene = new THREE.Scene(); quadScene.add(quad);
@@ -99,6 +101,7 @@ function createPost(THREE, renderer, scene, camera, quality){
       }
       softenBackground();
       finish.uniforms.strength.value = post.bloom ? 0.35 : 0;
+      finish.uniforms.flatAmt.value = studioFlat.value;
       draw(finish, before);
     },
     setSize(){ fit(); },

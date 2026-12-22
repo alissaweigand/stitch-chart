@@ -5,7 +5,7 @@ const fs = require('fs');
 const { startServer, openApp, closeBrowser, THREE_LOCAL, closeName, cellPoint } = require('./helpers');
 
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js';
-const PHONE = { width: 390, height: 844 }, DESK = { width: 1200, height: 800 };
+const PHONE = { width: 390, height: 844 }, DESK = { width: 1440, height: 900 }, SIDEWAYS = { width: 844, height: 390 };
 const serveThree = r => r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(THREE_LOCAL), headers: { 'Access-Control-Allow-Origin': '*' } });
 let server;
 before(async () => { server = await startServer(); });
@@ -23,12 +23,6 @@ async function choose(pg, type, preset) {
   await pg.locator('.tile', { hasText: new RegExp('^' + type) }).first().click();
   await pg.locator('.card', { hasText: preset }).first().click(); await closeName(pg); await pg.waitForTimeout(300);
 }
-// zoom out until the whole board is inside #stage, clear of its numbers, whatever the screen's layout
-const fit = pg => pg.evaluate(() => {
-  const st = $('stage');
-  cur.zoom = Math.floor(Math.min((st.clientWidth - 70) / cur.cols, (st.clientHeight - 60) / (cur.rows * aspect(cur))) * 10) / 10;
-  draw(); st.scrollLeft = st.scrollTop = 0; draw();
-});
 const atEnd = pg => pg.waitForFunction(() => window.studioDebug.t >= 0.999, null, { timeout: 30000 });
 async function open3d(pg) { await pg.evaluate(() => { openStudio(); }); await atEnd(pg); }
 const seek = (pg, p) => pg.evaluate(p => studioDebug.seek(p), p);
@@ -54,11 +48,10 @@ const offBy = pg => pg.evaluate(() => {
   return { matOff, pieceOff, onStitch: Math.abs(q - Math.round(q)) + Math.abs(rr - Math.round(rr)) };
 });
 
-for (const [name, viewport] of [['desktop', DESK], ['phone', PHONE]]) {
+for (const [name, viewport] of [['desktop', DESK], ['phone', PHONE], ['sideways', SIDEWAYS]]) {
   for (const [type, preset] of [['Sweater', 'Whole sweater'], ['Scarf', '']]) {
     test(`at the start the mat and pieces are where the chart was (${name}, ${type})`, async () => {
       const pg = await project(type, preset, { viewport });
-      await fit(pg);
       await open3d(pg); await seek(pg, 0);
       const r = await offBy(pg);
       assert.ok(r.onStitch < 0.02, 'not a stitch corner: ' + r.onStitch);
@@ -242,7 +235,7 @@ test('going Home or changing project while the room is being built leaves nothin
 
 test('turned and pinched, going back still lands on the chart', async () => {
   const pg = await project('Sweater', 'Whole sweater', { warm: true, viewport: DESK });
-  await fit(pg); await warm(pg);
+  await warm(pg);
   await pg.click('#view3dBtn'); await atEnd(pg);
   await pg.mouse.move(600, 300); await pg.mouse.down(); await pg.mouse.move(850, 340, { steps: 6 }); await pg.mouse.up();
   await pg.mouse.wheel(0, 300);
@@ -282,5 +275,107 @@ test('no shading, beam or dust of the room lies over the oak at the start', asyn
   const start = await seen(0), end = await seen(1);
   assert.ok(end.length > 0 && end.every(v => v > 0), 'at the end: ' + end);
   assert.ok(start.every(v => v === 0), 'at the start: ' + start);
+  await pg.ctx.close();
+});
+
+/* ---------- the same table: colours at the start, controls out of the way ---------- */
+// patches of the design screen that are only mat, only oak, only white stitches: {name: [x, y, w, h]}
+const patches = pg => pg.evaluate(() => {
+  const st = $('stage').getBoundingClientRect(), wr = $('cvWrap').getBoundingClientRect(), m = M(), out = {};
+  const all = (x, y, w, h, ok) => { for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) if (!ok(x + w * i / 4, y + h * j / 4)) return false; return true; };
+  const cell = (x, y) => { const q = Math.floor((x - wr.left - m.l) / cellW(cur)), r = Math.floor((y - wr.top - m.t) / cellH(cur)); return q < 0 || r < 0 || q >= cur.cols || r >= cur.rows ? NS : cur.cells[r * cur.cols + q]; };
+  // the mat is #stage's inner box; the oak round it is .app, seen through the stage's clear border
+  const s = $('stage'), inside = (x, y) => x > st.left + s.clientLeft && x < st.left + s.clientLeft + s.clientWidth && y > st.top + s.clientTop && y < st.top + s.clientTop + s.clientHeight;
+  const onMat = (x, y) => inside(x, y) && [$('cv'), s].includes(document.elementFromPoint(x, y));
+  const oak = (x, y) => !inside(x, y) && [s, document.querySelector('.app')].includes(document.elementFromPoint(x, y));
+  // plain mat: nothing but mat for 10 px round it (no piece, its shadow, its numbers or letters)
+  const clear = (x, y) => onMat(x, y) && [-10, 0, 10].every(a => [-10, 0, 10].every(b => cell(x + a, y + b) === NS));
+  for (let y = st.bottom - 30; y > st.top && !out.mat; y -= 6) for (let x = st.left + 30; x < st.right - 50; x += 6) if (all(x, y, 20, 20, clear)) { out.mat = [x, y, 20, 20]; break; }
+  // a larger piece of mat, for its grid lines
+  for (let y = st.bottom - 50; y > st.top && !out.grid; y -= 6) for (let x = st.left + 30; x < st.right - 70; x += 6) if (all(x, y, 40, 40, clear)) { out.grid = [x, y, 40, 40]; break; }
+  // white stitches: the lowest block of stitches found, well inside its piece
+  const white = (x, y) => onMat(x, y) && [-5, 0, 5].every(a => [-5, 0, 5].every(b => cell(x + a, y + b) === '#ffffff'));
+  for (let y = st.bottom - 30; y > st.top && !out.white; y -= 4) for (let x = st.left + 10; x < st.right - 20; x += 4) if (all(x, y, 12, 12, white)) { out.white = [x, y, 12, 12]; break; }
+  // the oak beside the mat (38 px tall: two of its 19 px stripes) and in the two bottom corners
+  for (let y = innerHeight * 0.7; y > 80 && !out.oak; y -= 10) if (all(2, y, 6, 38, oak)) out.oak = [2, y, 6, 38];
+  out.cornerLeft = [1, innerHeight - 9, 8, 8]; out.cornerRight = [innerWidth - 9, innerHeight - 9, 8, 8];
+  return out;
+});
+// CIE76 distance between the average colour of each patch in two screenshots
+const deltas = (pg, a, b, spots) => pg.evaluate(async ([a, b, spots]) => {
+  const read = async b64 => { const img = await createImageBitmap(await (await fetch('data:image/png;base64,' + b64)).blob()); const g = new OffscreenCanvas(img.width, img.height).getContext('2d'); g.drawImage(img, 0, 0); return g; };
+  const lab = (g, [x, y, w, h]) => {
+    const d = g.getImageData(Math.round(x), Math.round(y), w, h).data, rgb = [0, 0, 0];
+    for (let i = 0; i < d.length; i += 4) for (let c = 0; c < 3; c++) rgb[c] += d[i + c] / (d.length / 4);
+    const [r, gr, bl] = rgb.map(v => v / 255 > 0.04045 ? ((v / 255 + 0.055) / 1.055) ** 2.4 : v / 255 / 12.92);
+    const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+    const X = f((0.4124 * r + 0.3576 * gr + 0.1805 * bl) / 0.95047), Y = f(0.2126 * r + 0.7152 * gr + 0.0722 * bl), Z = f((0.0193 * r + 0.1192 * gr + 0.9505 * bl) / 1.08883);
+    return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)];
+  };
+  const A = await read(a), B = await read(b), out = {};
+  for (const [k, box] of Object.entries(spots)) { const p = lab(A, box), q = lab(B, box); out[k] = +Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]).toFixed(1); }
+  return out;
+}, [a.toString('base64'), b.toString('base64'), spots]);
+
+// share of the chart's light (grid line) pixels in a patch that are light in the other picture too, within a pixel
+const linesKept = (pg, a, b, box) => pg.evaluate(async ([a, b, [x, y, w, h]]) => {
+  const read = async b64 => {
+    const img = await createImageBitmap(await (await fetch('data:image/png;base64,' + b64)).blob()); const g = new OffscreenCanvas(img.width, img.height).getContext('2d'); g.drawImage(img, 0, 0);
+    const d = g.getImageData(Math.round(x), Math.round(y), w, h).data, green = [], seen = {};
+    for (let i = 1; i < d.length; i += 4) { green.push(d[i]); seen[d[i]] = (seen[d[i]] || 0) + 1; }
+    const base = +Object.keys(seen).sort((p, q) => seen[q] - seen[p])[0];
+    return green.map(v => v - base > 10);
+  };
+  const A = await read(a), B = await read(b);
+  let lines = 0, kept = 0;
+  for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) if (A[j * w + i]) {
+    lines++;
+    if ([-1, 0, 1].some(p => [-1, 0, 1].some(q => i + p >= 0 && i + p < w && j + q >= 0 && j + q < h && B[(j + q) * w + i + p]))) kept++;
+  }
+  return {lines, kept: lines ? +(kept / lines).toFixed(2) : 0};
+}, [a.toString('base64'), b.toString('base64'), box]);
+
+for (const [name, viewport] of [['desktop', DESK], ['phone', PHONE], ['sideways', SIDEWAYS]]) {
+  test(`at the start the colours are the design screen's (${name})`, async () => {
+    const pg = await project('Sweater', 'Whole sweater', { viewport });
+    await pg.evaluate(() => { cur.cells.forEach((c, i) => { if (c !== NS) cur.cells[i] = '#ffffff'; }); touch(); draw(); });
+    await pg.waitForTimeout(2600);   // the "on your board" message has gone
+    const spots = await patches(pg);
+    assert.deepEqual(Object.keys(spots).sort(), ['cornerLeft', 'cornerRight', 'grid', 'mat', 'oak', 'white']);
+    const flat = await pg.screenshot();
+    await open3d(pg); await seek(pg, 0);
+    const room = await pg.screenshot();
+    const d = await deltas(pg, flat, room, spots);
+    console.log('delta E', name, JSON.stringify(d));
+    assert.ok(Object.values(d).every(v => v <= 8), JSON.stringify(d));
+    // the mat's grid is there at t = 0 where the chart has it
+    const grid = await linesKept(pg, flat, room, spots.grid);
+    console.log('grid', name, JSON.stringify(grid));
+    assert.ok(grid.lines > 40 && grid.kept >= 0.8, JSON.stringify(grid));
+    // the room's light comes up as the piece rises, and is all there by t = 0.6
+    const amount = p => pg.evaluate(p => { studioDebug.seek(p); return studioFlat.value; }, p);
+    assert.equal(await amount(0), 1);
+    const mid = await amount(0.45);
+    assert.ok(mid > 0 && mid < 1, 'half way: ' + mid);
+    assert.equal(await amount(1), 0);
+    await pg.ctx.close();
+  });
+}
+
+test('the controls are gone during the move and back after it, and the drawer and Files panel close', async () => {
+  const pg = await project('Sweater', 'Whole sweater', { viewport: DESK });
+  const shows = () => pg.evaluate(() => ['.top', '#toolbar', '.drawertab', '.filestab'].map(s => +getComputedStyle(document.querySelector(s)).opacity));
+  const open = () => pg.evaluate(() => ['side', 'library'].filter(id => document.getElementById(id).classList.contains('open')));
+  for (const panel of ['drawer', 'files']) {
+    await pg.evaluate(p => { p === 'drawer' ? openDrawer('yarns') : document.getElementById('library').classList.add('open'); }, panel);
+    await pg.evaluate(() => { openStudio(); });
+    assert.deepEqual(await open(), [], panel + ' still open after pressing 3D');
+    await atEnd(pg);
+    assert.deepEqual(await shows(), [0, 0, 0, 0]);
+    await pg.click('#studioBack'); await shut(pg); await pg.waitForTimeout(300);
+    assert.deepEqual(await shows(), [1, 1, 1, 1]);
+    assert.deepEqual(await open(), []);
+  }
+  assert.deepEqual(pg.errors, []);
   await pg.ctx.close();
 });

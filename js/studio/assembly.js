@@ -1,6 +1,6 @@
 /* ---------- the pieces as 3D meshes that lift off the mat and join ---------- */
 // buildAssembly(THREE, board, layout, opts) -> {group, setT, setHover, setRound, setInsideOut, seamKeys, seamMid,
-// seamNormal, seamGap, armLine, pieces, centre, radius, dispose}. World is cm, y up, table top at y = 0, mat at 0.1.
+// seamNormal, seamGap, armLine, pieces, centre, radius, setFlat, dispose}. World is cm, y up, table top at y = 0, mat at 0.1.
 //
 // Every piece is a grid of vertices, one per stitch corner but never more than about 120 x 160 (past that every
 // second or third corner is used; the texture still has every stitch). A round piece gets one quad per run of
@@ -516,6 +516,13 @@ function buildAssembly(THREE, board, layout, opts){
     if(tile.bump){ const b = new THREE.CanvasTexture(tile.bump); b.anisotropy = maxAniso; o.bumpMap = b; o.bumpScale = 3; }
     return new THREE.MeshStandardMaterial(o);
   }
+  // the front face can show the chart itself, for the moment the room takes over from the design screen
+  function flatMat(tile, side){
+    const m = mat(tile, side), flatMap = {value: m.map};
+    studioFlatMix(m, flatMap);
+    m.userData.flatMap = flatMap;
+    return m;
+  }
   const pieces = P.map(p => {
     const mesh = new THREE.Group(); mesh.name = 'piece-' + p.kind; mesh.userData.id = p.id;
     p.tiles.forEach((t, ti) => {
@@ -525,7 +532,7 @@ function buildAssembly(THREE, board, layout, opts){
       g.setAttribute('position', t.pos); g.setAttribute('normal', t.nor); g.setAttribute('uv', new THREE.BufferAttribute(t.uv, 2)); g.setIndex(new THREE.BufferAttribute(t.index, 1));
       const gb = new THREE.BufferGeometry(); gb.setAttribute('position', t.pos); gb.setAttribute('normal', t.nor); gb.setIndex(g.index);
       const buv = t.uv.slice(); for(let k = 0; k < buv.length; k += 2) buv[k] = 1 - buv[k]; gb.setAttribute('uv', new THREE.BufferAttribute(buv, 2));   // the back texture is already mirrored
-      t.fm = new THREE.Mesh(g, mat(t.t, insideOut ? THREE.BackSide : THREE.FrontSide)); t.bm = new THREE.Mesh(gb, mat(p.texB[ti], insideOut ? THREE.FrontSide : THREE.BackSide));
+      t.fm = new THREE.Mesh(g, flatMat(t.t, insideOut ? THREE.BackSide : THREE.FrontSide)); t.bm = new THREE.Mesh(gb, mat(p.texB[ti], insideOut ? THREE.FrontSide : THREE.BackSide));
       t.fm.userData.face = 'front'; t.bm.userData.face = 'back';
       // one face casts the shadow for both: they are the same triangles
       t.fm.castShadow = true;
@@ -663,12 +670,23 @@ function buildAssembly(THREE, board, layout, opts){
       t.fm.material.side = insideOut ? THREE.BackSide : THREE.FrontSide; t.bm.material.side = insideOut ? THREE.FrontSide : THREE.BackSide;
       t.fm.material.needsUpdate = t.bm.material.needsUpdate = true; }));
   }
+  // draw(view, row0, rows) gives the chart's picture of one tile of a piece
+  function setFlat(draw){
+    P.forEach(p => p.tiles.forEach(t => {
+      if(!t.fm) return;
+      const u = t.fm.material.userData.flatMap, tex = new THREE.CanvasTexture(draw(p.v, t.t.row0, t.t.rows));
+      tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso;
+      if(u.value !== t.fm.material.map) u.value.dispose();
+      u.value = tex;
+    }));
+  }
   function dispose(){
+    P.forEach(p => p.tiles.forEach(t => { if(t.fm && t.fm.material.userData.flatMap.value !== t.fm.material.map) t.fm.material.userData.flatMap.value.dispose(); }));
     if(trim) trim.dispose();
     group.traverse(m => { if(!m.isMesh || m.name === 'trim') return; m.geometry.dispose(); const t = m.material; if(t.map) t.map.dispose(); if(t.bumpMap) t.bumpMap.dispose(); t.dispose(); });
     group.clear();
   }
-  const assembly = {group, setT, setHover, setRound, setInsideOut, seamKeys, seamMid, seamNormal, seamGap, armLine, pieces, centre:[0, hover, 0], radius, dispose};
+  const assembly = {group, setT, setHover, setRound, setInsideOut, setFlat, seamKeys, seamMid, seamNormal, seamGap, armLine, pieces, centre:[0, hover, 0], radius, dispose};
   group.position.y = hover;
   return assembly;
 }

@@ -42,6 +42,7 @@ async function openStudio(){
   if(!board) return;
   if(!board.pieces || !board.pieces.length){ toast('Add a piece to see it in 3D.'); return; }
   const my = ++sx.n;
+  closeDrawer(); $('library').classList.remove('open');   // nothing left floating over the mat
   if(!studioWarmReady()){
     studioBusy(true);
     let ok = false;
@@ -71,6 +72,7 @@ function studioShow(){
   studioWaitText('');
   studioSyncBar(studioBoard());
   studioResize();
+  studio.assembly.setFlat(studioFlatPiece);
   studioRenderNow();
   studioDebug.ready = true;
   void el.offsetWidth; el.style.opacity = '1';
@@ -94,6 +96,7 @@ function closeStudio(){
   sx.dir = -1; sx.vel = sx.velX = 0;
   if(sx.lost){ studioGone(); return done; }
   sx.start = studioStartPose();   // measured again: the window may have changed since
+  studio.assembly.setFlat(studioFlatPiece);   // and drawn again: the pieces may have been remade
   const g = studio.assembly.group, turn = a => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));   // the short way back
   sx.from = {p: sx.p || 1, zoom: sx.zoom, x: g.rotation.x, y: turn(g.rotation.y)};
   if(studioReduced() || sx.p <= 0) studioFadeOut(); else studioMove();
