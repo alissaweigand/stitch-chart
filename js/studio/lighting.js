@@ -1,9 +1,9 @@
 /* ---------- golden-hour light for the room ---------- */
-// A low sun through the left window, a soft cream key on the sweater, lamps by the mirror, window beams and dust.
+// A low sun through the left window, a soft cream key on the sweater, lamps by the mirror and window beams.
 // Mellow on purpose: the room stays dark wood, and the key is near cream so the wool keeps its chart colours.
 // Nothing here is pure white.
 
-// a soft round or streak picture for the beams and the dust motes
+// a soft streak picture for the beams
 function studioLightTexture(THREE, w, h, draw){
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'));
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
@@ -40,7 +40,7 @@ function buildLighting(THREE, renderer, scene, room, layout, quality){
 
   // film-like highlights keep the warm light from clipping
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.1;
+  renderer.toneMappingExposure = 1.32;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -65,12 +65,12 @@ function buildLighting(THREE, renderer, scene, room, layout, quality){
   group.add(sun, sun.target);
 
   // fill: dim warm brown from above and below, so dark wood falls into shadow but stays readable
-  const fill = new THREE.HemisphereLight(0xD8B092, 0x38261C, 1.2);
+  const fill = new THREE.HemisphereLight(0xD8B092, 0x4A3426, 1.75);
   fill.name = 'fillLight';
   group.add(fill);
 
   // wash: a wide, weak light over the back wall so the book spines can be told apart
-  const wash = new THREE.SpotLight(0xFFC596, 1.25, 0, 0.8, 1, 0);
+  const wash = new THREE.SpotLight(0xFFC596, 1.75, 0, 0.9, 1, 0);
   wash.name = 'wallWash';
   wash.position.set(-30, 210, 110); wash.target.position.set(0, 60, zBack);
   group.add(wash, wash.target);
@@ -99,32 +99,6 @@ function buildLighting(THREE, renderer, scene, room, layout, quality){
   beam.name = 'windowBeam'; beam.renderOrder = 2;
   group.add(beam);
 
-  // dust motes, floating down the beams
-  const count = phone ? 90 : 250, rnd = roomRand(91);
-  const motes = Array.from({length: count}, () => ({beam: beams[(rnd() * beams.length) | 0], t: rnd(), side: rnd() - 0.5, depth: (rnd() - 0.5) * 30,
-    speed: (0.6 + rnd()) * 0.000012, phase: rnd() * Math.PI * 2}));
-  const positions = new Float32Array(count * 3);
-  let time = 0;
-  function placeDust(){
-    motes.forEach((m, i) => {
-      const {from, to, width} = m.beam, t = m.t, wobble = Math.sin(time * 0.0006 + m.phase) * 2.5;
-      positions[i * 3] = from.x + (to.x - from.x) * t + wobble;
-      positions[i * 3 + 1] = from.y + (to.y - from.y) * t + m.side * width * 1.4 + Math.cos(time * 0.0005 + m.phase) * 2;
-      positions[i * 3 + 2] = from.z + (to.z - from.z) * t + m.depth;
-    });
-  }
-  placeDust();
-  const dustGeo = keep(new THREE.BufferGeometry());
-  dustGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  const dot = keep(studioLightTexture(THREE, 32, 32, g => {
-    const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
-  }));
-  const dust = new THREE.Points(dustGeo, keep(new THREE.PointsMaterial({map: dot, color: 0xFFD49A, size: 1.3, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false})));
-  dust.name = 'dust'; dust.frustumCulled = false; dust.renderOrder = 3;
-  group.add(dust);
-
   function setTarget(pos){
     main.position.set(pos[0] - 25, pos[1] + 170, pos[2] + 120);
     for(const l of [main, sun]){ l.target.position.set(pos[0], pos[1], pos[2]); l.target.updateMatrixWorld(); }
@@ -132,15 +106,8 @@ function buildLighting(THREE, renderer, scene, room, layout, quality){
   }
   setTarget([0, 40, 0]);
 
-  // true for as long as the dust is live: the studio only redraws while this says so
-  function tick(dt){
-    if(phone || matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-    time += dt;
-    for(const m of motes) m.t = (m.t + m.speed * dt) % 1;
-    placeDust();
-    dustGeo.attributes.position.needsUpdate = true;
-    return true;
-  }
+  // nothing in the light moves, so the studio never has to redraw for it
+  const tick = () => false;
 
   if(window.studioDebug) window.studioDebug.lights = [main, sun, fill, ...lampLights].map(l => ({type: l.type, color: '#' + l.color.getHexString()}));
 

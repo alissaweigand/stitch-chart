@@ -1,18 +1,21 @@
 /* ---------- the studio's shared plan ---------- */
 // Where everything stands. Pure numbers: room, mirror and camera all read this, so they always agree.
 const STUDIO_EYE = 80;
+// the bare wall the mirror hangs on: from the top of the wainscot's dado rail to the foot of the crown moulding
+const STUDIO_RAIL_TOP = 36.75, STUDIO_CROWN = 209.5;
 function studioPlan(layout){
   const aspect = layout.aspect || 1.5, tall = aspect < 1, tableW = layout.tableW, tableD = layout.tableD;
   const gw = layout.garmentW || 105, gh = layout.garmentH || 62;
   const hoverY = Math.max(44, gh / 2 + 8);
   const zBack = -Math.max(160, tableD / 2 + 100);
-  const mirror = {w: tall ? 48 : 64, h: tall ? 80 : 88};   // glass; the frame may add 8 at the sides, 10 below, 12 above
-  mirror.centre = [0, Math.max(100, hoverY + gh / 2 + 14) + mirror.h / 2, zBack + 8];
-  mirror.top = mirror.centre[1] + mirror.h / 2 + 12;
+  const gTop = hoverY + gh / 2, mirror = {w: tall ? 48 : 64, h: tall ? 80 : 88};   // glass; the frame may add 8 at the sides, 10 below, 12 above
+  mirror.centre = [0, (STUDIO_RAIL_TOP + STUDIO_CROWN) / 2, zBack + 8];
+  // how high the camera frames: room for the gold above a floating piece, but never up into the ceiling
+  const viewTop = Math.min(207, Math.max(100, gTop + 14) + mirror.h + 12);
   // the end view: a level camera at eye height, with a lens shift (top/bot are tangents above and below eye level)
   let dist = tall ? 260 : 220, top, bot, halfH;
   for(;;){
-    top = (mirror.top + 6 - STUDIO_EYE) / (dist - mirror.centre[2]);
+    top = Math.max((viewTop + 6 - STUDIO_EYE) / (dist - mirror.centre[2]), (gTop + 6 - STUDIO_EYE) / dist);   // a very big piece still fits
     bot = STUDIO_EYE / Math.max(100, dist - tableD / 4);
     if(tall){   // an upright phone is narrow: fit the garment's width, show more ceiling and floor
       halfH = Math.max(gw / 2 / (0.88 * dist), aspect * (top + bot) / 2);
@@ -22,6 +25,11 @@ function studioPlan(layout){
     if(halfH * dist * 0.8 >= gw / 2 || dist > 900) break;
     dist += 10;
   }
+  // A smaller glass keeps the sweater's top off the frame's foot, as the level camera sees them.
+  // A piece too big for even the smallest glass hides its lower half anyway, so that one keeps its full size.
+  const foot = STUDIO_EYE + (gTop + 2 - STUDIO_EYE) * (dist - mirror.centre[2]) / dist, fits = 2 * (mirror.centre[1] - 10 - foot);
+  if(fits >= 56 && fits < mirror.h){ mirror.w *= fits / mirror.h; mirror.h = fits; }
+  mirror.top = mirror.centre[1] + mirror.h / 2 + 12;
   const winZ = zBack + 62, seen = halfH * (dist - winZ) * 0.97;
   const inner = Math.max(seen / 3, mirror.w / 2 + 10);      // half width of the middle third
   const wallHalf = Math.max(seen, tableW / 2 + 20);         // side walls never cut through the table

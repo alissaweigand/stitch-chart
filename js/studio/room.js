@@ -170,12 +170,6 @@ function roomDesk(THREE, plan, mats){
   const stack = (x, dz, list) => { let y = topY; for(const [bw, bh, m] of list){ box(bw, bh, 11, x, y + bh / 2, dz, m, 0.5); box(bw - 0.8, bh - 1, 11.2, x + 0.8, y + bh / 2, dz, mats.wax, 0); y += bh; } };
   stack(-reach * 0.55, 5, [[14, 3.2, mats.red], [12.5, 2.6, mats.green], [11, 2.8, mats.tan]]);
   if(reach > 18){
-    const x = -reach, holder = [[0, 0], [3.6, 0], [3.6, 0.8], [1, 2], [0.7, 6], [1.8, 7], [0, 7]];
-    for(const [dx, h] of [[0, 17], [6, 11]]){
-      add(roomLathe(THREE, holder, 14), mats.gilt, x + dx, topY, -2, true);
-      add(new THREE.CylinderGeometry(1.1, 1.1, h, 10), mats.wax, x + dx, topY + 7 + h / 2, -2, true);
-      add(new THREE.SphereGeometry(0.7, 8, 6), mats.flame, x + dx, topY + 8.6 + h, -2).scale.y = 2;
-    }
     add(roomLathe(THREE, [[0, 0], [3.5, 0], [6, 4.5], [5, 10], [2.2, 13], [2.2, 15.5], [3, 16]], 20), mats.ink, reach * 0.8, topY, -3, true);
     add(roomLathe(THREE, [[0, 0], [3, 0], [3.3, 3.5], [1.4, 4.6], [1.6, 5.6], [0, 5.6]], 14), mats.ink, reach * 0.45, topY, 7, true);
     add(new THREE.ConeGeometry(0.7, 13, 6), mats.wax, reach * 0.45 + 2.5, topY + 11, 7).rotation.z = -0.4;   // a quill
@@ -291,7 +285,6 @@ function buildRoom(THREE, renderer, layout, quality){
     under: new THREE.MeshBasicMaterial({map: roomTex(THREE, underShelfCanvas()), transparent: true, depthWrite: false}),
     shade: std({color: 0x8A744E, emissive: 0xD08A40, emissiveIntensity: 0.75, side: THREE.DoubleSide, roughness: 0.9}),
     wax: std({color: 0xD9C8A2, emissive: 0x221606}),
-    flame: new THREE.MeshBasicMaterial({color: 0xFFC265}),
     red: std({color: 0x4F201B}), green: std({color: 0x2A3D2C}), tan: std({color: 0x6E5126}),
     ink: std({color: 0x1F3A40, roughness: 0.2, metalness: 0.3}),
     sky: new THREE.MeshBasicMaterial({map: roomTex(THREE, skyCanvas(ts / 2))}),
