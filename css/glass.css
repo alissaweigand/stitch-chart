@@ -69,9 +69,8 @@ button.glass:hover{background:rgba(58,40,26,.78);border-color:var(--smoke-edge);
 /* ---------- Settings drawer ---------- */
 .side{position:fixed;z-index:11;right:var(--space-3);top:calc(var(--top-h) + env(safe-area-inset-top,0px));bottom:calc(var(--space-3) + env(safe-area-inset-bottom,0px));width:min(316px,92vw);
   overflow:auto;overscroll-behavior:contain;padding:0 var(--space-4) var(--space-4);border-radius:var(--radius-lg);
-  visibility:hidden;transform:translateX(calc(100% + var(--space-6)));transition:transform var(--dur) var(--ease-out),visibility 0s var(--dur)}
-.side.open{visibility:visible;transform:none;transition:transform var(--dur) var(--ease-out)}
-.side.open ~ *{}
+  visibility:hidden;transform:translateX(calc(100% + var(--space-6)));transition:transform var(--dur) var(--ease-out),opacity 150ms,visibility 0s var(--dur)}
+.side.open{visibility:visible;transform:none;transition:transform var(--dur) var(--ease-out),opacity 150ms}
 .drawerhead{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;margin:0 calc(-1 * var(--space-4));padding:var(--space-3) var(--space-3) var(--space-2) var(--space-4);background:rgba(44,30,20,.96)}
 .drawerhead h2{margin:0;font-size:17px;color:inherit}
 #sideToggle{min-width:44px;min-height:44px}
@@ -127,7 +126,8 @@ button.glass:hover{background:rgba(58,40,26,.78);border-color:var(--smoke-edge);
 }
 
 /* on the way into 3D the 2D controls fade away (body.to-studio is set by js/studio/) */
-.top,#toolbar,.filestab,.drawertab,.side,.piecebubble,.library,.statusbar{transition-property:opacity,transform,visibility;transition-duration:150ms}
+.top,#toolbar,.filestab,.drawertab,.piecebubble,.statusbar{transition:opacity 150ms}
+body.to-studio :is(.side.open,.library.open),
 body.to-studio :is(.top,#toolbar,.filestab,.drawertab,.side,.piecebubble,.library,.statusbar){opacity:0;pointer-events:none}
 body.to-studio .bottombar{pointer-events:none}
 

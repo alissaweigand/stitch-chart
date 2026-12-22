@@ -137,3 +137,255 @@ test('the name card says where to rename', async () => {
   assert.equal(await pg.textContent('#nameHelp'), 'You can rename it any time in Files.');
   await pg.ctx.close();
 });
+
+/* ---------- the bottom bar, the Settings drawer and the glass ---------- */
+const sweater = viewport => preset(viewport, ...SWEATER);
+const rect = (pg, sel) => pg.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }, sel);
+const drawerOpen = pg => pg.evaluate(() => document.getElementById('side').classList.contains('open'));
+const cells = pg => pg.evaluate(() => cur.cells.join());
+const openSec = async (pg, sec) => { await pg.evaluate(s => openDrawer(s), sec); await pg.waitForTimeout(300); };
+const BAR = ['paint', 'bucket', 'erase', 'pick', 'shape', 'pieces', 'select', 'addPieceBtn', 'palette', 'undoBtn', 'redoBtn'];
+
+test('the bottom bar holds the tools, the colours, Undo and Redo, in order; two rows on a phone', async () => {
+  for (const viewport of SIZES) {
+    const pg = await sweater(viewport);
+    const r = await pg.evaluate(() => {
+      const items = [...document.querySelectorAll('#bottomBar button[data-tool], #addPieceBtn, #palette, #undoBtn, #redoBtn')];
+      return { ids: items.map(e => e.dataset.tool || e.id), rows: new Set([...document.querySelectorAll('#bottomBar button')].filter(b => b.offsetParent).map(b => Math.round((b.getBoundingClientRect().y + b.getBoundingClientRect().height / 2) / 10))).size,
+        move: document.querySelector('[data-tool=pieces]').textContent.trim() };
+    });
+    assert.deepEqual(r.ids, BAR);
+    assert.equal(r.rows, viewport.width < 600 ? 2 : 1, `rows at ${viewport.width}`);
+    assert.equal(r.move, 'Move');
+    await pg.ctx.close();
+  }
+});
+
+test('the bar shows four colours including the chosen one; tapping it shows them all', async () => {
+  const pg = await sweater(DESK);
+  const shown = () => pg.evaluate(() => [...document.querySelectorAll('#palette .sw')].map((b, i) => [b, i]).filter(([b]) => b.offsetParent).map(([, i]) => i));
+  assert.deepEqual(await shown(), [0, 1, 2, 3]);
+  await pg.keyboard.press('6');
+  assert.deepEqual(await shown(), [0, 1, 2, 5]);
+  await pg.click('#palette .sw.on');
+  assert.deepEqual(await shown(), [0, 1, 2, 3, 4, 5]);
+  const card = await pg.evaluate(() => { const s = getComputedStyle(document.getElementById('palette')); return [s.backdropFilter, s.position]; });
+  assert.match(card[0], /blur/); assert.equal(card[1], 'absolute');
+  await pg.locator('#palette .sw').nth(4).click();
+  assert.equal(await pg.evaluate(() => swatch), 4);
+  assert.deepEqual(await shown(), [0, 1, 2, 4]);
+  await pg.click('#palette .sw.on'); await pg.keyboard.press('Escape');
+  assert.deepEqual(await shown(), [0, 1, 2, 4], 'Esc closes the card');
+  await pg.click('#palette .sw.on');
+  const was = await cells(pg);
+  await pg.mouse.click(300, 300);
+  assert.deepEqual(await shown(), [0, 1, 2, 4], 'a press on the mat closes the card');
+  assert.equal(await cells(pg), was, 'without painting');
+  await pg.ctx.close();
+});
+
+test('the Settings tab opens a drawer of folding sections; it shuts without painting and hands focus back', async () => {
+  const pg = await sweater(DESK);
+  assert.equal(await pg.isVisible('#side'), false);
+  assert.equal((await pg.textContent('#drawerTab')).trim(), 'Settings');
+  await pg.click('#drawerTab'); await pg.waitForTimeout(300);
+  assert.ok(await pg.isVisible('#side'));
+  assert.ok(await pg.evaluate(() => !!document.activeElement.closest('#side')), 'focus in');
+  assert.deepEqual(await pg.evaluate(() => [...document.querySelectorAll('#sideBody > details')].map(d => [d.querySelector('.h').textContent, d.open])),
+    [['Yarns', false], ['Size and grid', false], ['Picture', false], ['Pattern', false]]);
+  await pg.click('#yarnSec > summary'); assert.ok(await pg.isVisible('#yarnList'));
+  await pg.click('#yarnSec > summary'); assert.equal(await pg.isVisible('#yarnAddColour'), false);
+  await pg.click('#sideToggle'); await pg.waitForTimeout(300);
+  assert.equal(await drawerOpen(pg), false, '✕');
+  assert.ok(await pg.evaluate(() => document.activeElement.id === 'drawerTab'), 'focus back');
+  await pg.click('#drawerTab'); await pg.keyboard.press('Escape');
+  assert.equal(await drawerOpen(pg), false, 'Esc');
+  await pg.click('#drawerTab'); await pg.waitForTimeout(300);
+  const was = await cells(pg);
+  const p = await piecesRect(pg);
+  await pg.mouse.click(p.x0 + 40, p.y1 - 40);
+  assert.equal(await drawerOpen(pg), false, 'mat press');
+  assert.equal(await cells(pg), was, 'and no stitch painted');
+  await pg.mouse.click(p.x0 + 40, p.y1 - 40);
+  assert.notEqual(await cells(pg), was, 'the next press paints');
+  await pg.ctx.close();
+});
+
+const HOMES = {
+  yarnSec: ['yarnList', 'yarnAddBought', 'yarnAddColour', 'yarnSettings', 'contrastBtn'],
+  sizeSec: ['cellWpx', 'cellHpx', 'zoom', 'preset', 'gsts', 'grows', 'major', 'numbers', 'cols', 'rows'],
+  picSec: ['layerBtn', 'imgDrop'],
+  patSec: ['printBtn', 'exportBtn', 'dupBtn', 'clearBtn', 'delBtn', 'stCount', 'stSaved', 'readerOpen']
+};
+
+test('every old control is still there, each in its new home', async () => {
+  const pg = await sweater(DESK);
+  const r = await pg.evaluate(h => Object.entries(h).flatMap(([sec, ids]) => ids.filter(id => !document.getElementById(sec).contains(document.getElementById(id))).map(id => `${id} not in ${sec}`)), HOMES);
+  assert.deepEqual(r, []);
+  const old = ['homeBtn', 'libToggle', 'crumb', 'patName', 'knitBtn', 'view3dBtn', 'sideToggle', 'filesTab', 'addPieceBtn', 'palette', 'undoBtn', 'redoBtn', 'stPos', 'moveTo', 'newPatBtn', 'newFolderBtn', 'backupBtn', 'restoreBtn', 'syncBtn', 'filesClose',
+    'imgList', 'imgFile', 'imgHas', 'imgThumb', 'imgVisible', 'imgCrop', 'imgReplace', 'imgRemove', 'opacity', 'imgScale', 'imgFit', 'imgCover', 'imgCenter', 'pxColors', 'pxContrast', 'pxThresh', 'pxBtn', 'pieceName', 'pieceDup', 'pieceKnit', 'piece3d', 'pieceRemove'];
+  assert.deepEqual(await pg.evaluate(ids => ids.filter(id => !document.getElementById(id)), old), []);
+  await openSec(pg, 'pattern');
+  for (const id of ['printBtn', 'exportBtn', 'dupBtn', 'clearBtn', 'delBtn']) assert.ok(await pg.isVisible('#' + id), id);
+  assert.match(await pg.textContent('#stCount'), /stitches filled/);
+  const [del, sec] = [await rect(pg, '#delBtn'), await rect(pg, '#patSec')];
+  assert.ok(del.w >= sec.w - 2, `Delete has its own row ${del.w} of ${sec.w}`);
+  await pg.ctx.close();
+});
+
+test('3D sits in the middle at the top, and the ⋯ menu is gone', async () => {
+  for (const viewport of [...SIZES, { width: 320, height: 700 }]) {
+    const pg = await sweater(viewport);
+    const b = await rect(pg, '#view3dBtn');
+    assert.ok(Math.abs(b.x + b.w / 2 - viewport.width / 2) <= 2, `3D at ${b.x + b.w / 2} of ${viewport.width}`);
+    assert.equal(await pg.evaluate(() => !!(document.getElementById('moreBtn') || document.getElementById('moreMenu'))), false);
+    const over = await pg.evaluate(() => { const r = [...document.querySelectorAll('.top button')].filter(e => e.offsetParent).map(e => e.getBoundingClientRect()).sort((a, b) => a.x - b.x); return r.slice(1).some((q, i) => q.left < r[i].right); });
+    assert.equal(over, false, `top buttons overlap at ${viewport.width}`);
+    await pg.ctx.close();
+  }
+});
+
+// visible buttons and panels of the design screen: what each is painted on, and whether it is see-through
+const glassCheck = pg => pg.evaluate(() => {
+  const alpha = c => { const n = c.match(/[\d.]+/g).map(Number); return n.length > 3 ? n[3] : 1; };
+  const bad = [];
+  for (const e of document.querySelectorAll('.app button, .bottombar, .side, .library, .piecebubble')) {
+    if (!e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || e.closest('#studio, dialog')) continue;
+    if (e.matches('button.primary, .sw, .pat.active button')) continue;
+    let g = e; while (g && getComputedStyle(g).backdropFilter === 'none') g = g.parentElement;
+    if (!g || !g.matches('.glass, .library')) bad.push((e.id || e.textContent.trim()) + ': no glass');
+    if (alpha(getComputedStyle(e).backgroundColor) >= 1) bad.push((e.id || e.textContent.trim()) + ': solid');
+  }
+  return bad;
+});
+
+test('every button, bar, tab and drawer is glass, except the one filled button', async () => {
+  for (const viewport of SIZES) {
+    const pg = await sweater(viewport);
+    assert.deepEqual(await glassCheck(pg), []);
+    await pg.evaluate(() => selectPiece(cur.pieces[0].id));
+    await openSec(pg, 'pattern'); await openSec(pg, 'size'); await openSec(pg, 'yarns');
+    assert.deepEqual(await glassCheck(pg), []);
+    assert.equal(await pg.evaluate(() => [...document.querySelectorAll('.app button.primary')].filter(b => b.offsetParent && b.checkVisibility({ visibilityProperty: true }) && !b.closest('#studio')).length), 1);
+    await pg.ctx.close();
+  }
+});
+
+test('text on the glass reads over the mat, white stitches and black stitches', async () => {
+  const pg = await sweater(DESK);
+  await pg.evaluate(() => selectPiece(cur.pieces[0].id));
+  await openSec(pg, 'pattern'); await openSec(pg, 'size');
+  const worst = await pg.evaluate(() => {
+    const num = s => (s.match(/[\d.]+/g) || []).map(Number);
+    const over = (top, under) => { const a = top.length > 3 ? top[3] : 1; return [0, 1, 2].map(i => top[i] * a + under[i] * (1 - a)); };
+    const lum = c => { const v = c.map(x => x / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+    const cr = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+    let worst = { r: 99 };
+    for (const g of document.querySelectorAll('.glass')) for (const e of [g, ...g.querySelectorAll('*')]) {
+      if (!e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || e.closest('option, select, button.primary')) continue;
+      if (![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && !e.matches('input[type=text], input[type=number]')) continue;
+      const chain = []; for (let n = e; n && n !== g.parentElement; n = n.parentElement) chain.unshift(n);
+      for (const [name, under] of [['mat', [143, 168, 138]], ['white', [255, 255, 255]], ['black', [0, 0, 0]]]) {
+        const bright = +(/brightness\(([\d.]+)\)/.exec(getComputedStyle(g).backdropFilter) || [0, 1])[1];
+        let bg = under.map(v => v * bright);
+        for (const n of chain) bg = over(num(getComputedStyle(n).backgroundColor), bg);
+        const r = cr(over(num(getComputedStyle(e).color), bg), bg);
+        if (r < worst.r) worst = { r, name, what: e.id || e.textContent.trim().slice(0, 30) };
+      }
+    }
+    return worst;
+  });
+  assert.ok(worst.r >= 4.5, JSON.stringify(worst));
+  await pg.ctx.close();
+});
+
+// every control she can press is at least 44 px both ways (a checkbox or radio is pressed by its label)
+const small = pg => pg.evaluate(() => [...document.querySelectorAll('.app button, .app input, .app select, .app summary')]
+  .filter(e => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !e.closest('#studio, dialog') && !e.matches('[type=checkbox], [type=radio]'))
+  .map(e => [e.id || e.textContent.trim() || e.className, Math.round(e.getBoundingClientRect().width), Math.round(e.getBoundingClientRect().height)])
+  .filter(([, w, h]) => w < 44 || h < 44));
+
+test('targets are 44 px, nothing scrolls sideways, and Delete can be reached on a short screen', async () => {
+  for (const viewport of [DESK, PHONE, { width: 320, height: 640 }, { width: 844, height: 390 }]) {
+    const pg = await sweater(viewport);
+    await pg.evaluate(() => selectPiece(cur.pieces[0].id));
+    assert.deepEqual(await small(pg), [], `board at ${viewport.width}`);
+    assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth) <= viewport.width);
+    const bar = await rect(pg, '#bottomBar');
+    assert.ok(bar.x >= 0 && bar.x + bar.w <= viewport.width && bar.y + bar.h <= viewport.height, `bar ${JSON.stringify(bar)}`);
+    await openSec(pg, 'yarns'); await openSec(pg, 'size'); await openSec(pg, 'pattern');
+    assert.deepEqual(await small(pg), [], `drawer at ${viewport.width}`);
+    await pg.locator('#delBtn').scrollIntoViewIfNeeded();
+    const del = await rect(pg, '#delBtn');
+    assert.ok(del.y >= 0 && del.y + del.h <= viewport.height, `Delete ${JSON.stringify(del)}`);
+    await pg.click('#delBtn'); assert.ok(await pg.isVisible('#cdlg'));
+    await pg.ctx.close();
+  }
+});
+
+test('the selected piece has its actions in a glass bubble beside it, on the mat', async () => {
+  for (const viewport of SIZES) {
+    const pg = await sweater(viewport);
+    await pg.evaluate(() => selectPiece(null));
+    assert.equal(await pg.isVisible('#pieceBox'), false);
+    for (const i of [0, 3]) {
+      await pg.evaluate(k => selectPiece(cur.pieces[k].id), i);
+      const b = await rect(pg, '#pieceBox'), s = await mat(pg), bar = await rect(pg, '#bottomBar');
+      assert.ok(await pg.isVisible('#pieceBox #pieceDup'));
+      assert.ok(b.x >= s.x && b.x + b.w <= s.x + s.w && b.y >= s.y && b.y + b.h <= bar.y, `${JSON.stringify(b)} at ${viewport.width}`);
+      assert.match(await pg.evaluate(() => getComputedStyle(document.getElementById('pieceBox')).backdropFilter), /blur/);
+    }
+    await pg.ctx.close();
+  }
+});
+
+test('in knit mode the drawer holds the knitting settings: open from 900 px up, shut below', async () => {
+  for (const [viewport, open] of [[DESK, true], [{ width: 900, height: 700 }, true], [{ width: 800, height: 700 }, false], [PHONE, false]]) {
+    const pg = await preset(viewport, ...HAT);
+    await pg.click('#knitBtn'); await pg.click('#kdlg button[value=ok]'); await pg.waitForTimeout(400);
+    assert.equal(await drawerOpen(pg), open, `at ${viewport.width}`);
+    if (!open) { await pg.click('#drawerTab'); await pg.waitForTimeout(300); }
+    assert.ok(await pg.isVisible('#side #knitSide #knitOpts'));
+    assert.ok(await pg.isVisible('#side #printBtn'), 'the knitted piece can still be printed');
+    if (open) {
+      const [st, side] = [await rect(pg, '#stage'), await rect(pg, '#side')];
+      assert.ok(st.x + st.w <= side.x + 1, 'the drawer does not cover the rows');
+      await pg.mouse.click(st.x + st.w / 2, st.y + 60);
+      assert.equal(await drawerOpen(pg), true, 'tapping a row leaves it open');
+    }
+    if (!open) { await pg.click('#sideToggle'); await pg.waitForTimeout(300); }
+    await pg.click('#knitNext'); assert.match(await pg.textContent('#knitRowLabel'), /Row \d+ of/);
+    await pg.click('#knitBack'); await pg.waitForTimeout(300);
+    assert.equal(await drawerOpen(pg), false);
+    assert.ok(await pg.evaluate(() => document.getElementById('patSec').contains(document.getElementById('printBtn'))));
+    await pg.ctx.close();
+  }
+});
+
+test('opening the reader’s questions shuts the drawer', async () => {
+  const pg = await sweater(DESK);
+  await pg.evaluate(() => { cur.importSource = { text: 'BACK\nCast on 40 sts.\nWork 20 rows.\n', size: 0, answers: {}, version: 1 }; patternHooks.forEach(f => f(cur)); });
+  await openSec(pg, 'pattern');
+  await pg.click('#readerOpen'); await pg.waitForTimeout(300);
+  assert.equal(await drawerOpen(pg), false);
+  assert.ok(await pg.isVisible('#readerPanel'));
+  await pg.click('#drawerTab'); await pg.waitForTimeout(300);
+  assert.ok(await pg.isVisible('#side'), 'and the drawer still opens, putting the questions away');
+  assert.equal(await pg.isVisible('#readerPanel'), false);
+  await pg.ctx.close();
+});
+
+test('on the way into 3D the controls fade out; the 3D button shows when it is busy', async () => {
+  for (const [rm, dur] of [['no-preference', '0.15s'], ['reduce', '0s']]) {
+    const pg = await openApp({ viewport: DESK, reducedMotion: rm });
+    await pg.evaluate(() => { openPattern(newPattern(null)); save(); });
+    const before = await pg.evaluate(() => getComputedStyle(document.getElementById('view3dBtn')).animationName);
+    await pg.evaluate(() => document.getElementById('view3dBtn').setAttribute('aria-busy', 'true'));
+    const busy = await pg.evaluate(() => { const s = getComputedStyle(document.getElementById('view3dBtn')); return [s.animationName, s.cursor]; });
+    assert.equal(before, 'none'); assert.equal(busy[0] === 'none', rm === 'reduce'); assert.equal(busy[1], 'progress');
+    assert.match(await pg.evaluate(() => getComputedStyle(document.getElementById('toolbar')).transitionDuration), new RegExp('^' + dur.replace('.', '\\.')));
+    await pg.evaluate(() => document.body.classList.add('to-studio')); await pg.waitForTimeout(300);
+    assert.deepEqual(await pg.evaluate(() => ['.top', '#toolbar', '#filesTab', '#drawerTab', '#pieceBox'].filter(s => getComputedStyle(document.querySelector(s)).opacity !== '0')), []);
+    await pg.ctx.close();
+  }
+});

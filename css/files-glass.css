@@ -3,8 +3,8 @@
   background:var(--smoke);color:var(--on-smoke);border:1px solid var(--smoke-edge);border-radius:var(--radius-lg);box-shadow:inset 0 1px 0 var(--smoke-edge),0 18px 48px rgba(20,12,6,.42);
   -webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);
   /* hidden, not just off screen, so keys and screen readers skip it while shut */
-  visibility:hidden;transform:translateX(calc(-100% - var(--space-6)));transition:transform var(--dur) var(--ease-out),visibility 0s var(--dur)}
-.library.open{visibility:visible;transform:none;transition:transform var(--dur) var(--ease-out)}
+  visibility:hidden;transform:translateX(calc(-100% - var(--space-6)));transition:transform var(--dur) var(--ease-out),opacity 150ms,visibility 0s var(--dur)}
+.library.open{visibility:visible;transform:none;transition:transform var(--dur) var(--ease-out),opacity 150ms}
 .fileshead{display:flex;align-items:center;justify-content:space-between;padding:var(--space-2) var(--space-2) 0 var(--space-4)}
 .fileshead h2{margin:0;font-size:16px;color:inherit}
 #filesClose{min-width:44px;min-height:44px}
