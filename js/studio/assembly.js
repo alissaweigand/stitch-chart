@@ -202,8 +202,9 @@ function buildAssembly(THREE, board, layout, opts){
     // The stepped shoulder is sewn along one smooth sloping line: a straight line through each shoulder's tops
     // (least squares), carried on to the columns beside it. lineY is that line's height, in rows above the hem.
     p.lineY = new Float32Array(cols);
+    p.fitLine = (mid, neck) => {
     const fits = sh.map(list => {
-      const tops = new Map(); list.forEach(c => { if(!tops.has(c.q) || c.r < tops.get(c.q)) tops.set(c.q, c.r); });
+      const tops = new Map(); list.forEach(c => { if(Math.abs(c.q + .5 - mid) >= neck && (!tops.has(c.q) || c.r < tops.get(c.q))) tops.set(c.q, c.r); });
       const pts = [...tops].map(([q, r]) => [q + .5, rows - r]); if(!pts.length) return null;
       const n = pts.length, mx = pts.reduce((a, x) => a + x[0], 0) / n, my = pts.reduce((a, x) => a + x[1], 0) / n;
       let sxx = 0, sxy = 0; pts.forEach(([x, y]) => { sxx += (x - mx) ** 2; sxy += (x - mx) * (y - my); });
@@ -215,11 +216,28 @@ function buildAssembly(THREE, board, layout, opts){
       let best = null, bd = 1e9; fits.forEach(f => { const d = q + .5 < f.lo ? f.lo - q - .5 : q + .5 > f.hi ? q + .5 - f.hi : 0; if(d < bd){ bd = d; best = f; } });
       p.lineY[q] = best ? best.at(q + .5) : rows - col[q];
     }
+    return fits;
+    };
     // the neck is between the two shoulders
-    const mid = (p.hl[rows] + p.hr[rows]) / 2;
-    const inner = fits.map(f => Math.abs(f.lo - mid) < Math.abs(f.hi - mid) ? f.lo : f.hi);
+    const mid = p.mid = (p.hl[rows] + p.hr[rows]) / 2;
+    const inner = p.fitLine(mid, 0).map(f => Math.abs(f.lo - mid) < Math.abs(f.hi - mid) ? f.lo : f.hi);
     p.neckHalf = inner.length ? inner.reduce((a, x) => a + Math.abs(x - mid) + .5, 0) / inner.length : cols / 6;
   });
+  // A piece with no neck shaping (many written patterns leave the back straight) has "shoulders" that run to the
+  // centre. Sewn like that, the other piece's neck corners would be dragged together, so both use the wider neck and
+  // the shoulder seams stop at its edge.
+  if(front && back){
+    const neck = Math.max(front.neckHalf * sw, back.neckHalf * sw, 0.14 * front.cols * sw);
+    [front, back].forEach(p => { p.neckHalf = neck / sw; p.fitLine(p.mid, p.neckHalf - 1); });
+    ['A', 'B'].forEach(key => { const s = part(key); if(s) s.pairs.forEach(pr => [pr.A, pr.B].forEach(c => {
+      const p = c.piece, a = c.a.filter(x => Math.abs(x.qa - p.mid) >= p.neckHalf - 1);
+      if(a.length < 2) return;
+      let len = 0; const cum = [0];
+      for(let k = 1; k < a.length; k++){ len += Math.hypot((a[k].qa - a[k - 1].qa) * sw, (a[k].ja - a[k - 1].ja) * rh); cum.push(len); }
+      a.forEach((x, k) => { x.f = len > 0 ? cum[k] / len : k / (a.length - 1); });
+      c.a = a; c.len = len;
+    })); });
+  }
   if(front && back) back.hs = gsClamp(front.rows / back.rows, 0.6, 1.6);
   if(front) front.hs = 1;
 
@@ -264,8 +282,11 @@ function buildAssembly(THREE, board, layout, opts){
         // the front edge comes forward and the back edge goes back, so you can look inside.
         const inNeck = Math.abs(i - cx) < p.neckHalf;
         let d = lnv - hh;
-        if(inNeck){ const a = topH(i - 1), b = topH(i), t = a < 0 ? b : b < 0 ? a : (a + b) / 2; if(t >= 0) d = Math.max(0, Math.min(t, lnv) - hh); }
-        const N3 = shoulder.N * 1.05, nk = Math.abs(x) < N3 ? Math.sqrt(1 - (x / N3) ** 2) : 0;
+        if(inNeck){
+          const a = topH(i - 1), b = topH(i), t = a < 0 ? b : b < 0 ? a : (a + b) / 2;
+          if(t >= 0) d = Math.max(0, d - Math.max(0, lnv - t) * gsSmooth((p.neckHalf - Math.abs(i - cx)) / (0.85 * p.neckHalf)));
+        }
+        const N3 = shoulder.N * 1.05, nk = Math.abs(x) < N3 ? 1 - (x / N3) ** 2 : 0;
         const rs = gsLerp(A, B, gsSmooth(((isF ? s : -s) / 2 + 0.2) / 0.4));
         const tau = d <= 0 ? 0 : gsTaper(d / gsLerp(4, 11, rs), rs);
         z = gsLerp((isF ? 6.6 : -4.2) * kx * nk, n * z, tau) - (1 - tau);
@@ -339,8 +360,20 @@ function buildAssembly(THREE, board, layout, opts){
     // the underarm, where front and back meet, then out to the middle of the sleeve
     const U = gsMix(chainAt(chains[0], 0), chainAt(chains[1], 0), .5); U[2] = -0.5;
     const out = [side * Math.cos(36 * Math.PI / 180), Math.sin(36 * Math.PI / 180), 0];
-    const start = gsAdd(U, out, 0.86 * wU / (2 * Math.PI)), line = gsArmLine(side, start, len);
+    const start = gsAdd(U, out, 0.86 * wU / (2 * Math.PI));
+    // The line's shape never changes (only where it starts), and the tube round it only with the sleeve's own
+    // roundness: both are kept, so dragging a body handle stays quick.
+    if(!p.line0) p.line0 = gsArmLine(side, [0, 0, 0], len);
+    const line = h => { const a = p.line0(h); return {c:gsAdd(a.c, start), d:a.d}; };
     p.line = line; p.len = len;
+    if(!p.tube || p.tube.rs !== rs){
+      const rel = new Float32Array(p.n * 3);
+      for(let jj = 0; jj < p.H1; jj++){
+        const j = p.ys[jj], h = (p.rows - j) * rh; if(h > H0) continue;
+        for(let ii = 0; ii < p.W1; ii++) rel.set(gsTube(side, p.line0, thetaOf(p, p.xs[ii], j), h, widthOf(p, j), rs, len), 3 * (jj * p.W1 + ii));
+      }
+      p.tube = {rs, rel};
+    }
     const half = wU / 2, shoulderIn = [-side * Math.cos(19 * Math.PI / 180), Math.sin(19 * Math.PI / 180), 0];
     // the cap rows of one angle share their two ends
     const ends = new Map();
@@ -364,7 +397,7 @@ function buildAssembly(THREE, board, layout, opts){
       for(let ii = 0; ii < p.W1; ii++){
         const i = p.xs[ii], th = thetaOf(p, i, cap ? jU : j), k = 3 * (jj * p.W1 + ii);
         let q;
-        if(h <= H0) q = clearBody(p, gsTube(side, line, th, h, widthOf(p, j), rs, len));
+        if(h <= H0) q = clearBody(p, [p.tube.rel[k] + start[0], p.tube.rel[k + 1] + start[1], p.tube.rel[k + 2] + start[2]]);
         else {
           const top = Math.max(len, topH[ii]), t = gsClamp((h - H0) / (top - H0), 0, 1), t2 = t * t, t3 = t2 * t;
           const [P0, T0, P1, T1] = capEnds(th);
@@ -521,7 +554,7 @@ function buildAssembly(THREE, board, layout, opts){
     const neck = p => { const mid = (p.hl[p.rows] + p.hr[p.rows]) / 2; return edge(p, Math.floor(mid - p.neckHalf), Math.ceil(mid + p.neckHalf) - 1); };
     const k = form.k, loops = [
       {r:0.85 * k, list:neck(front).concat(neck(back))},
-      {r:0.35 * k, list:edge(front, 0, front.cols - 1, true).concat(edge(back, 0, back.cols - 1, true))}
+      {r:0.5 * k, list:edge(front, 0, front.cols - 1, true).concat(edge(back, 0, back.cols - 1, true))}
     ];
     sleeves.forEach(p => {
       if(!p.hanging) return;
@@ -531,11 +564,14 @@ function buildAssembly(THREE, board, layout, opts){
         if(p.xs[ii] < p.vl[p.rows] || p.xs[ii] > p.vr[p.rows]) continue;
         list.push({pt:[p.garm[i] + off[0], p.garm[i + 1] + off[1], p.garm[i + 2] + off[2]], c:cell(p, q, r)});
       }
-      loops.push({r:0.42 * k, list});
+      loops.push({r:0.55 * k, list});
     });
     return loops.map(l => {
       const list = l.list.filter((x, i) => { const y = l.list[(i + 1) % l.list.length].pt; return Math.hypot(x.pt[0] - y[0], x.pt[1] - y[1], x.pt[2] - y[2]) > 0.3; });
-      return {r:l.r, points:list.map(x => x.pt), colours:list.map(x => x.c)};
+      // stepped stitch edges would make a jagged band: ease each point towards its neighbours
+      let points = list.map(x => x.pt);
+      for(let pass = 0; pass < 4; pass++) points = points.map((q, i) => { const a = points[(i + points.length - 1) % points.length], b = points[(i + 1) % points.length]; return q.map((v, m) => 0.5 * v + 0.25 * (a[m] + b[m])); });
+      return {r:l.r, points, colours:list.map(x => x.c)};
     }).filter(l => l.points.length > 3);
   }
   const hexOf = c => {
@@ -558,10 +594,10 @@ function buildAssembly(THREE, board, layout, opts){
         cur[i] = sx + join * (g[i] + off[0] - sx); cur[i + 1] = sy + join * (g[i + 1] + off[1] + hover - sy) - hover; cur[i + 2] = sz + join * (g[i + 2] + off[2] - sz);
       }
       p.tiles.forEach(t => { if(!t.pos) return; t.pos.array.set(cur.subarray(3 * t.start, 3 * (t.start + t.count))); t.pos.needsUpdate = true; });
-      if(withNormals) p.tiles.forEach(t => { if(t.fm){ t.fm.geometry.computeVertexNormals(); t.nor.needsUpdate = true; } });
+      if(withNormals) p.tiles.forEach(t => { if(t.fm){ gsNormals(t.pos.array, t.index, t.nor.array); t.nor.needsUpdate = true; } });
     });
     group.position.y = hover;
-    if(trim) trim.setOpacity(ease((curT - 0.75) / 0.25));
+    if(trim) trim.setOpacity(ease((curT - 0.88) / 0.12));   // late, when the cloth has almost arrived under them
   }
   // while everything is flat the normals don't change, so only the joining (and the step back out of it) recomputes them
   function setT(t){
@@ -619,7 +655,7 @@ function buildAssembly(THREE, board, layout, opts){
   }
   function setHover(y){ hover = y; assembly.centre = [0, y, 0]; setDeltas(); write(curT >= 0.6); }
   // whichever face is inside the garment is in shade
-  const shade = () => P.forEach(p => p.tiles.forEach(t => { if(!t.fm) return; t.fm.material.color.set(insideOut ? '#9C8879' : '#FFFFFF'); t.bm.material.color.set(insideOut ? '#FFFFFF' : '#9C8879'); }));
+  const shade = () => P.forEach(p => p.tiles.forEach(t => { if(!t.fm) return; t.fm.material.color.set(insideOut ? '#B09C8B' : '#FFFFFF'); t.bm.material.color.set(insideOut ? '#FFFFFF' : '#B09C8B'); }));
   shade();
   function setInsideOut(on){
     insideOut = !!on; shade();

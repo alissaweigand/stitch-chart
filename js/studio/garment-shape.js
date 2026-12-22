@@ -70,10 +70,23 @@ function gsTaper(x, r){
   return (1 - r) * x + r * Math.sin(Math.PI / 2 * x);
 }
 
+// Vertex normals of an indexed mesh, straight on the arrays: the same result as three's computeVertexNormals at a
+// fraction of the time, which matters while a handle is being dragged.
+function gsNormals(pos, index, nor){
+  nor.fill(0);
+  for(let i = 0; i < index.length; i += 3){
+    const a = 3 * index[i], b = 3 * index[i + 1], c = 3 * index[i + 2];
+    const ux = pos[c] - pos[b], uy = pos[c + 1] - pos[b + 1], uz = pos[c + 2] - pos[b + 2], vx = pos[a] - pos[b], vy = pos[a + 1] - pos[b + 1], vz = pos[a + 2] - pos[b + 2];
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+    nor[a] += x; nor[a + 1] += y; nor[a + 2] += z; nor[b] += x; nor[b + 1] += y; nor[b + 2] += z; nor[c] += x; nor[c + 1] += y; nor[c + 2] += z;
+  }
+  for(let i = 0; i < nor.length; i += 3){ const l = Math.hypot(nor[i], nor[i + 1], nor[i + 2]) || 1; nor[i] /= l; nor[i + 1] /= l; nor[i + 2] /= l; }
+}
+
 /* ---- the invisible form ---- */
 // A sweater reads as worn when it wraps a body it never shows. The tables are for a body 50 cm wide with the
 // underarm 36 cm and the neck 60 cm above the hem; gsForm stretches them to the piece's own width and armhole.
-const GS_HALF = [[0,21.8],[5,23.2],[20,22.4],[36,23],[46,20.6],[52,20.8],[57,21]];
+const GS_HALF = [[0,21.8],[5,23.2],[20,21.8],[36,23],[46,20.6],[52,20.8],[57,21]];
 const GS_FRONT = [[0,8.2],[5,9],[20,8.8],[40,10.4],[52,8.8],[60,7]];
 const GS_BACK = [[0,7.6],[5,8.6],[20,7],[40,9.6],[52,8.5],[60,6]];
 const GS_SLOPE = Math.tan(19 * Math.PI / 180);
@@ -129,7 +142,7 @@ function gsTube(side, line, theta, h, width, r, len){
   f += 0.42 * Math.sin(H * 2.1 + theta * 1.6) * bump(10.5, 3);
   f += 0.4 * Math.sin(H * 0.75 - theta * 2.2) * bump(33, 6) * gsSmooth(0.2 - oa);                                   // drag under the arm
   if(H < 6) f += 0.2 * Math.sin(theta * 26);
-  rad += f * 0.8 * seam;
+  rad += f * 0.65 * seam;
   const sag = 0.9 * bump(18, 8) * Math.max(0, -oa);
   return gsAdd(gsAdd(gsAdd(c, e1, oa * rad * gsLerp(1.15, 0.92, r) - sag * 0.6), e2, fa * rad * gsLerp(0.45, 1.05, r)), [0, 1, 0], -sag);
 }

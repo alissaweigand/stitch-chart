@@ -42,7 +42,8 @@ function buildGarmentTrim(THREE, loops, colourAt){
   return {
     meshes,
     update(next){ meshes.forEach((m, i) => { if(!next[i]) return; m.geometry.dispose(); m.geometry = gtGeometry(THREE, next[i], i, colourAt); }); },
-    setOpacity(o){ meshes.forEach(m => { m.visible = o > 0.01; m.material.opacity = o; m.material.transparent = o < 0.999; }); },
+    // (transparent stays on: three.js builds it into the shader, so switching it later would do nothing)
+    setOpacity(o){ meshes.forEach(m => { m.visible = o > 0.01; m.material.opacity = o; }); },
     dispose(){ meshes.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); rib.dispose(); }
   };
 }
