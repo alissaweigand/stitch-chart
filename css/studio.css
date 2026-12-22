@@ -2,6 +2,7 @@
 /* hidden, but still its full size: the room is built in it ahead of time, and it can be measured. Not seen,
    not clicked, not tabbed to or read out. */
 .studio[hidden]{display:block!important;visibility:hidden}   /* app.css hides [hidden] with !important */
+.studio[hidden] button{display:none!important}   /* only the stage needs its size; hidden buttons aren't laid out at all */
 @media print{.studio{display:none}}
 .studio{position:fixed;inset:0;z-index:40;background:#14100C;color:var(--accent-ink);transition:opacity 150ms linear;
   padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
