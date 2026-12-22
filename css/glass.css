@@ -83,7 +83,7 @@ button.glass:hover{background:rgba(58,40,26,.78);border-color:var(--smoke-edge);
 .fold>summary .sum{margin-left:auto;font-size:12px;opacity:.85}
 .fold>summary::after{content:"";width:7px;height:7px;border-right:1.8px solid currentColor;border-bottom:1.8px solid currentColor;transform:rotate(-45deg);margin-right:4px}
 .fold[open]>summary::after{transform:rotate(45deg)}
-.foldbody{padding:var(--space-1) 0 var(--space-4)}
+.foldbody{box-sizing:border-box;padding:var(--space-1) 0 var(--space-4)}   /* details' own wrapper would pass content-box down */
 .foldbody h3{margin:var(--space-4) 0 var(--space-2);font:600 12px/1.4 var(--font-body);letter-spacing:.02em}
 
 /* everything inside the drawer sits on the smoke: light text, see-through fields and outlined buttons */
