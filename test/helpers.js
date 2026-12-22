@@ -72,6 +72,8 @@ async function openApp(opts = {}) {
   await ctx.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
   await ctx.route(LIB_URL, libRoute);
   if (opts.github) await ctx.route('https://api.github.com/**', opts.github.route);
+  // the 3D room isn't built ahead in tests unless a test asks (studio-handoff.test.js): it would slow every one
+  await ctx.addInitScript(() => { if (localStorage.getItem('stitchchart:warm') === null) localStorage.setItem('stitchchart:warm', 'off'); });
   if (opts.init) await ctx.addInitScript(opts.init.fn, opts.init.arg);
   const page = await ctx.newPage();
   page.errors = [];

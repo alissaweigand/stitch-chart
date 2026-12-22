@@ -24,8 +24,9 @@ const hidden = pg => pg.evaluate(() => document.getElementById('studio').hidden)
 test('cube button opens the studio', async () => {
   const pg = await sweater();
   await pg.click('#view3dBtn');
+  // the design screen stays until the room is ready (studio-handoff.test.js)
+  await pg.waitForFunction(() => studioDebug.ready, null, { timeout: 15000 });
   assert.equal(await hidden(pg), false);
-  await pg.waitForFunction(() => studioDebug.ready, null, { timeout: 8000 });
   await atEnd(pg);
   const primaries = await pg.evaluate(() => [...document.querySelectorAll('#studio .primary')].filter(b => b.offsetParent).map(b => b.id));
   assert.deepEqual(primaries, ['studioBack']);

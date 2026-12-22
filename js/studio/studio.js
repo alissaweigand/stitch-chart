@@ -1,7 +1,8 @@
 /* ---------- the studio: a full-screen 3D room the pieces lift into ---------- */
 // Lane 1 (docs/2026-12-21-studio-3d-plan.md, Task 1): shell, mat on the table, the camera move, controls.
 // World in cm, y up, origin at the centre of the table top. t runs 0..1 over STUDIO_MS, eased.
-const STUDIO_MS = 2500, STUDIO_FADE_MS = 200;
+// The room is built by warm.js, usually before 3D is pressed, and kept; this file shows it, moves it and hides it.
+const STUDIO_MS = 2500, STUDIO_FADE_MS = 150;
 // The most one frame may advance the move. It stops a hitch (first shader compile, a hidden tab) from skipping it,
 // but is wide enough that a slow device draws fewer steps instead of stretching 2.5 s into many seconds.
 const STUDIO_MAX_STEP = 250;
@@ -14,7 +15,8 @@ const studioDebug = window.studioDebug = {ready: false, t: 0, camera: null, qual
 studioDebug.seek = p => { sx.p = p; studioRenderNow(); };
 // private state: p is linear progress (0..1), dir the way it is going (+1 opening, -1 closing)
 const sx = {n: 0, p: 0, dir: 1, moving: false, raf: 0, last: 0, want: false, built: false, zoom: 1, vel: 0, velX: 0,
-  insideOut: false, pointers: new Map(), pinch: 0, waiters: [], hand: null, start: null, tempLight: null, fpsAcc: 0, fpsN: 0, ro: null, handlesShown: false};
+  insideOut: false, pointers: new Map(), pinch: 0, waiters: [], hand: null, start: null,
+  waiting: false, lost: false, from: null, timer: 0, tempLight: null, fpsAcc: 0, fpsN: 0, handlesShown: false};
 const studioReduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const studioBoard = () => cur && (cur.board || cur);
 const studioEase = p => 0.5 - 0.5 * Math.cos(Math.PI * p);
@@ -23,85 +25,133 @@ function studioKick(){ sx.want = true; if(!sx.raf) sx.raf = requestAnimationFram
 
 function studioWaitText(msg){ const w = $('studioWait'); w.textContent = msg; w.hidden = !msg; }
 
+// 3D pressed before the room is ready: the design screen stays and only the button says it is busy
+function studioBusy(on){
+  sx.waiting = on;
+  on ? $('view3dBtn').setAttribute('aria-busy', 'true') : $('view3dBtn').removeAttribute('aria-busy');
+}
+function studioCancelOpen(){ if(sx.waiting){ sx.n++; studioBusy(false); } }
+
 async function openStudio(){
   if(studio.open){   // already open, or closing: opening again just turns round, never builds a second one
-    if(sx.dir < 0 && sx.built){ sx.dir = 1; studioMove(); }
+    if(sx.dir < 0) studioReturn();
     return;
   }
+  if(sx.waiting) return;
   const board = studioBoard();
   if(!board) return;
   if(!board.pieces || !board.pieces.length){ toast('Add a piece to see it in 3D.'); return; }
-  const my = ++sx.n, stale = () => my !== sx.n || !studio.open;
-  studio.open = true; sx.start = studioStartPose(); sx.dir = 1; sx.built = false; sx.p = 0; studio.t = studioDebug.t = 0; sx.zoom = 1;
-  studioDebug.ready = false;
-  $('studio').hidden = false; $('studioBar').hidden = true;
-  $('studioStage').style.opacity = studioReduced() ? '0' : '1';
-  studioWaitText('Loading 3D…');
-  await new Promise(r => requestAnimationFrame(r));   // let the screen take its size first
-  if(stale()) return;
-  let THREE;
-  try { THREE = await loadThree(); }
-  catch(e){ if(!stale()) studioWaitText("Couldn't load the 3D view. Check your connection and try again."); return; }
-  if(stale()) return;
-  try {
-    if(!studio.renderer) studioMakeRenderer(THREE);
-    studioBuild(THREE, board);
-  } catch(e){
-    console.error(e);
-    studioWaitText("This device can't show 3D. The chart still works as usual."); return;
+  const my = ++sx.n;
+  if(!studioWarmReady()){
+    studioBusy(true);
+    let ok = false;
+    try { ok = await studioWarm(true); }
+    catch(e){
+      console.error(e);
+      if(my !== sx.n) return;
+      studioWarmDrop();
+      toast(e.load ? "Couldn't load the 3D view. Check your connection and try again." : "This device can't show 3D. The chart still works as usual.");
+      return;
+    }
+    if(my !== sx.n) return;
+    studioBusy(false);
+    if(!ok) return;
   }
+  studioShow();
+}
+
+// the room as it was on screen, faded in over the design screen, and then the move
+function studioShow(){
+  const el = $('studio'), still = studioReduced();
+  studio.open = true; sx.dir = 1; sx.zoom = 1; sx.vel = sx.velX = 0; sx.mirrorAtEnd = false;
+  sx.p = still ? 1 : 0; studio.t = studioDebug.t = sx.p;   // under reduced motion: no travelling, only the fade
+  sx.start = studioStartPose();
+  document.body.classList.add('to-studio');
+  el.style.opacity = '0'; el.hidden = false;
   studioWaitText('');
-  sx.built = true; studioDebug.ready = true;
-  if(studioReduced()){   // no travelling: fade in already at the end
-    sx.p = 1; studio.t = studioDebug.t = 1;
-    studioRenderNow();
-    requestAnimationFrame(() => { $('studioStage').style.opacity = '1'; });
-  } else { studioMove(); }
+  studioSyncBar(studioBoard());
+  studioResize();
+  studioRenderNow();
+  studioDebug.ready = true;
+  void el.offsetWidth; el.style.opacity = '1';
   $('studioStage').focus({preventScroll: true});
+  if(!still) sx.timer = setTimeout(studioMove, STUDIO_FADE_MS);
+}
+function studioReturn(){
+  clearTimeout(sx.timer); sx.dir = 1;
+  $('studio').style.opacity = '1'; document.body.classList.add('to-studio');
+  studioMove();
 }
 
 function studioMove(){ sx.moving = true; sx.last = 0; studioKick(); }
 
 function closeStudio(){
   const done = new Promise(res => sx.waiters.push(res));
+  studioCancelOpen();
   if(!studio.open){ sx.waiters.splice(0).forEach(r => r()); return done; }
-  if(!sx.built){ sx.n++; studioFinishClose(); return done; }   // still loading: nothing to play backwards
-  sx.dir = -1;
-  if(studioReduced()){
-    sx.moving = false; $('studioStage').style.opacity = '0';
-    const my = sx.n; setTimeout(() => { if(my === sx.n && studio.open && sx.dir < 0){ sx.p = 0; studio.t = studioDebug.t = 0; studioFinishClose(); } }, STUDIO_FADE_MS);
-  } else studioMove();
+  if(sx.dir < 0) return done;
+  clearTimeout(sx.timer);
+  sx.dir = -1; sx.vel = sx.velX = 0;
+  if(sx.lost){ studioGone(); return done; }
+  sx.start = studioStartPose();   // measured again: the window may have changed since
+  const g = studio.assembly.group, turn = a => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));   // the short way back
+  sx.from = {p: sx.p || 1, zoom: sx.zoom, x: g.rotation.x, y: turn(g.rotation.y)};
+  if(studioReduced() || sx.p <= 0) studioFadeOut(); else studioMove();
   return done;
 }
-
-function studioFinishClose(){
+// zoom, turn and flip ease back to nothing as the move runs backwards (k: 1 where it was closed, 0 back on the mat)
+function studioUnwind(k){
+  const f = sx.from, a = studio.assembly;
+  sx.zoom = 1 + (f.zoom - 1) * k; a.group.rotation.set(f.x * k, f.y * k, 0);
+  if(sx.insideOut && k < 0.5){ sx.insideOut = false; a.setInsideOut(false); }
+}
+function studioFadeOut(){
+  sx.moving = false; $('studio').style.opacity = '0';
+  sx.timer = setTimeout(studioGone, STUDIO_FADE_MS);
+}
+// the design screen is back; the room stays, shrunk to one pixel
+function studioGone(){
   sx.moving = false; studio.open = false; studioDebug.ready = false;
-  $('studio').hidden = true; studioWaitText('');
-  studioTeardown();
+  $('studio').hidden = true; document.body.classList.remove('to-studio'); studioWaitText('');
+  if(sx.raf){ cancelAnimationFrame(sx.raf); sx.raf = 0; }
+  if(sx.lost){ studioWarmDrop(); studioDiscardRenderer(); }
+  else {
+    if(studioReduced()){ studioUnwind(0); sx.p = studio.t = studioDebug.t = 0; studio.assembly.setT(0); }
+    sx.handlesShown = false; studio.handles.setVisible(false);
+    studio.renderer.setSize(1, 1, false); studio.post.setSize(1, 1);
+  }
+  sx.pointers.clear();
   sx.waiters.splice(0).forEach(r => r());
 }
 
 function studioMakeRenderer(THREE){
   const stage = $('studioStage');
   const renderer = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true});
-  studio.THREE = THREE; studio.renderer = renderer;
+  studio.THREE = THREE; studio.renderer = renderer; sx.lost = false;
   studio.quality = innerWidth < 600 || renderer.capabilities.maxTextureSize < 8192 ? 'phone' : 'full';
   studioDebug.quality = studio.quality;
   renderer.setPixelRatio(studio.quality === 'phone' ? Math.min(1.25, devicePixelRatio || 1) : Math.min(2, devicePixelRatio || 1));
+  renderer.setSize(1, 1, false);
   stage.prepend(renderer.domElement);
+  renderer.domElement.style.touchAction = 'none';
   studioDebug.canvas = renderer.domElement;
   studio.camera = new THREE.PerspectiveCamera(35, 1, 0.5, 3000);
   renderer.domElement.addEventListener('webglcontextlost', e => {
-    e.preventDefault(); studioDebug.ready = false;
-    studioWaitText('3D view stopped. It may come back on its own, or go back to the mat and open it again.');
+    e.preventDefault(); if(studio.renderer !== renderer) return;
+    sx.lost = true; studioDebug.ready = false;
+    if(studio.open) studioWaitText('3D view stopped. It may come back on its own, or go back to the mat and open it again.');
+    else { studioWarmDrop(); studioDiscardRenderer(); }
   });
   renderer.domElement.addEventListener('webglcontextrestored', () => {
-    if(!sx.built) return;
-    studioWaitText(''); studioDebug.ready = true; studioKick();
+    if(studio.renderer !== renderer || !studio.open) return;
+    sx.lost = false; studioWaitText(''); studioDebug.ready = true; studioKick();
   });
-  sx.ro = new ResizeObserver(() => { if(studio.open && sx.built) studioResize(); });
-  sx.ro.observe(stage);
-  studioWireInput(stage);
+}
+// only after a lost graphics context: otherwise the one renderer is used for every open
+function studioDiscardRenderer(){
+  const r = studio.renderer; if(!r) return;
+  studio.renderer = studio.camera = null; sx.lost = false;
+  r.domElement.remove(); r.dispose(); r.forceContextLoss();
 }
 
 function studioResize(){
@@ -117,24 +167,59 @@ function studioResize(){
   studioKick();
 }
 
-// build the mat, pieces and room for this board (everything is thrown away again on close)
-function studioBuild(THREE, board){
-  const renderer = studio.renderer, quality = studio.quality;
-  // the table is big enough for the board and its share of mat, and the mat then covers that share of it
-  const tableW = Math.max(160, (board.cols * 10 / board.gsts + 2) / HANDOFF_SHARE), tableD = Math.max(90, (board.rows * 10 / board.grows + 2) / HANDOFF_SHARE);
-  const layout = studio.layout = {matW: HANDOFF_SHARE * tableW, matD: HANDOFF_SHARE * tableD, tableW, tableD, hoverY: 40, radius: 30, board};
-  const scene = studio.scene = new THREE.Scene(); scene.background = new THREE.Color('#14100C');
-  studio.frameHooks.length = 0;
-  const stage = $('studioStage'); layout.aspect = stage.clientWidth / stage.clientHeight;   // the plan differs for an upright screen
-  // pieces come first: the mirror hangs above them and the camera frames them, so both need their size
-  studioMakePieces(board);
-  studioMakeRoom();
-  sx.hand = studioMakeHandoff(THREE, renderer, scene, studio.room, layout, board);
-  studioMountHandles(board);
-  studio.renderer.domElement.style.touchAction = 'none';
-  sx.insideOut = false;
-  studioSyncBar(board);
-  studioResize();
+// The room for this board, as short steps (warm.js runs them with a breath between). What is already there is kept:
+// the room is only made again when something studioPlan reads has changed.
+function studioBuildSteps(THREE, board){
+  const quality = () => studio.quality;
+  let remake = false;
+  return [
+    () => { if(!studio.renderer) studioMakeRenderer(THREE); },
+    () => {
+      // the table is big enough for the board and its share of mat, and the mat then covers that share of it
+      const tableW = Math.max(160, (board.cols * 10 / board.gsts + 2) / HANDOFF_SHARE), tableD = Math.max(90, (board.rows * 10 / board.grows + 2) / HANDOFF_SHARE);
+      if(!studio.scene){
+        studio.scene = new THREE.Scene(); studio.scene.background = new THREE.Color('#14100C');
+        studio.layout = {hoverY: 40, radius: 30};
+      }
+      const stage = $('studioStage'), layout = studio.layout;
+      Object.assign(layout, {matW: HANDOFF_SHARE * tableW, matD: HANDOFF_SHARE * tableD, tableW, tableD, board,
+        aspect: stage.clientWidth / stage.clientHeight});   // the plan differs for an upright screen
+      sx.insideOut = false; studio.t = studioDebug.t = 0; sx.p = 0;
+      // pieces come first: the mirror hangs above them and the camera frames them, so both need their size
+      studioMakePieces(board);
+    },
+    () => {
+      const L = studio.layout, key = [L.aspect < 1, L.tableW, L.tableD, Math.round(L.garmentW), Math.round(L.garmentH)].join();
+      remake = !studio.room || key !== warm.planKey; warm.planKey = key;
+      if(remake && studio.room) studioDropRoom();
+      if(remake) studioMakeRoom(); else studio.lights.setTarget([0, L.hoverY, 0]);
+    },
+    () => {
+      if(sx.hand) sx.hand.dispose();
+      sx.hand = studioMakeHandoff(THREE, studio.renderer, studio.scene, studio.room, studio.layout, board);
+      studioMountHandles(board);
+    },
+  ];
+}
+// the end view, drawn once at one pixel so that nothing is left to prepare when the room is first shown
+function studioDrawAhead(){
+  studio.renderer.setSize(1, 1, false); studio.post.setSize(1, 1);
+  studio.t = 1; studio.assembly.setT(1); studioApplyCamera(); sx.hand.lay(1, null);
+  studio.post.render();
+  studio.t = 0; studio.assembly.setT(0);
+}
+
+function studioResize(){
+  const stage = $('studioStage'), w = Math.max(1, stage.clientWidth), h = Math.max(1, stage.clientHeight);
+  studio.renderer.setSize(w, h); studio.camera.aspect = w / h; studio.camera.updateProjectionMatrix();
+  if(studio.post) studio.post.setSize(w, h);
+  // turned between upright and wide: the plan puts the mirror and walls elsewhere, so the room is made again
+  const L = studio.layout;
+  if(studio.room && (w / h < 1) !== (L.aspect < 1)){
+    L.aspect = w / h; sx.hand.dispose(); studioDropRoom(); studioMakeRoom(); warm.planKey = '';
+    sx.hand = studioMakeHandoff(studio.THREE, studio.renderer, studio.scene, studio.room, L, studioBoard());
+  }
+  studioKick();
 }
 
 // room, light and the post pass: all that depends on the screen being upright or wide
@@ -177,7 +262,8 @@ function studioMakePieces(board){
   studioDebug.pieces = a.pieces.map(p => ({id: p.id, kind: p.kind}));
 }
 function studioMountHandles(board){
-  studio.handles = mountSeamHandles($('studioHandleLayer'), studio.assembly, studio.camera, board, () => studioKick());
+  // a roundness change is already in the pieces, so the kept room still matches the board
+  studio.handles = mountSeamHandles($('studioHandleLayer'), studio.assembly, studio.camera, board, () => { warm.sig = studioSig(); studioKick(); });
   // handles start hidden and show only once the pieces have joined (t = 1), if the Seam handles toggle is on
   sx.handlesShown = false; studio.handles.setVisible(false); studio.handles.update();
   studio.frameHooks.push(() => studio.handles && studio.handles.update());
@@ -187,18 +273,18 @@ function studioBuildPieces(board){
   studioMakePieces(board);
   studio.lights.setTarget([0, studio.layout.hoverY, 0]);
   studioMountHandles(board);
+  warm.sig = studioSig();
 }
 
+// throw the room away (the renderer stays). If its shaders are still compiling, the pieces of it are freed after.
 function studioTeardown(){
   if(sx.raf){ cancelAnimationFrame(sx.raf); sx.raf = 0; }
   if(studio.handles){ studio.handles.dispose(); studio.handles = null; }
-  if(studio.assembly){ studio.assembly.dispose(); studio.assembly = null; }
-  if(studio.lights){ studio.lights.dispose(); studio.lights = null; }
-  if(studio.post){ studio.post.dispose(); studio.post = null; }
-  if(studio.room){ studio.room.dispose(); studio.room = null; }
-  if(sx.hand){ sx.hand.dispose(); sx.hand = null; }
-  if(sx.tempLight){ sx.tempLight = null; }
-  studio.scene = null; studio.frameHooks.length = 0; sx.built = false; sx.pointers.clear();
+  const parts = [sx.hand, studio.assembly, studio.lights, studio.post, studio.room];
+  sx.hand = studio.assembly = studio.lights = studio.post = studio.room = studio.scene = sx.tempLight = null;
+  studio.frameHooks.length = 0; sx.built = false; sx.pointers.clear();
+  const free = () => parts.forEach(p => p && p.dispose());
+  warm.compiling ? warm.compiling.then(free, free) : free();
 }
 
 function studioApplyCamera(){
@@ -248,13 +334,16 @@ function studioDraw(){
 }
 
 function studioFrame(now){
-  sx.raf = 0; if(!studio.open || !sx.built) return;
+  sx.raf = 0; if(!studio.open || !sx.built || sx.lost) return;
   const dt = sx.last ? Math.min(STUDIO_MAX_STEP, now - sx.last) : 16; sx.last = now;
   sx.want = false;
   if(sx.moving){
     sx.p += sx.dir * dt / STUDIO_MS;
     if(sx.dir > 0 && sx.p >= 1){ sx.p = 1; sx.moving = false; }
-    if(sx.dir < 0 && sx.p <= 0){ sx.p = 0; sx.moving = false; studioRenderNow(); studioFinishClose(); return; }
+    if(sx.dir < 0){
+      sx.p = Math.max(0, sx.p); studioUnwind(sx.p / sx.from.p);
+      if(!sx.p){ studioRenderNow(); studioFadeOut(); return; }
+    }
   }
   let gliding = false;   // a flick keeps turning, easing to a stop (never under reduced motion)
   if(studio.assembly && (Math.abs(sx.vel) > 0.00005 || Math.abs(sx.velX) > 0.00005) && !sx.pointers.size && !studioReduced()){
@@ -327,4 +416,6 @@ $('studioHandles').onclick = () => {
   $('studioHandles').setAttribute('aria-pressed', on); $('studioHandles').classList.toggle('on', on);
   studioKick();   // the next frame shows or hides them (studioRenderNow)
 };
-document.addEventListener('keydown', e => { if(e.key === 'Escape' && studio.open){ e.preventDefault(); closeStudio(); } });
+document.addEventListener('keydown', e => { if(e.key === 'Escape' && (studio.open || sx.waiting)){ e.preventDefault(); closeStudio(); } });
+studioWireInput($('studioStage'));
+new ResizeObserver(() => { if(studio.open && sx.built) studioResize(); }).observe($('studioStage'));

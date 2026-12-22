@@ -3,9 +3,9 @@
    not clicked, not tabbed to or read out. */
 .studio[hidden]{display:block!important;visibility:hidden}   /* app.css hides [hidden] with !important */
 @media print{.studio{display:none}}
-.studio{position:fixed;inset:0;z-index:40;background:#14100C;color:var(--accent-ink);
+.studio{position:fixed;inset:0;z-index:40;background:#14100C;color:var(--accent-ink);transition:opacity 150ms linear;
   padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-.studio-stage{position:absolute;inset:0;touch-action:none;cursor:grab;outline:none;transition:opacity 200ms linear}
+.studio-stage{position:absolute;inset:0;touch-action:none;cursor:grab;outline:none}
 .studio-stage:active{cursor:grabbing}
 .studio-stage:focus-visible{box-shadow:inset 0 0 0 2px var(--accent-bright)}
 .studio-stage canvas{display:block;width:100%;height:100%}
@@ -37,5 +37,5 @@
 @media (prefers-reduced-motion:reduce){
   #view3dBtn .cube{transition:none}
   #view3dBtn:active .cube{transform:none}
-  .studio-stage{transition:opacity 200ms linear}   /* the one allowed change: a short fade */
+  .studio{transition:opacity 150ms linear!important}   /* the one allowed change: a short fade */
 }
