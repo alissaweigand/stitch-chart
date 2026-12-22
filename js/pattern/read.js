@@ -9,8 +9,9 @@ const readPattern = (() => {
   const COUNT = '(\\d+|–)';
   const UNIT = '(cm|inches|inch|ins|in|")\\.?';
   const RIB = '(?:k\\d+,? ?p\\d+ )?rib(?:bing)?';
-  const FAB = `(?:${RIB}|garter(?: stitch| st)?|stockinette(?: stitch| st)?|stocking[- ]stitch|st st|straight|even)`;
+  const FAB = `(?:${RIB}|garter(?: stitch| st)?|stockinette(?: stitch| st)?|stocking[- ]stitch|st st|straight|even|patt(?:ern)?)`;
   const BO = '(?:bind off|cast off|bo)';
+  const VERB = '(?:(?:work|continue|continuing|cont|knit)(?: to (?:work|knit))? )?';
   const WORDS = { once: 1, twice: 2, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
   const WORD = Object.keys(WORDS).join('|');
   const num = s => (s === '–' ? 0 : WORDS[s] ?? Number(s));
@@ -31,8 +32,8 @@ const readPattern = (() => {
   }
 
   function mark(c) {
-    const at = rx('shape (?:the )?armholes?').test(c) || rx('shape (?:the )?(?:sleeve )?(?:cap|top)(?: of (?:the )?sleeve)?').test(c) ? 'armhole'
-      : rx('(?:shape (?:the )?(?:front |back )?(?:v[- ]?)?neck(?:line)?(?: shaping)?|divide for (?:the )?neck)').test(c) ? 'neck' : null;
+    const at = rx('(?:shape (?:the )?armholes?|armholes?(?: shaping)?|underarm shaping)').test(c) || rx('(?:shape (?:the )?(?:sleeve )?(?:cap|top)(?: of (?:the )?sleeve)?|(?:work )?(?:sleeve )?caps?)').test(c) ? 'armhole'
+      : rx('shape (?:the )?(?:left|right) (?:front |back )?neck(?:line| edge)?').test(c) || rx('separate (?:the )?(?:back |front )?neck(?:line)?(?: and shoulders)?').test(c) || rx('(?:shape (?:the )?(?:front |back )?(?:v[- ]?)?neck(?:line)?(?: shaping)?|divide for (?:the )?neck)').test(c) ? 'neck' : null;
     if (!at) return null;
     return { steps: [{ op: 'mark', at }], plain: at === 'neck' ? 'The neck shaping starts here.' : 'The curved shaping at the arm starts here.' };
   }
@@ -47,11 +48,26 @@ const readPattern = (() => {
     return { steps: [{ op: 'neck', centre: 0 }], plain: 'Split the work down the middle. Each side is then knitted on its own.' };
   }
 
-  function edgeBindOff(c) {
-    const m = c.match(rx(`${BO} ${COUNT} sts?(?: at)? (?:the )?(?:beg|beginning|start) of (?:the )?(?:next|following) (?:(\\d+|–|two|four|six) )?rows?`));
-    if (!m) return null;
+  // The neck can also be described as stitches set aside: "slip the next 14 sts to a holder".
+  function neckHeld(c, st) {
+    if (!st.steps.some(s => s.op === 'mark' && s.at === 'neck')) return null;
+    const m = c.match(rx(`(?:${BO}|slip|place) (?:the )?next ${COUNT} sts?(?: (?:on|to|on to|onto) (?:a )?(?:stitch )?holder)?(?: for (?:the )?(?:back |front )?neck)?`));
+    if (m) {
+      return num(m[1]) ? { steps: [{ op: 'neck', centre: num(m[1]) }], plain: `Take ${m[1]} stitches off in the middle for the neck.` } : skip;
+    }
+    const sides = [
+      'work both sides (?:at the same time|at once|together)', `work (?:the )?(?:remaining |rem |first )?${COUNT} sts?`,
+      'with (?:a )?(?:second|new) ball(?: of yarn)?', 'knit to (?:the )?end',
+    ].some(p => rx(p).test(c));
+    return sides ? { steps: [], plain: null } : null;
+  }
+
+  function edgeBindOff(c, st) {
+    const m = c.match(rx(`(?:${BO} )?${COUNT} sts?(?: at)? (?:the )?(?:beg|beginning|start)(?: of)? (?:the )?(?:next|following) (?:(\\d+|–|${WORD}) )?rows?`));
+    // Without the verb it only carries on a list of bind-offs.
+    if (!m || (!rx(`${BO} .*`).test(c) && st.steps[st.steps.length - 1]?.op !== 'edgeBindOff')) return null;
     const sts = num(m[1]), rows = m[2] === undefined ? 1 : num(m[2]);
-    if (!sts || !rows) return skip;
+    if (!sts || !rows) return { steps: [], keep: true, plain: 'Not used in your size.' };
     return { steps: [{ op: 'edgeBindOff', sts, rows }], plain: `Bind off ${sts} stitches at the start of each of the next ${rows} rows.` };
   }
 
@@ -152,7 +168,7 @@ const readPattern = (() => {
 
   // "until Front matches Back": stop where the Back's last length stops.
   function matchBack(c, st) {
-    const m = c.match(rx(`(?:(?:work|continue|cont|knit) )?(?:(?:in )?(?:${FAB}|patt|pattern) )*until (?:the )?(?:piece|work|front|it|armhole) (?:measures (?:the )?same (?:length |height )?as|matches) (?:the )?back(?: (?:to (?:the )?(?:start of )?(?:the )?shoulders?(?: shaping)?|length))?`));
+    const m = c.match(rx(`${VERB}(?:(?:in )?(?:${FAB}|patt|pattern) )*until (?:the )?(?:piece|work|front|it|armhole) (?:measures (?:the )?same (?:length |height )?as|matches) (?:the )?back(?: (?:to (?:the )?(?:start of )?(?:the )?shoulders?(?: shaping)?|length))?`));
     const len = st.back && [...st.back].reverse().find(s => s.op === 'length');
     if (!m || !len) return null;
     const { line, ...step } = len;
@@ -160,7 +176,7 @@ const readPattern = (() => {
   }
 
   function measures(c) {
-    const m = c.match(rx(`(?:(?:work|continue|cont|knit) )?(?:(?:in )?(?:${FAB}|patt|pattern) )*until (?:the )?(piece|work|back|front|sleeve|it|armhole|neck)(?: opening| shaping)? measures ${NUM} ${UNIT}`));
+    const m = c.match(rx(`${VERB}(?:(?:in )?(?:${FAB}|patt|pattern) )*until (?:the )?(piece|work|back|front|sleeve|it|armhole|neck)(?: opening| shaping)? measures ${NUM} ?${UNIT}`));
     if (!m) return null;
     const n = num(m[2]), from = m[1] === 'armhole' || m[1] === 'neck' ? m[1] : 'cast-on';
     if (!n) return skip;
@@ -171,7 +187,7 @@ const readPattern = (() => {
   // "rib for 5 cm": measured from here, so only the very first one is "from cast on".
   function forLength(c, st) {
     const fab = `(?: (?:in )?${FAB})`;
-    const m = c.match(rx(`(?:(?:work|continue|cont|knit) )?(?:(?:in )?${FAB} )*(?:for )?${NUM} ${UNIT}(?: of)?${fab}*`));
+    const m = c.match(rx(`${VERB}(?:(?:in )?${FAB} )*(?:for )?${NUM} ?${UNIT}(?: of)?${fab}*`));
     if (!m || !/^(work|continue|cont|knit|rib|k\d|garter)/.test(c)) return null;
     const n = num(m[1]);
     if (!n) return skip;
@@ -183,9 +199,61 @@ const readPattern = (() => {
   }
 
   function forRows(c) {
-    const m = c.match(rx(`(?:(?:work|continue|cont|knit) )?(?:(?:in )?${FAB} )*(?:for )?${COUNT} (?:more )?rows?(?: (?:in )?${FAB})*`));
+    const m = c.match(rx(`${VERB}(?:(?:in )?${FAB} )*(?:for )?${COUNT} (?:more )?rows?(?: (?:in )?${FAB})*`));
     if (!m || !/^(work|continue|cont|knit|rib|k\d|garter)/.test(c)) return null;
     return num(m[1]) ? { steps: [withNote({ op: 'rows', rows: num(m[1]) }, c)], plain: `Knit ${m[1]} rows without adding or losing stitches.` } : skip;
+  }
+
+  // "Next row (RS): K2, k2tog, …" is one row; what it does to the count is read off the line.
+  function rowLine(c, st) {
+    const body = c.replace(/^(?:[^:]*?:|.*?\((?:rs|ws)\))\s*/, '')
+      .replace(/(?<=\.) ?\d+ sts?(?: (?:rem|remain|remaining|left|total|now on (?:the )?needle))?\.?$/, '');
+    const centre = c.match(new RegExp(`(?:${BO}) (?:the )?(?:next|centre|center|middle) ${COUNT} sts? for (?:the )?(?:back |front )?neck`));
+    if (centre && !/\bturn\b/.test(c)) {
+      return num(centre[1]) ? { steps: [{ op: 'neck', centre: num(centre[1]) }], logRows: true, plain: `Take the middle ${centre[1]} stitches off for the neck.` } : skip;
+    }
+    // Knit to the neck, set the middle aside, knit to the end.
+    const held = body.match(/^(?:k|knit|patt|work) (\d+) sts?\b.*?holders?,? (?:patt|k|knit|slip|place) (?:the )?(?:next )?(\d+) sts?\b.*?holder.*?(?:k|knit|patt|work) \1 sts? .*end/);
+    if (held) return { steps: [{ op: 'neck', centre: Number(held[2]) }], logRows: true, plain: `Set the middle ${held[2]} stitches aside for the neck.` };
+    if (/\bturn\b|\bds\b|holder|short row/.test(c)) return null;
+    const split = st.steps.some(s => s.op === 'neck');
+    const one = (step, plain) => ({ steps: [step], logRows: true, plain });
+    const bound = body.match(rx(`${BO} ${COUNT} sts?(?: at (?:the )?(?:beg|beginning|start) of (?:the )?row)?,? .*to (?:the )?end\\.?`));
+    if (bound) {
+      const sts = num(bound[1]);
+      if (!sts) return skip;
+      // After the neck split this is one side; the other is mirrored.
+      return split ? one({ op: 'shape', delta: -sts, every: 1, times: 1, where: 'neck' }, `Bind off ${sts} stitches at the neck edge.`)
+        : one({ op: 'edgeBindOff', sts, rows: 1 }, `Bind off ${sts} stitches at the start of this row.`);
+    }
+    if (/\bbind off\b|\bcast off\b|\bbo\b/.test(body)) return null;
+    const said = c.match(/(\d+) sts? (?:(inc|dec)(?:'|’)?d|(increased|decreased))/);
+    const ops = body.match(/\b(?:k2tog|p2tog|ssk|ssp|skpo?|m1[lr]?|kfb|lli|rli)\b/g) || [];
+    let change = 0;
+    if (said) change = Number(said[1]) * ((said[2] || said[3]).startsWith('inc') ? 1 : -1);
+    else if (ops.length) {
+      if (/\brep\b|\*|\btimes\b/.test(body)) return null; // how often is unclear
+      change = ops.reduce((n, o) => n + (/2tog|ss[kp]|skp/.test(o) ? -1 : 1), 0);
+    }
+    if (!change) {
+      return /^(?:p|k|knit|purl|patt|work|sl|\(|\*)/.test(body) ? one({ op: 'rows', rows: 1 }, 'One row without adding or losing stitches.') : null;
+    }
+    const way = change < 0 ? 'Lose' : 'Gain';
+    if (split && Math.abs(change) === 1) return one({ op: 'shape', delta: change, every: 1, times: 1, where: 'neck' }, `${way} 1 stitch at the neck edge.`);
+    if (change % 2) return null; // the chart only shapes both edges alike
+    return one({ op: 'shape', delta: change / 2, every: 1, times: 1, where: 'ends' }, `${way} ${Math.abs(change / 2)} stitch at each edge.`);
+  }
+
+  function repeatRows(c, st) {
+    const m = c.match(rx(`rep(?:eat)? (?:the )?last (\\d+|${WORD}) rows (\\d+|–|once|twice)(?: more)?(?: times?)?(?: more)?`));
+    if (!m) return null;
+    const n = num(m[1]), k = num(m[2]);
+    if (st.rowLog.length < n) return null;
+    if (!k) return skip;
+    const last = st.rowLog.slice(-n);
+    const steps = [];
+    for (let i = 0; i < k; i++) steps.push(...last);
+    return { steps, logRows: true, plain: `Knit the last ${n} rows ${k} more ${k === 1 ? 'time' : 'times'}.` };
   }
 
   // Sentences that don't change the shape.
@@ -193,24 +261,29 @@ const readPattern = (() => {
     // The shaper mirrors neck shaping, so "now do the other side" adds nothing.
     const otherSide = '(?:join (?:in )?(?:the )?(?:new )?yarn(?: .*?)? and )?(?:work )?(?:(?:the )?(?:other|second) (?:side )?)?to match(?: (?:the )?(?:first )?side)?(?:, reversing (?:all )?(?:the )?shapings?)?';
     if (st.steps.some(s => s.op === 'neck') && rx(otherSide).test(c)) return { steps: [], plain: 'Do the other side of the neck the same way, mirrored.' };
-    const needles = '(?:larger|smaller|main) needles';
+    const needles = '(?:the )?(?:larger|smaller|main) needles';
     const thing = `(?:${needles}|${FAB})`;
     const ok = [
       `(?:change|switch) to ${thing}(?: and ${thing})?`,
-      `(?:(?:work|continue|cont|knit) )?(?:(?:in )?(?:${FAB}|patt|pattern) ?)+`,
+      `${VERB}(?:(?:in )?(?:${FAB}|patt|pattern) ?)+`,
       '(?:pm|place (?:a )?markers?)(?: .*)?',
       '(?:work )?(?:each|both) sides? separately',
       'join (?:in )?(?:a )?(?:new |second )?(?:ball of )?yarn(?: .*)?',
       'turn', 'shape (?:the )?shoulders?', 'keeping (?:the )?patt(?:ern)? correct',
+      '(?:sleeve|neck) shaping', 'hem', 'body', 'neck', 'beg(?:in(?:ning)?)? with a (?:ws|rs) row',
+      '(?:with|using|and) .*(?:needles|method).*', '(?:cont|continue|continuing) in patt(?:ern)? as (?:est\'?d|established|set)',
+      'cont(?:inuing)? to work (?:the )?selvage.*', '(?:these|the last) \\d+ rows (?:set|est|establish).*',
+      'work (?:m1l?r?|rli|lli)(?:\\/(?:m1r|lli|rli))? as .*', '(?:place|put|slip) .*(?:on|onto) (?:a )?(?:stitch )?holders?.*',
+      '(?:cut|break)(?: off)? (?:the )?yarn.*',
     ].some(p => rx(p).test(c));
     return ok ? { steps: [], plain: null } : null;
   }
 
-  const RULES = [castOn, mark, neck, edgeCuts, edgeBindOff, bindOffAll, shaping, followOn, matchBack, measures, forLength, forRows, neutral];
+  const RULES = [castOn, mark, neck, neckHeld, edgeCuts, edgeBindOff, bindOffAll, shaping, followOn, matchBack, measures, repeatRows, forLength, forRows, neutral];
 
   // "Work as for Back until …" copies the Back's steps up to that point.
   function asForBack(c, st) {
-    const m = c.match(rx(`(?:work )?(?:as (?:given )?for|(?:the )?same as(?: for)?) (?:the )?back(?: (?:until (?:the )?(armhole|piece|work) measures ${NUM} ${UNIT}|(to (?:the )?(?:start of )?(?:the )?armholes?(?: shaping)?)|(until (?:the )?armhole shaping is complete)))?`));
+    const m = c.match(rx(`(?:work )?(?:as (?:given )?for|(?:the )?same (?:as(?: for)?)) (?:the )?back(?: (?:until (?:the )?(armhole|piece|work) measures ${NUM} ?${UNIT}|(to (?:the )?(?:start of )?(?:the )?armholes?(?: shaping)?)|(until (?:the )?armhole shaping is complete|to \\*\\*\\*|through (?:the )?(?:underarm|armhole) shaping)))?(?: for (?:the )?ribbing .*)?`));
     if (!m || !st.back) return null;
     const [, what, n, unit, toArmhole, shaped] = m;
     const back = st.back;
@@ -227,7 +300,8 @@ const readPattern = (() => {
       extra = { op: 'length', cm, from: 'cast-on' };
     } else if (toArmhole) steps = upTo(s => isArm(s) || s.op === 'bindOffAll');
     else if (shaped) steps = upTo(s => (s.op === 'length' && s.from === 'armhole') || s.op === 'bindOffAll');
-    return { unit, copy: steps, steps: extra ? [extra] : [], plain: 'Knit this the same way as the Back up to that point.' };
+    // The copy starts again from the cast on, replacing anything read before it.
+    return { unit, restart: true, copy: steps, steps: extra ? [extra] : [], plain: 'Knit this the same way as the Back up to that point.' };
   }
 
   // ---------- tidying one clause ----------
@@ -248,20 +322,34 @@ const readPattern = (() => {
       .replace(/(\d)\s*([¼½¾])/g, (a, d, f) => d + FRACTIONS[f])
       .replace(/(^|[\s(,])[-—–](?=[\s),(]|$)/g, '$1–')
       .replace(/\b(sts?|beg|rem|inc|dec|alt|foll|cont|rep|patt|approx)\.(?!\.)/g, '$1');
-    c = resolveSizes(c, st);
+    c = resolveSizes(c, st)
+      // Both units given: keep the metric one.
+      .replace(/(?:\d+(?:\.\d+)?|–) ?(?:inches|inch|ins|in|")\.? ?\/ ?(?=(?:\d+(?:\.\d+)?|–) ?cm)/g, '')
+      .replace(/ ?\(see [^)]*\)/g, '').replace(/\*{3,}$/, m => (/ to \*+$/.test(c) ? m : ''));
+    if (/\bfrom (?:the )?(?:beg(?:inning)?|start) of (?:the )?(?:underarm|armhole)/.test(c)) c = c.replace(/\b(?:work|piece) measures\b/, 'armhole measures');
+    c = c.replace(/ ?\(if (?:necessary|needed|required)\)/g, '').replace(/,? ?\bworking (?:the )?(?:increased|new) (?:sts|stitches) .*$/, '');
+    // Counting back from the Back's height only makes sense inside the armhole.
+    if (/\brows shorter than\b/.test(c)) c = c.replace(/\b(?:work|piece) measures\b/, 'armhole measures');
+    const excluding = /\bexcluding (?:the )?rib/.test(c);
+    c = c.replace(/,? ?\bexcluding (?:the )?rib(?:bing)?/g, '')
+      .replace(/,? ?\bor (?:(?:preferred|desired) length|same length as|\d+ (?:\(.*?\) )?rows shorter than)[^,.]*/g, '')
+      .replace(/,? ?\bmeasured over .*?(?=,|\.?$)/g, '')
+      .replace(/\bfrom (?:the )?(?:beg(?:inning)?|start) of (?:the )?(?:underarm|armholes?)(?: shaping)?/g, '')
+      .replace(/,? ?\bleaving (?:a )?.*$/, '')
+      .replace(/\b(measures|rows):/, '$1').replace(/\bmeasures approx\b\.?/, 'measures').replace(/\btime\(s\)/g, 'times').replace(/\bst\(s\)/g, 'sts');
     let stated = null;
-    c = c.replace(/\s*(?:\(\s*|[–,] ?)(\d+) sts?(?: (?:rem|remain|remaining|left))?\.?(?:\s*\)|(?=\.?$))/, (a, n) => { stated = Number(n); return ''; });
-    const only = c.match(/^(?:you (?:now |should )?have |there (?:are|should be) )?(\d+) sts?(?: (?:rem|remain|remaining|left))?\.?$/);
+    c = c.replace(/\s*(?:\(\s*|[–,] ?)(\d+) sts?(?: (?:rem|remain|remaining|left|total|now on (?:the )?needle))?\.?(?:\s*\)|(?=\.?$))/, (a, n) => { stated = Number(n); return ''; });
+    const only = c.match(/^(?:you (?:now |should )?have |there (?:are|should be) )?(\d+) sts?(?: (?:rem|remain|remaining|left|total|now on (?:the )?needle))?\.?$/);
     if (only) { stated = Number(only[1]); c = ''; }
     c = c.replace(/\((?:rs|ws)\)/g, '')
       .replace(/,? ?\bending (?:with|on|after) (?:a |an )?(?:ws|rs|wrong side|right side)(?: row)?/g, '')
       .replace(/,? ?\bfrom (?:the )?(?:beg|beginning|cast[- ]on(?: edge)?|start|hem|lower edge)\b/g, '')
-      .replace(/,? ?\b(?:with|using) (?:the )?(?:smaller|larger|main) needles,?/g, '')
+      .replace(/,? ?\b(?:with|using|on) (?:the )?(?:smaller|larger|main) needles,?/g, '')
       .replace(/ \b(?:loosely|neatly)\b/g, '')
       .replace(/^(?:(?:next row|next|now|and|then)\b[,:]? ?)+/, '')
       .replace(/(?<!\.)[.!,]$/, '')
       .replace(/\s+/g, ' ').trim();
-    return { c, stated };
+    return { c, stated, excluding };
   }
 
   // A clause cut out of a longer sentence, made to read on its own.
@@ -270,6 +358,7 @@ const readPattern = (() => {
   // ---------- the document: sections, then clauses with their line numbers ----------
   const NAMES = 'back and front|left front|right front|back|front|sleeves?|body|yoke|neck ?band|neck edging|collar|button ?band|buttonhole band|finishing|making up|to make up|assembly|materials|abbreviations';
   const HEADING = new RegExp(`^(?:the )?(${NAMES})(?: piece)?(?: ?\\([^)]*\\))?(?: ?:?$| ?: ?(.+)$)`, 'i');
+  const ROWLINE = /^(?:(?:next(?: short)?|dec|inc|increase|decrease|sleeve inc|set-?up) row|row \d+)\b[^:]*?(?::|[\[(](?:rs|ws)[\])])/i;
   const PAGE = /^(?:page )?\d+(?: ?(?:of|\/) ?\d+)?$/i;
 
   function footers(texts) {
@@ -292,20 +381,28 @@ const readPattern = (() => {
     : /^back$/i.test(head) ? ['Back'] : /^front$/i.test(head) ? ['Front'] : /^sleeve/i.test(head) ? ['Sleeve'] : []);
 
   function sections(source) {
-    const texts = source.map(s => s.trim().replace(/\s+/g, ' '));
+    const texts = source.map(s => s.trim().replace(/\s+/g, ' ').replace(/\b(approx)\./gi, '$1'));
     const drop = footers(texts);
     const list = [{ head: '', parts: [] }];
     let blank = false;
     texts.forEach((t, i) => {
       if (drop.has(i)) return;
       if (!t) { blank = true; return; }
-      const h = /^[A-Z]/.test(t) && t.match(HEADING);
+      let h = /^[A-Z]/.test(t) && t.match(HEADING);
+      // "Body" under a piece's heading is that piece's middle part, not a new section.
+      if (h && /^body$/i.test(h[1]) && pieceNames(list[list.length - 1].head).length) {
+        if (h[2]) list[list.length - 1].parts.push({ n: i + 1, t: h[2], hard: true });
+        return;
+      }
       if (h) {
         list.push({ head: h[1].toLowerCase(), parts: [], at: i + 1 });
         if (h[2]) list[list.length - 1].parts.push({ n: i + 1, t: h[2], hard: true });
       } else {
-        const alone = /^shape [a-z -]+:?$/i.test(t);
-        list[list.length - 1].parts.push({ n: i + 1, t, hard: alone || (blank && /^[A-Z]/.test(t)), alone });
+        if (ROWLINE.test(t)) list[list.length - 1].parts.push({ n: i + 1, t, row: true });
+        else {
+          const alone = /^(?:shape [a-z -]+|[a-z -]+(?:shaping|sleeves|caps?)|armhole|optional .*|no .* darts|all (?:sizes|options)):?$/i.test(t);
+          list[list.length - 1].parts.push({ n: i + 1, t, hard: alone || (blank && /^[A-Z]/.test(t)), alone });
+        }
       }
       blank = false;
     });
@@ -329,18 +426,34 @@ const readPattern = (() => {
     return { text, lineAt: i => starts.reduce((n, [at, line]) => (at <= i ? line : n), starts[0]?.[1]) };
   }
 
+  // Square brackets are used for sizes too.
+  const round = t => t.replace(/\[/g, '(').replace(/\]/g, ')').replace(/[”“]/g, '"');
+
   const SPLIT = new RegExp([
     '\\u0001',
     '(?<=[.!?…])\\s+(?=[^a-z\\s])', // a sentence ends; "beg. of" doesn't
-    '\\s*[;:]\\s*',
+    '\\s*;\\s*',
+    '(?<!\\blast \\d rows)(?<!\\bmeasures)\\s*:\\s*',
     ',?\\s*\\b[Tt]hen\\b,?\\s+',
-    ',\\s*(?:and\\s+)?(?=(?:bind|cast|dec|decrease|inc|increase|work|continue|cont|change|place|shape)\\b)',
+    ',\\s*(?:and\\s+)?(?=(?:BO|bo|bind|cast|dec|decrease|inc|increase|work|continue|cont|change|place|shape)\\b)',
     '\\s+and\\s+(?=(?:bind off|cast off|dec|inc|work even|work straight|join)\\b)',
     // "3 sts once, 2 sts twice": the verb isn't repeated.
-    '(?:,\\s*(?:and\\s+)?|\\s+and\\s+)(?=\\d+(?:\\s*\\([^)]*\\))?\\s*sts? (?:once|twice|\\d+ times?|every|on |at ))',
+    '(?:,\\s*(?:and\\s+)?|\\s+and\\s+)(?=\\d+(?:\\s*[\\[(][^)\\]]*[\\])])?\\s*(?:sts?|st\\(s\\)) (?:once|twice|\\d+ times?|every|on |at ))',
   ].join('|'), 'g');
 
   function clauses(parts) {
+    const out = [];
+    let run = [];
+    const flush = () => { if (run.length) out.push(...sentences(run)); run = []; };
+    for (const p of parts) {
+      if (p.row) { flush(); out.push({ raw: p.t, line: p.n, row: true }); }
+      else run.push(p);
+    }
+    flush();
+    return out;
+  }
+
+  function sentences(parts) {
     const { text, lineAt } = join(parts);
     const out = [];
     let from = 0;
@@ -357,26 +470,50 @@ const readPattern = (() => {
   function readSizes(header, all) {
     // At the start of a line, so "needle size 4 mm" isn't taken for it.
     const m = header.match(/(?:^|\n)(?:to fit )?sizes?\b\s*:?\s*([^.\n]*)/i);
-    const labels = m ? m[1].split(/[(),]/).map(s => s.trim()).filter(Boolean) : [];
+    const labels = m ? m[1].replace(/\b(?:years?|yrs?|months?)\b/gi, '').split(/[(),]/).map(s => s.trim()).filter(Boolean) : [];
+    // "Women's XS(S, M)": only the last word before the bracket is a size.
+    if (labels.length > 1) labels[0] = labels[0].split(' ').pop();
     if (labels.length > 1 && labels.every(l => l.length <= 10)) return labels;
     const c = all.match(/cast on\s+(\d+)\s*\(([\d\s,–-]+)\)/i);
     return c ? [c[1], ...c[2].split(',')].map(n => `${n.trim()} sts`) : [];
   }
 
   function readGauge(all) {
-    const at = all.search(/\b(gauge|tension)\b/i);
-    const chunk = at < 0 ? all : all.slice(at, at + 160);
-    const sts = chunk.match(/(\d+(?:\.\d+)?)\s*(?:sts?\b|stitches)/i);
-    const rows = chunk.match(/(\d+(?:\.\d+)?)\s*rows\b/i);
-    // Only the two standard squares; any other measure is asked about.
-    const square = /\b10\s*(?:x\s*10\s*)?cm\b|\b4\s*(?:x\s*4\s*)?(?:in\b|inch|")/i.test(chunk);
-    return sts && rows && square ? { sts: Number(sts[1]), rows: Number(rows[1]) } : null;
+    // The word is often mentioned before the figures, so try each place it appears.
+    for (const at of [...all.matchAll(/\b(?:gauge|tension)\b/gi)].map(m => m.index).concat(0)) {
+      const chunk = all.slice(at, at + 160);
+      const sts = chunk.match(/(\d+(?:\.\d+)?)\s*(?:sts?\b|stitches)/i);
+      const rows = chunk.match(/(\d+(?:\.\d+)?)\s*rows\b/i);
+      // The two standard squares, or a single inch; any other measure is asked about.
+      const times = /\b10\s*(?:x\s*10\s*)?cm\b|\b4\s*(?:x\s*4\s*)?(?:in\b|inch|")/i.test(chunk) ? 1
+        : /=\s*1\s*(?:in\b|inch|")/i.test(chunk) ? 4 : 0;
+      if (sts && rows && times) return { sts: Number(sts[1]) * times, rows: Number(rows[1]) * times };
+    }
+    return null;
   }
+
+  // Blocks that aren't for this knitter: other sizes, optional extras, the other sleeve length.
+  // Returns a plain sentence when the clause is one of these headings.
+  function blocks(c, st) {
+    const only = c.match(/^sizes? (.*?) ?\((.*)\) only$/);
+    if (only) {
+      const values = [only[1].split(' ').pop(), ...only[2].split(',').map(v => v.trim())];
+      if (values.length !== st.sizeCount) return null;
+      st.notMySize = /^[-–—]$/.test(values[st.size]);
+    } else if (/^all sizes\b/.test(c)) st.notMySize = false;
+    else if (/^(?:optional\b|short sleeves?$)/.test(c)) st.otherOption = true;
+    else if (/^(?:all options\b|no (?:bust )?darts\b|long sleeves?$|sleeve caps?$)/.test(c)) st.otherOption = st.notMySize = false;
+    else return null;
+    return st.notMySize || st.otherOption ? 'The next part is not used.' : 'The next part is for you.';
+  }
+
+  // Which side of a split neck a heading names; once the second side starts, the rest mirrors it.
+  const SIDE = /^(?:work |shape )?(left|right) (?:front )?(?:neck|neckline|shoulder|side)\b/;
 
   // ---------- one piece ----------
   function readPiece(name, parts, st) {
     const questions = [];
-    Object.assign(st, { steps: [], count: null, edge: null });
+    Object.assign(st, { named: {}, steps: [], count: null, edge: null, notMySize: false, otherOption: false, side: null, mirrored: false, rowLog: [] });
     const ask = (line, kind, text, suggest = null) => {
       const q = { id: `${name}-${line}-${questions.length}`, piece: name, line, ask: text, suggest, kind };
       questions.push(q);
@@ -401,26 +538,65 @@ const readPattern = (() => {
       track(step);
     };
 
-    for (const { raw, line } of clauses(parts)) {
-      const { c, stated } = tidy(raw, st);
+    for (const { raw, line, row } of clauses(parts)) {
+      const text = round(raw);
+      const { c, stated, excluding } = tidy(text, st);
+      // "Note: …" and the second side of a neck change nothing.
+      if (st.mirrored || /^note\b/i.test(raw)) continue;
+      const lower = text.toLowerCase().replace(/\s+/g, ' ').replace(/(^|[\s(,])[-—](?=[\s),(]|$)/g, '$1–').replace(/[:.]$/, '').trim();
+      const heading = blocks(lower, st);
+      if (heading) { st.say(line, heading); continue; }
+      if (st.notMySize || st.otherOption) { st.say(line, 'Not used.'); continue; }
+      const side = lower.match(SIDE)?.[1];
+      if (side && st.steps.some(s => s.op === 'neck')) {
+        if (st.side && side !== st.side) {
+          st.mirrored = true;
+          st.assume(name, line, 'The other side of the neck is worked as a mirror image of the first.');
+        }
+        st.side = side;
+        st.say(line, st.mirrored ? 'Do the other side of the neck the same way, mirrored.' : `This part shapes the ${side} side of the neck.`);
+        continue;
+      }
       if (!c) {
         if (stated !== null) { check(stated, line); st.say(line, `You should now have ${stated} stitches.`); }
         continue;
       }
       let found = null;
-      for (const rule of [asForBack, ...RULES]) if ((found = rule(c, st))) break;
+      // "Rep last 2 rows until work measures …" is a length like any other.
+      const until = c.replace(/^rep(?:eat)? (?:the )?(?:last \d+ rows|rows \d+ ?[-–] ?\d+) until /, 'work even until ')
+        .replace(/^work measures (\d.*)$/, 'work even until work measures $1');
+      // A named row ("sleeve inc row") can be asked for again by name.
+      const again = until.match(/^work (.+ row) once more$/);
+      if (row) found = rowLine(c, st);
+      else if (again && st.named[again[1]]) found = { steps: [st.named[again[1]]], logRows: true, plain: `Work the ${again[1]} once more.` };
+      else for (const rule of [asForBack, ...RULES]) if ((found = rule(until, st))) break;
       if (!found) {
+        const last = st.steps[st.steps.length - 1];
+        if (last?.op === 'gap') {
+          const q = questions.find(x => x.id === last.questionId);
+          q.ask = q.ask.replace('”. What', '” and what follows it. What');
+          st.say(line, plainLine(raw));
+          continue;
+        }
         const questionId = ask(line, 'line', `I couldn't follow “${raw.replace(/\u0001/g, ' ')}”. What should happen here?`);
         push({ op: 'gap', questionId }, line);
         st.say(line, plainLine(raw));
         continue;
       }
       if (!found.keepEdge) st.edge = null;
+      if (found.restart) { st.steps = []; st.count = null; }
       if (found.copy) for (const s of found.copy) { st.steps.push(s); track(s); }
-      for (const s of found.steps) {
+      for (let s of found.steps) {
         if (s.op === 'bindOffAll') check(found.stated ?? null, line);
+        // "Excluding ribbing": the length is on top of the rib.
+        const rib = excluding && s.op === 'length' && s.from === 'cast-on' && st.steps.find(x => x.op === 'length' && x.note);
+        if (rib) s = { ...s, cm: s.cm + rib.cm };
         push(s, line);
+        if (found.logRows) st.rowLog.push(s);
+        else if (s.op === 'rows') for (let i = 0; i < s.rows; i++) st.rowLog.push({ ...s, rows: 1 });
       }
+      const label = row && raw.toLowerCase().match(/^(.+ row)\b/);
+      if (label && found.steps.length) st.named[label[1]] = found.steps[0];
       check(stated, line);
       if (found.unit) st.units.add(found.unit === 'cm' ? 'cm' : 'in');
       if (found.assume) st.assume(name, line, found.assume);
@@ -463,12 +639,14 @@ const readPattern = (() => {
   function fromWords(source, secs) {
     const all = source.join('\n');
     const title = source.filter(s => s.trim()).slice(0, 2).join(' ');
-    const body = secs.filter(s => !s.head || /^(back|front|body|yoke)/.test(s.head)).map(s => join(s.parts).text).join(' ');
+    // With a Back to read, what the introduction says about other constructions doesn't count.
+    const hasBack = secs.some(s => /^back/.test(s.head));
+    const body = secs.filter(s => (!s.head && !hasBack) || /^(back|front|body|yoke)/.test(s.head)).map(s => join(s.parts).text).join(' ');
     if (secs.some(s => /^(left front|right front|button|buttonhole)/.test(s.head)) || /cardigan/i.test(title) || /button ?(?:hole )?band/i.test(all)) return 'cardigan';
     if (/\braglan\b/i.test(all)) return 'raglan';
     if (/\bin the round\b/i.test(body) || (secs.some(s => s.head === 'body') && /\bcircular\b/i.test(body))) return 'round';
     if (/\bdrop(?:ped)?[- ]shoulder/i.test(all)) return 'drop-shoulder';
-    if (/\btop[- ]down\b/i.test(all)) return 'unknown';
+    if (/\btop[- ]down\b/i.test(hasBack ? body : all)) return 'unknown';
     return null;
   }
 
@@ -480,7 +658,7 @@ const readPattern = (() => {
     const secs = sections(source);
     const all = source.join('\n');
     const header = secs[0].parts.map(p => p.t).join('\n');
-    const labels = readSizes(header, all);
+    const labels = readSizes(round(header), round(all));
     const size = Math.max(0, Math.min(opts.size || 0, labels.length - 1));
     const gauge = readGauge(all);
     const said = {};

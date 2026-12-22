@@ -52,11 +52,22 @@ Step (all numbers already resolved to the chosen size; lengths in cm even if the
   {op:'length', cm, from:'cast-on'|'armhole'|'neck', note?, line}  // work even until piece/armhole measures
   {op:'mark', at:'armhole'|'neck', line}
   {op:'edgeBindOff', sts, rows, line}                 // "bind off 4 sts at beg of next 2 rows"
-  {op:'shape', delta:-1|1, every, times, where:'ends'|'neck', line}  // every: 1 each row, 2 RS rows, N every Nth
+  {op:'shape', delta, every, times, where:'ends'|'neck', line}
+      // delta: stitches added (+) or taken (-) at EACH side, any whole number (-3 = "bind off 3 sts
+      // at each neck edge"). every: 1 each row, 2 RS rows, N every Nth.
+      // Shoulder cuts after a neck split are edgeBindOff with rows = 2 × the times per side.
   {op:'neck', centre, line}                           // bind off centre sts; both sides continue
   {op:'bindOffAll', line}
   {op:'gap', line, questionId}                        // unread; shaper works straight
 ```
+
+Reader rules the steps rely on:
+- A run of unread sentences makes one `gap` and one question.
+- A Front whose last `gap` has no length after it gets the Back's last length (and anything after it), with an assumption saying so.
+- Once the second side of a split neck starts, it isn't read: it mirrors the first (assumption).
+- Blocks for other sizes, optional extras and short sleeves (when long ones follow) are left out.
+- The reader runs `shapePiece` on its own steps, and each shaper problem becomes a `kind:'line'` question. In the browser, load `shape.js` as well as `glossary.js` and `read.js`.
+- A `neck` may follow a `length` from the armhole that ends inside the armhole shaping; the shaper then finishes that shaping during the neck rows.
 
 `shapePiece(steps, gauge) → Shape`:
 
