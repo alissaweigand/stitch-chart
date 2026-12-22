@@ -3,6 +3,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const { startServer, openApp, closeBrowser, THREE_LOCAL } = require('./helpers');
+const { studioPage, openEnd, DESK, PHONE } = require('./studio-helpers');
 
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js';
 let server;
@@ -39,21 +40,68 @@ test('whole sweater assembles in the room', async () => {
   await pg.ctx.close();
 });
 
-// todo until the camera is reframed for the shallower room (studio v2 lane E)
-test('the sweater fills the eye-level view, with the mirror and window in shot', { todo: 'lane E' }, async () => {
-  const pg = await sweater({ viewport: { width: 1100, height: 700 } });
-  await pg.click('#view3dBtn'); await atEnd(pg);
-  const r = await pg.evaluate(() => {
-    const T = studio.THREE, cam = studio.camera, el = studio.renderer.domElement;
-    const box = new T.Box3().setFromObject(studio.assembly.group, true);
-    const a = box.min.clone().project(cam), b = box.max.clone().project(cam);
-    const inShot = p => { const v = new T.Vector3(...p).project(cam); return Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 && v.z < 1; };
-    const m = studio.room.mirror, top = [m.centre[0], m.centre[1] + m.h / 2, m.centre[2]];
-    return {h: Math.abs(b.y - a.y) / 2, w: Math.abs(b.x - a.x) / 2, mirrorTop: inShot(top), window: inShot(studio.room.window.centre), canvasW: el.clientWidth};
+// where the mirror and the floating piece land on screen at the end of the move, in -1..1 units
+const framing = pg => pg.evaluate(() => {
+  const T = studio.THREE, cam = studio.camera;
+  cam.updateMatrixWorld();
+  const corners = o => { const b = new T.Box3().setFromObject(o, true), out = [];
+    for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) out.push(new T.Vector3(x, y, z).project(cam));
+    return out; };
+  const span = v => ({x0: Math.min(...v.map(p => p.x)), x1: Math.max(...v.map(p => p.x)), y0: Math.min(...v.map(p => p.y)), y1: Math.max(...v.map(p => p.y))});
+  const piece = studio.assembly.group, centre = new T.Box3().setFromObject(piece, true).getCenter(new T.Vector3());
+  const r = studio.renderer.domElement.getBoundingClientRect();
+  return {mirror: span(corners(studio.room.group.getObjectByName('mirror'))), frame: span(corners(studio.room.group.getObjectByName('mirrorFrame'))),
+    piece: span(corners(piece)), centre: centre.toArray(), screenX: centre.clone().project(cam).x,
+    handles: studioDebug.handles.filter(h => h.visible).map(h => [h.key, h.x, h.y]), w: r.width, h: r.height};
+});
+const whole = (s, what) => assert.ok(Math.max(-s.x0, s.x1, -s.y0, s.y1) <= 0.98, `${what} is cut off: ${JSON.stringify(s)}`);
+
+for (const [name, viewport] of [['desktop', DESK], ['upright phone', PHONE]]) {
+  test(`${name}: the sweater floats over the table centre with the whole mirror above it`, async () => {
+    const pg = await studioPage({ viewport });
+    await openEnd(pg);
+    const r = await framing(pg);
+    whole(r.mirror, 'the mirror'); whole(r.frame, 'the gold frame');
+    assert.ok(Math.abs(r.centre[0]) < 1 && Math.abs(r.centre[2]) < 6, `piece centre ${r.centre}`);
+    assert.ok(Math.abs(r.screenX) < 0.04, `off centre on screen by ${r.screenX}`);
+    assert.ok(r.piece.y1 < r.frame.y0, `the sweater (top ${r.piece.y1}) covers the mirror (bottom ${r.frame.y0})`);
+    const h = (r.piece.y1 - r.piece.y0) / 2, w = (r.piece.x1 - r.piece.x0) / 2;
+    if (viewport === DESK) assert.ok(h >= 0.33, `the sweater fills ${h} of the height`);
+    else assert.ok(w >= 0.75 && w <= 0.98, `the sweater fills ${w} of the width`);
+    assert.ok(r.handles.length > 0, 'seam handles show');
+    for (const [key, x, y] of r.handles) assert.ok(x >= 0 && x <= r.w && y >= 0 && y <= r.h, `handle ${key} at ${x},${y} is off screen`);
+    assert.deepEqual(pg.errors, []);
+    await pg.ctx.close();
   });
-  assert.ok(r.h >= 0.35, `the sweater fills ${Math.round(r.h * 100)} % of the height`);
-  assert.ok(r.w <= 0.8, `and ${Math.round(r.w * 100)} % of the width`);
-  assert.ok(r.mirrorTop, 'the top of the gold mirror shows behind the piece');
-  assert.ok(r.window, 'the left window shows');
+}
+
+test('turning the phone rebuilds the room', async () => {
+  const pg = await studioPage({ viewport: PHONE });
+  await openEnd(pg);
+  assert.equal(await pg.evaluate(() => studio.room.mirror.w), 48);
+  await pg.setViewportSize({ width: 844, height: 390 });
+  await pg.waitForFunction(() => studio.room.mirror.w === 64, null, { timeout: 10000 });
+  await pg.waitForTimeout(600);
+  const r = await framing(pg);
+  whole(r.mirror, 'the mirror'); whole(r.frame, 'the gold frame');
+  assert.ok(r.piece.y1 < r.frame.y0, 'the sweater stays below the mirror');
+  const s = await pg.evaluate(() => ({canvas: document.querySelectorAll('#studioStage canvas').length,
+    rooms: studio.scene.children.filter(o => o === studio.room.group).length, groups: studio.scene.children.length, t: studio.t}));
+  assert.equal(s.canvas, 1); assert.equal(s.rooms, 1); assert.equal(s.t, 1);
+  // and back upright: the old room is taken out each time, not stacked
+  await pg.setViewportSize(PHONE);
+  await pg.waitForFunction(() => studio.room.mirror.w === 48, null, { timeout: 10000 });
+  assert.equal(await pg.evaluate(() => studio.scene.children.length), s.groups);
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});
+
+test('a hat opens in the room below the mirror', async () => {
+  const pg = await studioPage({ preset: ['Hat', 'Simple beanie'] });
+  await openEnd(pg);
+  const r = await framing(pg);
+  whole(r.frame, 'the gold frame');
+  assert.ok(r.piece.y1 < r.frame.y0, `the hat (top ${r.piece.y1}) covers the mirror (bottom ${r.frame.y0})`);
+  assert.deepEqual(pg.errors, []);
   await pg.ctx.close();
 });

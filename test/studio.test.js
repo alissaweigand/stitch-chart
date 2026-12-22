@@ -38,12 +38,15 @@ test('the move starts from above and ends at eye level', async () => {
   const r = await pg.evaluate(() => {
     const b = cur.board || cur;
     const L = {matW: b.cols * 10 / b.gsts + 2, matD: b.rows * 10 / b.grows + 2, hoverY: 44, radius: 30, tableW: 200, tableD: 120};
-    return {L, a: studioCameraAt(0, L, 1.5), z: studioCameraAt(1, L, 1.5), mid: studioCameraAt(0.2, L, 1.5)};
+    return {L, dist: studioPlan({...L, aspect: 1.5}).camera.dist, a: studioCameraAt(0, L, 1.5), z: studioCameraAt(1, L, 1.5), mid: studioCameraAt(0.2, L, 1.5)};
   });
   assert.deepEqual(r.a.up.map(Math.abs), [0, 0, 1]); assert.equal(r.a.up[2], -1);
   assert.ok(r.a.pos[1] > 3 * r.L.matD, `start height ${r.a.pos[1]} vs matD ${r.L.matD}`);
-  assert.ok(Math.abs(r.z.pos[1] - r.L.hoverY) <= 5, `end height ${r.z.pos[1]}`);
-  assert.ok(r.z.pos[2] > 0, 'ends on the +z side');
+  // the end view is level at eye height, and a lens shift (not a tilt) lifts the mirror into shot
+  assert.equal(r.a.shift, 0);
+  assert.deepEqual(r.z.pos, [0, 80, r.dist]);
+  assert.deepEqual(r.z.target, [0, 80, 0]);
+  assert.ok(r.z.shift > 0, `shift ${r.z.shift}`);
   assert.ok(r.mid.pos[1] < r.a.pos[1] && r.mid.pos[1] > r.z.pos[1], 'steps down in between');
   await pg.ctx.close();
 });
@@ -52,7 +55,8 @@ test('back to mat reverses and returns to the chart', async () => {
   const pg = await sweater();
   await pg.click('#view3dBtn'); await atEnd(pg);
   await pg.click('#studioBack');
-  await tIs(pg, 't => t <= 0.001', 4000);
+  // generous: every frame is slow on software graphics ('slow frames' above is what holds the move to time)
+  await tIs(pg, 't => t <= 0.001');
   await pg.waitForFunction(() => document.getElementById('studio').hidden, null, { timeout: 2000 });
   assert.ok(await pg.isVisible('#cv'));
   assert.equal(await pg.evaluate(() => studio.open), false);
@@ -60,11 +64,26 @@ test('back to mat reverses and returns to the chart', async () => {
   await pg.ctx.close();
 });
 
+// The move follows the clock, not the frame count: a slow device draws fewer steps, not a longer move. Counting
+// frames (each held for 250 ms) says so without depending on how fast this machine is.
+test('slow frames do not drag the move out', async () => {
+  const pg = await sweater();
+  await pg.click('#view3dBtn'); await atEnd(pg);
+  const frames = await pg.evaluate(async () => {
+    let n = 0;
+    studio.frameHooks.push(() => { n++; const s = performance.now(); while (performance.now() - s < 250); });
+    await closeStudio();
+    return n;
+  });
+  assert.ok(frames <= 12, `closing took ${frames} frames of 250 ms or more`);
+  await pg.ctx.close();
+});
+
 test('Escape closes too', async () => {
   const pg = await sweater();
   await pg.click('#view3dBtn'); await atEnd(pg);
   await pg.keyboard.press('Escape');
-  await pg.waitForFunction(() => document.getElementById('studio').hidden, null, { timeout: 4000 });
+  await pg.waitForFunction(() => document.getElementById('studio').hidden, null, { timeout: 15000 });
   await pg.ctx.close();
 });
 

@@ -2,6 +2,9 @@
 // Lane 1 (docs/2026-12-21-studio-3d-plan.md, Task 1): shell, mat on the table, the camera move, controls.
 // World in cm, y up, origin at the centre of the table top. t runs 0..1 over STUDIO_MS, eased.
 const STUDIO_MS = 2500, STUDIO_FADE_MS = 200;
+// The most one frame may advance the move. It stops a hitch (first shader compile, a hidden tab) from skipping it,
+// but is wide enough that a slow device draws fewer steps instead of stretching 2.5 s into many seconds.
+const STUDIO_MAX_STEP = 250;
 const studio = window.studio = {open: false, quality: 'full', THREE: null, renderer: null, scene: null, camera: null,
   layout: null, room: null, lights: null, post: null, assembly: null, handles: null, t: 0, frameHooks: [], requestRender(){ studioKick(); }};
 // the test window every lane fills in
@@ -103,10 +106,13 @@ function studioResize(){
   const stage = $('studioStage'), w = Math.max(1, stage.clientWidth), h = Math.max(1, stage.clientHeight);
   studio.renderer.setSize(w, h); studio.camera.aspect = w / h; studio.camera.updateProjectionMatrix();
   if(studio.post) studio.post.setSize(w, h);
+  // turned between upright and wide: the plan puts the mirror and walls elsewhere, so the room is made again
+  const L = studio.layout;
+  if(studio.room && (w / h < 1) !== (L.aspect < 1)){ L.aspect = w / h; studioDropRoom(); studioMakeRoom(); }
   studioKick();
 }
 
-// build the room, light, mat and pieces for this board (everything is thrown away again on close)
+// build the mat, pieces and room for this board (everything is thrown away again on close)
 function studioBuild(THREE, board){
   const renderer = studio.renderer, quality = studio.quality;
   const matW = board.cols * 10 / board.gsts + 2, matD = board.rows * 10 / board.grows + 2;
@@ -114,10 +120,6 @@ function studioBuild(THREE, board){
   const scene = studio.scene = new THREE.Scene(); scene.background = new THREE.Color('#14100C');
   studio.frameHooks.length = 0;
   const stage = $('studioStage'); layout.aspect = stage.clientWidth / stage.clientHeight;   // the plan differs for an upright screen
-  studio.room = buildRoom(THREE, renderer, layout, quality); scene.add(studio.room.group);
-  studio.lights = buildLighting(THREE, renderer, scene, studio.room, layout, quality); scene.add(studio.lights.group);
-  // TEMPORARY: until lane 3's real lighting lands (its group is empty), a warm hemisphere light so shots aren't black
-  if(!studio.lights.group.children.length){ sx.tempLight = new THREE.HemisphereLight(0xFFD7A8, 0x3A2616, 2.2); sx.tempLight.name = 'temp-warm-light'; scene.add(sx.tempLight); }
   // the mat lies on the table at y = 0.1; its canvas top edge (board row 0) is the far edge, -z
   const cap = quality === 'phone' ? 2048 : 4096, ppc = Math.min(8, cap / Math.max(matW, matD));
   const tex = new THREE.CanvasTexture(drawMatTexture(board, ppc));
@@ -125,17 +127,37 @@ function studioBuild(THREE, board){
   const mat = new THREE.Mesh(new THREE.PlaneGeometry(matW, matD), new THREE.MeshStandardMaterial({map: tex, roughness: 1}));
   mat.rotation.x = -Math.PI / 2; mat.position.y = 0.1; mat.receiveShadow = true; mat.name = 'mat';
   scene.add(mat); sx.mat = mat;
-  studioBuildPieces(board);
-  studio.post = createPost(THREE, renderer, scene, studio.camera, quality);
+  // pieces come first: the mirror hangs above them and the camera frames them, so both need their size
+  studioMakePieces(board);
+  studioMakeRoom();
+  studioMountHandles(board);
   studio.renderer.domElement.style.touchAction = 'none';
   sx.insideOut = false;
   studioSyncBar(board);
   studioResize();
-  studioDebug.room = {name: studio.room.group.name || 'room', table: studio.room.table};
 }
 
-// (re)make the pieces; the assembly decides where they go, we only place the garment's hover height
-function studioBuildPieces(board){
+// room, light and the post pass: all that depends on the screen being upright or wide
+function studioMakeRoom(){
+  const THREE = studio.THREE, renderer = studio.renderer, scene = studio.scene, layout = studio.layout, quality = studio.quality;
+  studio.room = buildRoom(THREE, renderer, layout, quality); scene.add(studio.room.group);
+  studio.lights = buildLighting(THREE, renderer, scene, studio.room, layout, quality); scene.add(studio.lights.group);
+  // TEMPORARY: until lane 3's real lighting lands (its group is empty), a warm hemisphere light so shots aren't black
+  if(!studio.lights.group.children.length){ sx.tempLight = new THREE.HemisphereLight(0xFFD7A8, 0x3A2616, 2.2); sx.tempLight.name = 'temp-warm-light'; scene.add(sx.tempLight); }
+  studio.lights.setTarget([0, layout.hoverY, 0]);
+  studio.post = createPost(THREE, renderer, scene, studio.camera, quality);
+  sx.mirrorAtEnd = false;   // a new mirror has not shown the piece yet
+  studioDebug.room = {name: studio.room.group.name || 'room', table: studio.room.table};
+}
+function studioDropRoom(){
+  [studio.lights, studio.room].forEach(part => { studio.scene.remove(part.group); part.dispose(); });
+  if(sx.tempLight){ studio.scene.remove(sx.tempLight); sx.tempLight = null; }
+  studio.post.dispose();
+  studio.room = studio.lights = studio.post = null;
+}
+
+// (re)make the pieces; the assembly decides where they go, the shared plan how high they float
+function studioMakePieces(board){
   const THREE = studio.THREE, layout = studio.layout, old = studio.assembly;
   const rot = old ? [old.group.rotation.x, old.group.rotation.y] : [0, 0];
   if(studio.handles){ studio.handles.dispose(); studio.handles = null; }
@@ -144,19 +166,26 @@ function studioBuildPieces(board){
   const a = studio.assembly = buildAssembly(THREE, board, layout, {seamRound: board.seamRound || {}, knitType: defaultKnitType(board), insideOut: sx.insideOut, quality: studio.quality});
   studio.scene.add(a.group);
   layout.radius = a.radius;
-  // the joined shape's own size frames the camera (a sweater is wide and short, so its radius alone leaves it small)
+  // the joined shape's own size sets the hover height, mirror and camera
   a.setT(1); const gsz = new THREE.Box3().setFromObject(a.group, true).getSize(new THREE.Vector3());
   layout.garmentW = gsz.x; layout.garmentH = gsz.y;
-  layout.hoverY = Math.max(30, a.radius + 8);
-  a.setHover(layout.hoverY); studio.lights.setTarget([0, layout.hoverY, 0]);
+  layout.hoverY = studioPlan(layout).hoverY;
+  a.setHover(layout.hoverY);
   a.group.rotation.x = rot[0]; a.group.rotation.y = rot[1];
   a.setT(studio.t);
-  studio.handles = mountSeamHandles($('studioHandleLayer'), a, studio.camera, board, () => studioKick());
+  studioDebug.pieces = a.pieces.map(p => ({id: p.id, kind: p.kind}));
+}
+function studioMountHandles(board){
+  studio.handles = mountSeamHandles($('studioHandleLayer'), studio.assembly, studio.camera, board, () => studioKick());
   // handles start hidden and show only once the pieces have joined (t = 1), if the Seam handles toggle is on
   sx.handlesShown = false; studio.handles.setVisible(false); studio.handles.update();
   studio.frameHooks.push(() => studio.handles && studio.handles.update());
-  studioDebug.pieces = a.pieces.map(p => ({id: p.id, kind: p.kind}));
   studioKick();
+}
+function studioBuildPieces(board){
+  studioMakePieces(board);
+  studio.lights.setTarget([0, studio.layout.hoverY, 0]);
+  studioMountHandles(board);
 }
 
 function studioTeardown(){
@@ -176,7 +205,10 @@ function studioApplyCamera(){
   const cam = studioCameraAt(studio.t, L, c.aspect), z = sx.zoom;
   const pos = cam.pos.map((v, i) => cam.target[i] + (v - cam.target[i]) * z);
   c.position.set(...pos); c.up.set(...cam.up); c.lookAt(...cam.target);
-  if(c.fov !== cam.fov){ c.fov = cam.fov; c.updateProjectionMatrix(); }
+  c.fov = cam.fov;
+  // the lens shift moves the view up or down without tilting, so the plan's room above and below eye level is what shows
+  const stage = $('studioStage'), w = Math.max(1, stage.clientWidth), h = Math.max(1, stage.clientHeight);
+  if(cam.shift) c.setViewOffset(w, h, 0, cam.shift * h, w, h); else c.clearViewOffset();   // both update the projection
   studioDebug.camera = {pos, target: cam.target};
 }
 
@@ -209,7 +241,7 @@ function studioDraw(){
 
 function studioFrame(now){
   sx.raf = 0; if(!studio.open || !sx.built) return;
-  const dt = sx.last ? Math.min(100, now - sx.last) : 16; sx.last = now;
+  const dt = sx.last ? Math.min(STUDIO_MAX_STEP, now - sx.last) : 16; sx.last = now;
   sx.want = false;
   if(sx.moving){
     sx.p += sx.dir * dt / STUDIO_MS;
