@@ -36,7 +36,12 @@ function studioWarm(urgent){
 }
 
 // a breath between steps: an idle moment in the background, only a turn of the event loop once 3D is waiting
-const warmPause = () => new Promise(r => !warm.urgent && window.requestIdleCallback ? requestIdleCallback(r, {timeout: 200}) : setTimeout(r, warm.urgent ? 0 : 30));
+const warmBreath = () => new Promise(r => !warm.urgent && window.requestIdleCallback ? requestIdleCallback(r, {timeout: 200}) : setTimeout(r, warm.urgent ? 0 : 30));
+// a step can take long enough to make a stroke or a drag stutter, so nothing is built while a pointer holds one
+async function warmPause(){
+  await warmBreath();
+  while(!warm.urgent && (painting || pieceDrag || selDrag)) await new Promise(r => setTimeout(r, 100));
+}
 
 async function warmBuild(board, n){
   const t0 = performance.now(), sig = studioSig(), blocks = [];

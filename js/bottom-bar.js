@@ -7,7 +7,7 @@ const closeColours = () => $('palette').classList.remove('open');
 document.addEventListener('pointerdown', ev => {
   if(!$('palette').classList.contains('open') || ev.target.closest('#palette,dialog')) return;
   closeColours();
-  if(ev.target.closest('#stage')){ ev.preventDefault(); ev.stopPropagation(); }
+  if(ev.target.closest('#stage')) swallowPress(ev);
 }, true);
 document.addEventListener('keydown', ev => {
   if(ev.key !== 'Escape' || !$('palette').classList.contains('open') || document.querySelector('dialog[open]')) return;

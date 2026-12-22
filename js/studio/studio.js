@@ -96,7 +96,8 @@ function closeStudio(){
   sx.dir = -1; sx.vel = sx.velX = 0;
   if(sx.lost){ studioGone(); return done; }
   sx.start = studioStartPose();   // measured again: the window may have changed since
-  studio.assembly.setFlat(studioFlatPiece);   // and drawn again: the pieces may have been remade
+  // and drawn again: the pieces may have been remade. Not if sync has deleted the project: there is no chart to draw.
+  if(cur) studio.assembly.setFlat(studioFlatPiece);
   const g = studio.assembly.group, turn = a => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));   // the short way back
   sx.from = {p: sx.p || 1, zoom: sx.zoom, x: g.rotation.x, y: turn(g.rotation.y)};
   if(studioReduced() || sx.p <= 0) studioFadeOut(); else studioMove();
@@ -157,19 +158,6 @@ function studioDiscardRenderer(){
   r.domElement.remove(); r.dispose(); r.forceContextLoss();
 }
 
-function studioResize(){
-  const stage = $('studioStage'), w = Math.max(1, stage.clientWidth), h = Math.max(1, stage.clientHeight);
-  studio.renderer.setSize(w, h); studio.camera.aspect = w / h; studio.camera.updateProjectionMatrix();
-  if(studio.post) studio.post.setSize(w, h);
-  // turned between upright and wide: the plan puts the mirror and walls elsewhere, so the room is made again
-  const L = studio.layout;
-  if(studio.room && (w / h < 1) !== (L.aspect < 1)){
-    L.aspect = w / h; sx.hand.dispose(); studioDropRoom(); studioMakeRoom();
-    sx.hand = studioMakeHandoff(studio.THREE, studio.renderer, studio.scene, studio.room, studio.lights, L, studioBoard());
-  }
-  studioKick();
-}
-
 // The room for this board, as short steps (warm.js runs them with a breath between). What is already there is kept:
 // the room is only made again when something studioPlan reads has changed.
 function studioBuildSteps(THREE, board){
@@ -218,7 +206,7 @@ function studioResize(){
   if(studio.post) studio.post.setSize(w, h);
   // turned between upright and wide: the plan puts the mirror and walls elsewhere, so the room is made again
   const L = studio.layout;
-  if(studio.room && (w / h < 1) !== (L.aspect < 1)){
+  if(studio.room && studioBoard() && (w / h < 1) !== (L.aspect < 1)){
     L.aspect = w / h; sx.hand.dispose(); studioDropRoom(); studioMakeRoom(); warm.planKey = '';
     sx.hand = studioMakeHandoff(studio.THREE, studio.renderer, studio.scene, studio.room, studio.lights, L, studioBoard());
   }
@@ -266,7 +254,11 @@ function studioMakePieces(board){
 }
 function studioMountHandles(board){
   // a roundness change is already in the pieces, so the kept room still matches the board
-  studio.handles = mountSeamHandles($('studioHandleLayer'), studio.assembly, studio.camera, board, () => { warm.sig = studioSig(); studioKick(); });
+  studio.handles = mountSeamHandles($('studioHandleLayer'), studio.assembly, studio.camera, board, () => {
+    // sync may have swapped the project while 3D is open: then this room is of the old one, and the next 3D rebuilds
+    warm.sig = board === studioBoard() ? studioSig() : '';
+    studioKick();
+  });
   // handles start hidden and show only once the pieces have joined (t = 1), if the Seam handles toggle is on
   sx.handlesShown = false; studio.handles.setVisible(false); studio.handles.update();
   studio.frameHooks.push(() => studio.handles && studio.handles.update());

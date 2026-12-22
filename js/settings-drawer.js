@@ -34,7 +34,7 @@ function closeDrawer(){ $('side').classList.remove('open'); }
   // a press on the mat only puts the drawer away, it never paints (knitting: rows are tapped with it open)
   document.addEventListener('pointerdown', ev => {
     if(!isOpen() || knitting() || !ev.target.closest('#stage')) return;
-    closeDrawer(); ev.preventDefault(); ev.stopPropagation();
+    closeDrawer(); swallowPress(ev);
   }, true);
   document.addEventListener('keydown', ev => {
     if(ev.key !== 'Escape' || ev.defaultPrevented || !isOpen() || knitting() || document.querySelector('dialog[open]')) return;

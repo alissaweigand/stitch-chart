@@ -395,3 +395,25 @@ test('on the way into 3D the controls fade out; the 3D button shows when it is b
     await pg.ctx.close();
   }
 });
+
+// a pinch on the mat while a card is open: the first finger puts the card away, the second must not paint
+for (const [card, openIt] of [['colour card', () => $('palette').classList.add('open')],
+  ['Settings', () => openDrawer()], ['files panel', () => $('library').classList.add('open')]]) {
+  test(`a pinch that starts while the ${card} is open paints nothing`, async () => {
+    const pg = await preset(PHONE, 'Scarf', 'Simple scarf');
+    await pg.evaluate(openIt); await pg.waitForTimeout(250);
+    const r = await pg.evaluate(() => {
+      const cells = () => cur.cells.join('|'), before = cells();
+      const I = pieceIsland(cur, cur.pieces[0]), w = $('cvWrap').getBoundingClientRect(), m = M();
+      const x = w.left + m.l + (I.q0 + 3.5) * cellW(cur), y = w.top + m.t + (I.r0 + 3.5) * cellH(cur);
+      const ev = (type, id, dx) => $('cv').dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', isPrimary: id === 11, clientX: x + dx, clientY: y, button: 0, bubbles: true }));
+      swatch = 1; renderPalette();
+      ev('pointerdown', 11, 0); ev('pointerdown', 12, 30); ev('pointermove', 12, 60); ev('pointerup', 12, 60); ev('pointerup', 11, 0);
+      const pinched = cells() === before;
+      ev('pointerdown', 11, 0); ev('pointerup', 11, 0);   // once every finger has lifted, a tap paints again
+      return { pinched, tapPaints: cells() !== before };
+    });
+    assert.deepEqual(r, { pinched: true, tapPaints: true });
+    assert.deepEqual(pg.errors, []); await pg.ctx.close();
+  });
+}

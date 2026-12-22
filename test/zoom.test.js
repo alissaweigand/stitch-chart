@@ -2,7 +2,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { startServer, openApp, closeBrowser, closeName } = require('./helpers');
-const { cellPoint } = require('./helpers');
+const { cellPoint, openSettings } = require('./helpers');
 
 let server;
 before(async () => { server = await startServer(); });
@@ -32,7 +32,7 @@ test('ctrl-scroll zooms around the pointer', async () => {
   await ctrlWheel(pg, x, y, -200);
   const z1 = await zoom(pg), s1 = await stitchAt(pg, x, y);
   assert.ok(z1 > z0, `zoom ${z0} -> ${z1}`);
-  assert.equal(+(await pg.inputValue('#zoom')), Math.round(z1));
+  assert.ok(Math.abs(+(await pg.inputValue('#zoom')) - z1) <= 0.5);
   assert.equal(+(await pg.inputValue('#cellWpx')), z1);
   assert.ok(Math.abs(s1.q - s0.q) <= 1 && Math.abs(s1.r - s0.r) <= 1, `moved from ${JSON.stringify(s0)} to ${JSON.stringify(s1)}`);
   assert.deepEqual(pg.errors, []); await pg.ctx.close();
@@ -48,6 +48,8 @@ test('plain scroll does not zoom', async () => {
 
 test('zoom stays between 2 and 80', async () => {
   const pg = await scarf();
+  await pg.evaluate(() => openPattern(newPattern(null)));   // a board that fits above 2: the long scarf itself opens lower
+  await pg.waitForTimeout(200);
   // near the chart's top-left corner, which stays under the pointer even when the chart shrinks to 2 px stitches
   const { x, y } = await pg.evaluate(() => { const r = document.getElementById('stage').getBoundingClientRect(); return { x: r.left + 40, y: r.top + 30 }; });
   for (let i = 0; i < 40; i++) await ctrlWheel(pg, x, y, -400);
@@ -143,4 +145,23 @@ test('pinching beside a small chart zooms the chart, not the page', async () => 
   assert.ok(blocked, 'the browser page zoom is held back');
   assert.ok(await zoom(pg) > 2, 'the chart zoomed');
   await pg.ctx.close();
+});
+
+test('a board that opens below 2 can be zoomed back down to it', async () => {
+  const pg = await openApp({ skipHome: false, viewport: { width: 390, height: 844 } });
+  await pg.locator('.tile', { hasText: /^Sweater/ }).first().click();
+  await pg.locator('.card', { hasText: 'Whole sweater' }).click(); await closeName(pg); await pg.waitForTimeout(300);
+  const z0 = await zoom(pg);
+  assert.ok(z0 < 2, 'opens at ' + z0);
+  const { x, y } = await centre(pg);
+  const pinch = f => pg.evaluate(([f, x, y]) => zoomChartAt(f, x, y), [f, x, y]);
+  await pinch(10); await pinch(0.01);
+  assert.equal(await zoom(pg), z0, 'pinch or wheel');
+  await pinch(10); await openSettings(pg, 'size');
+  await pg.evaluate(() => { const s = $('zoom'); s.value = 0; s.dispatchEvent(new Event('input')); });
+  assert.equal(await zoom(pg), z0, 'slider');
+  await pinch(10);
+  await pg.fill('#cellWpx', String(z0)); await pg.press('#cellWpx', 'Tab');
+  assert.equal(await zoom(pg), z0, 'size field');
+  assert.deepEqual(pg.errors, []); await pg.ctx.close();
 });

@@ -26,8 +26,8 @@ function revealBand(){
   if(!I) return;
   const st = $('stage'), sr = st.getBoundingClientRect(), wr = $('cvWrap').getBoundingClientRect(), panel = $('readerPanel').getBoundingClientRect(), m = M();
   const x = wr.left + m.l + (I.q0 + I.q1 + 1) / 2 * cellW(cur), y = wr.top + m.t + (I.r0 + (readerBand.r0 + readerBand.r1 + 1) / 2) * cellH(cur);
-  // On a phone the panel is a sheet over the lower part of the chart.
-  const bottom = innerWidth <= 600 ? Math.min(sr.bottom, panel.top) : sr.bottom;
+  // On a phone the panel is a sheet over the lower part of the chart, with the bottom bar above it.
+  const bottom = innerWidth <= 600 ? Math.min(sr.bottom, panel.top, $('toolbar').firstElementChild.getBoundingClientRect().top) : sr.bottom;
   if(x < sr.left + 40 || x > sr.right - 40) st.scrollLeft += x - (sr.left + sr.right) / 2;
   if(y < sr.top + 30 || y > bottom - 30) st.scrollTop += y - (sr.top + bottom) / 2;
   draw();

@@ -379,3 +379,57 @@ test('the controls are gone during the move and back after it, and the drawer an
   assert.deepEqual(pg.errors, []);
   await pg.ctx.close();
 });
+
+/* ---------- things that happen while 3D is open or on its way ---------- */
+for (const how of ['button', 'Escape']) {
+  test(`the project is deleted elsewhere while 3D is open: ${how} still closes it`, async () => {
+    const pg = await project();
+    await open3d(pg);
+    await pg.evaluate(() => closePattern());   // what sync does when another device deleted it
+    if (how === 'button') await pg.click('#studioBack'); else await pg.keyboard.press('Escape');
+    await pg.waitForFunction(() => !studio.open, null, { timeout: 8000 });
+    assert.equal(await pg.isVisible('#studio'), false);
+    assert.deepEqual(pg.errors, []);
+    await pg.ctx.close();
+  });
+}
+
+test('Knit pressed while 3D is still on its way: 3D does not open over knitting', async () => {
+  const pg = await project('Sweater', 'Whole sweater', { three: slowThree });
+  await pg.evaluate(() => selectPiece(cur.pieces[0].id));
+  await pg.click('#view3dBtn');
+  await pg.click('#knitBtn');
+  await pg.waitForTimeout(6000);
+  assert.equal(await pg.evaluate(() => studio.open), false);
+  assert.equal(await pg.getAttribute('#view3dBtn', 'aria-busy'), null);
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});
+
+test('a seam handle dragged after sync replaced the project does not pass the old room off as current', async () => {
+  const pg = await project();
+  await open3d(pg);
+  await pg.evaluate(() => {
+    const old = cur, rp = JSON.parse(JSON.stringify(old));
+    rp.cells = old.cells.map(c => c === NS ? c : '#00ff00');
+    store.patterns[store.patterns.indexOf(old)] = rp; openPattern(rp);
+  });
+  await pg.locator('.seam-handle:visible .seam-up').first().click();
+  assert.equal(await pg.evaluate(() => studioDebug.warm), false);
+  await pg.ctx.close();
+});
+
+test('the hidden rebuild waits for a held stroke to end', async () => {
+  const pg = await project('Sweater', 'Whole sweater', { warm: true });
+  await warm(pg);
+  const at = await pg.evaluate(() => { const I = pieceIsland(cur, cur.pieces[0]); return [Math.floor((I.q0 + I.q1) / 2), Math.floor((I.r0 + I.r1) / 2)]; });
+  const pt = await cellPoint(pg, at[0], at[1]);
+  await pg.mouse.move(pt.x, pt.y); await pg.mouse.down();
+  await pg.waitForTimeout(5000);
+  assert.equal(await pg.evaluate(() => painting), true);
+  assert.equal(await pg.evaluate(() => studioDebug.warm), false, 'rebuilt under a held stroke');
+  await pg.mouse.up();
+  await warm(pg);
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});

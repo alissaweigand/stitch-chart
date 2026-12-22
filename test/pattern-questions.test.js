@@ -255,3 +255,27 @@ test('carried paint matches rows from the bottom and columns from the centre', (
   const next = { cols: 5, rows: 3, cells: ['', '', '', '', '', '', '', '', '', '', '', '', '', '-', ''] };
   assert.deepEqual(carryPaint(old, next), ['', '', '', '', '', '', '', '#a', '', '', '', '#b', '', '-', '']);
 });
+
+for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['sideways', { width: 844, height: 390 }]]) {
+  test(`${name}: with the questions open the bottom bar is still in reach and some mat shows`, async () => {
+    const pg = await imported(MESSY, { viewport });
+    assert.ok(await pg.isVisible('#readerPanel'));
+    await pg.waitForFunction(() => !document.querySelector('.toast.show'), null, { timeout: 8000 });
+    await pg.waitForTimeout(300);
+    const dir = path.join(ROOT, 'docs/explore/round3/built');
+    await pg.screenshot({ path: path.join(dir, `questions-${name}.png`) });
+    const r = await pg.evaluate(() => {
+      const hit = e => { const b = e.getBoundingClientRect(), at = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return b.width > 0 && e.contains(at); };
+      const bar = [...document.querySelectorAll('#toolbar button')].filter(b => b.offsetParent);
+      const st = $('stage').getBoundingClientRect();
+      let mat = 0;
+      for (let y = st.top + 5; y < st.bottom; y += 10) if (document.elementFromPoint(st.left + 40, y) === $('cv')) mat += 10;
+      return { covered: bar.filter(b => !hit(b)).map(b => b.id || b.getAttribute('aria-label') || b.textContent), n: bar.length, mat, close: hit($('readerClose')) };
+    });
+    assert.ok(r.n >= 11, 'bar buttons: ' + r.n);
+    assert.deepEqual(r.covered, []);
+    assert.ok(r.mat >= 80, 'mat showing: ' + r.mat);
+    assert.ok(r.close);
+    await done(pg);
+  });
+}

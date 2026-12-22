@@ -157,7 +157,7 @@ function draw(forExport){
       if(done){ x.strokeStyle = col('--accent-ink'); x.lineWidth = 2; x.beginPath(); x.moveTo(X+s*.22, Y+s*.52); x.lineTo(X+s*.42, Y+s*.74); x.lineTo(X+s*.78, Y+s*.28); x.stroke(); }
     }
   }
-  if(!forExport){ let filled = 0, total = 0; for(const c of p.cells){ if(c!==NS){ total++; if(c) filled++; } } $('stCount').textContent = `${filled} of ${total} stitches filled`; placePieceBox(); }
+  if(!forExport){ syncZoomRange(); let filled = 0, total = 0; for(const c of p.cells){ if(c!==NS){ total++; if(c) filled++; } } $('stCount').textContent = `${filled} of ${total} stitches filled`; placePieceBox(); }
   return c;
 }
 
@@ -181,6 +181,15 @@ function centreBoard(){
   st.scrollLeft = wrap.offsetLeft + m.l + (b.q0 + b.q1 + 1) / 2 * cellW(cur) - room.w / 2;
   st.scrollTop = wrap.offsetTop + m.t + (b.r0 + b.r1 + 1) / 2 * cellH(cur) - room.h / 2;
   draw();
+}
+// How far out she can zoom: 2 px stitches, or less if it takes less to see the whole board (a sweater on a phone).
+const zoomFloor = p => Math.max(.5, Math.min(2, Math.floor(fitZoom(p) * 10) / 10));
+// the slider and the size field stop at the same place; called when the board or the mat's size may have changed
+function syncZoomRange(){
+  const lo = zoomFloor(cur), z = $('zoom');
+  if(+z.min === lo) return;
+  z.min = $('cellWpx').min = lo; z.step = $('cellWpx').step = lo < 2 ? 0.1 : 1;
+  z.value = cur.zoom;
 }
 function fitBoard(){
   if(!cur) return;
@@ -265,7 +274,7 @@ let zExact = 0;
 function zoomChartAt(factor, clientX, clientY){
   if(!cur || !(factor>0)) return;
   if(Math.abs(Math.round(zExact*10)/10 - cur.zoom) > 0.001) zExact = cur.zoom;
-  const next = Math.max(Math.min(2, zExact), Math.min(80, zExact*factor)), rounded = Math.round(next*10)/10;
+  const next = Math.max(Math.min(zoomFloor(cur), zExact), Math.min(80, zExact*factor)), rounded = Math.round(next*10)/10;
   zExact = next;
   if(rounded===cur.zoom) return;                       // at the clamp (or no visible change): nothing moves
   const wrap = $('cvWrap'), stage = $('stage'), m = M(), r0 = wrap.getBoundingClientRect();
@@ -438,7 +447,7 @@ $('layerBtn').onclick = () => { if(!cur || !cur.image){ toast('Add a picture fir
 
 /* ---------- side controls ---------- */
 $('zoom').oninput = () => { cur.zoom = +$('zoom').value; syncControls(); draw(); touch(); };
-$('cellWpx').onchange = () => { cur.zoom = Math.max(2, Math.min(80, +$('cellWpx').value || cur.zoom)); syncControls(); draw(); touch(); };
+$('cellWpx').onchange = () => { cur.zoom = Math.max(zoomFloor(cur), Math.min(80, +$('cellWpx').value || cur.zoom)); syncControls(); draw(); touch(); };
 $('cellHpx').onchange = () => { const h = Math.max(1, +$('cellHpx').value || 1), b = cur.board || cur; b.grows = +(b.gsts * b.zoom / h).toFixed(2); b.preset = 'custom'; syncControls(); draw(); touch(); };
 $('preset').onchange = () => { const v = $('preset').value, b = cur.board || cur; b.preset = v; if(PRESETS[v]){ [b.gsts, b.grows] = PRESETS[v]; $('gsts').value = b.gsts; $('grows').value = b.grows; } updateRatioInfo(); draw(); touch(); };
 const gaugeChange = () => { const b = cur.board || cur; b.gsts = Math.max(1, +$('gsts').value||1); b.grows = Math.max(1, +$('grows').value||1); b.preset = 'custom'; $('preset').value = 'custom'; updateRatioInfo(); draw(); touch(); };

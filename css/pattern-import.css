@@ -65,10 +65,17 @@ h3.reader-h{margin:var(--space-4) 4px var(--space-2);font-size:14px;font-weight:
 .reader-banner{margin:0;padding:10px var(--space-4);background:#F8E7BF;border-bottom:1px solid #C98A1B;font-weight:600;font-size:13px}
 @media (max-width:900px){
   .app.reading{grid-template-columns:1fr}
-  .reader{position:fixed;right:0;bottom:0;top:calc(var(--top-h) + env(safe-area-inset-top,0px));width:min(340px,90vw);z-index:9;box-shadow:var(--shadow-2)}
+  .app.reading{--reader-w:min(340px,90vw)}
+  .reader{position:fixed;right:0;bottom:0;top:calc(var(--top-h) + env(safe-area-inset-top,0px));width:var(--reader-w);z-index:9;box-shadow:var(--shadow-2)}
+  /* the tools stay in reach: the bar ends where the panel begins, on as many lines as that takes */
+  .app.reading #toolbar{right:calc(var(--reader-w) + var(--space-1))}
+  .app.reading .bottombar{flex-wrap:wrap;row-gap:4px}
+  .app.reading .drawertab{display:none}   /* it would sit under the panel; closing the questions brings it back */
 }
 @media (max-width:600px){
-  .reader{left:0;top:auto;width:auto;height:52%;border-left:0;border-top:1px solid var(--line);border-radius:var(--radius-lg) var(--radius-lg) 0 0}
+  .app.reading{--sheet-h:52vh;--sheet-h:52dvh}
+  .app.reading #toolbar{right:calc(var(--edge) - 4px);bottom:calc(var(--sheet-h) + var(--space-1))}
+  .reader{left:0;top:auto;width:auto;height:var(--sheet-h);border-left:0;border-top:1px solid var(--line);border-radius:var(--radius-lg) var(--radius-lg) 0 0}
   .app.reading .stage .cvwrap{margin-bottom:60vh}   /* so any row can be scrolled clear of the sheet */
   .reader-head{padding-top:var(--space-1)}
   .reader-foot{padding:var(--space-2) var(--space-3)}

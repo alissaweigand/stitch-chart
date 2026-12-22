@@ -20,7 +20,7 @@
   document.addEventListener('pointerdown', ev => {
     if(!isOpen() || ev.target.closest('#library,#filesTab,#libToggle,dialog')) return;
     close();
-    if(ev.target.closest('#stage')){ ev.preventDefault(); ev.stopPropagation(); }
+    if(ev.target.closest('#stage')) swallowPress(ev);
   }, true);
   document.addEventListener('keydown', ev => {
     if(ev.key !== 'Escape' || !isOpen() || document.querySelector('dialog[open]')) return;

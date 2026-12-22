@@ -45,6 +45,7 @@ function knitPiece(rec){
   const b = cur && (cur.board || cur); if(!b || !rec) return;
   const v = pieceView(b, rec); if(!v) return;
   if(sel) commitSel();
+  studioCancelOpen();   // a 3D view still on its way must not open over knitting
   cur = v; b.lastKnit = rec.id;
   if(rec.knit && rec.knit.opts) startKnit(rec.knit.opts); else openKnitDialog();
 }

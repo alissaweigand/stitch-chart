@@ -103,7 +103,7 @@ function closePattern(){
 }
 function syncControls(){
   const p = cur;
-  syncPieceFields(); $('zoom').value = p.zoom; $('cellWpx').value = p.zoom; $('cellHpx').value = +cellH(p).toFixed(1);
+  syncPieceFields(); syncZoomRange(); $('zoom').value = p.zoom; $('cellWpx').value = p.zoom; $('cellHpx').value = +cellH(p).toFixed(1);
   $('preset').value = p.preset; $('gsts').value = p.gsts; $('grows').value = p.grows; updateRatioInfo();
   $('major').value = p.major; $('numbers').checked = p.numbers;
   const has = !!p.image; $('imgHas').hidden = !has; renderImgList();

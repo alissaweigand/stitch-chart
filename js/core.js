@@ -65,6 +65,21 @@ function save(noSync){
 }
 const touchHooks = [];   // other parts (the 3D view) follow edits through these
 const patternHooks = [];   // called with the pattern when one opens, or null when it closes
+// A press that only puts a card or panel away must do nothing else, and neither may a finger that joins it (the
+// second half of a pinch would be read as a lone touch and paint). So every touch is ignored until all have lifted.
+const fingers = new Set(); let fingersMuted = false;
+function swallowPress(ev){ ev.preventDefault(); ev.stopPropagation(); if(ev.pointerType === 'touch') fingersMuted = true; }
+if(typeof document !== 'undefined'){
+  // added first, at the capture phase, so it sees every touch before anything on the page does
+  document.addEventListener('pointerdown', ev => {
+    if(ev.pointerType !== 'touch') return;
+    if(ev.isPrimary){ fingers.clear(); fingersMuted = false; }   // a first finger: nothing else is down
+    fingers.add(ev.pointerId);
+    if(fingersMuted){ ev.preventDefault(); ev.stopImmediatePropagation(); }
+  }, true);
+  const lift = ev => { if(fingers.delete(ev.pointerId) && !fingers.size) fingersMuted = false; };
+  document.addEventListener('pointerup', lift, true); document.addEventListener('pointercancel', lift, true);
+}
 function touch(){ if(cur && !cur.board) refreshPieces(cur); if(cur) cur.updated = Date.now(); save(); touchHooks.forEach(f => f()); }
 function serialized(forBackup){ const out = Object.assign({}, store, {patterns: store.patterns.map(p => { const o = Object.assign({}, p); o.packed = packCells(p.cells); delete o.cells; return o; })}); if(forBackup) delete out.sync; return out; }
 
