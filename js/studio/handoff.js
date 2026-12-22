@@ -23,7 +23,7 @@ function studioStartPose(){
 // The mat on the table and the oak round it. lay(t, start) puts both where they belong at point t of the move:
 // at t = 0 the mat is the box on screen and oak fills the rest; by t = 0.35 the mat is its share of the table and
 // the oak has drawn back to the table's own edge. The mat's corners move, never its scale, so 1 cm stays 1 cm.
-function studioMakeHandoff(THREE, renderer, scene, room, layout, board){
+function studioMakeHandoff(THREE, renderer, scene, room, lights, layout, board){
   const bw = board.cols * 10 / board.gsts, bd = board.rows * 10 / board.grows;
   const quad = (name, order, material) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), material);
@@ -38,7 +38,12 @@ function studioMakeHandoff(THREE, renderer, scene, room, layout, board){
   room.group.getObjectByName('table').children.forEach(o => {
     o.geometry.computeBoundingBox(); if(o.geometry.boundingBox.max.y > high){ high = o.geometry.boundingBox.max.y; top = o.material; }
   });
-  const oak = quad('oak-surround', 100, top);
+  // its own copy, so the grain can run on past the table's edge, mirrored, with no hard line where it repeats
+  const wood = top.clone(); wood.map = top.map.clone(); wood.map.wrapS = wood.map.wrapT = THREE.MirroredRepeatWrapping; wood.map.needsUpdate = true;
+  const oak = quad('oak-surround', 100, wood);
+  // see-through things (shelf shading, the window beam) are drawn last, over the oak: they come up as the room does
+  const thin = new Set();
+  for(const g of [room.group, lights.group]) g.traverse(o => { if(o.material && o.material.transparent) thin.add(o.material); });
 
   // rect = [x0, z0, x1, z1] in cm; uv(x, z) says which part of the texture lies at a point
   function set(mesh, rect, y, uv){
@@ -67,10 +72,12 @@ function studioMakeHandoff(THREE, renderer, scene, room, layout, board){
     // while the oak is out it is painted over the whole room (desk, shelves), with the mat on top of it
     oak.visible = !!start && u < 1;
     mat.material.depthTest = !oak.visible;
+    thin.forEach(m => { if(m.userData.opacity === undefined) m.userData.opacity = m.opacity; m.opacity = m.userData.opacity * (start ? u : 1); });
   }
   function dispose(){
     scene.remove(mat, oak);
-    mat.material.map.dispose(); mat.material.dispose(); mat.geometry.dispose(); oak.geometry.dispose();   // the wood is the room's
+    mat.material.map.dispose(); mat.material.dispose(); mat.geometry.dispose();
+    wood.map.dispose(); wood.dispose(); oak.geometry.dispose();
   }
   return {lay, dispose};
 }

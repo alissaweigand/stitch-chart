@@ -117,3 +117,53 @@ test('touch size', async () => {
   }
   await pg.ctx.close();
 });
+
+/* ---------- where the controls sit round the sweater ---------- */
+for (const [w, h] of [[390, 844], [844, 390], [1200, 800]]) {
+  test(`controls stay off the sweater and each other (${w}x${h})`, async () => {
+    const pg = await openApp({ skipHome: false, viewport: { width: w, height: h } });
+    await pg.ctx.route(THREE_URL, r => r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(THREE_LOCAL), headers: { 'Access-Control-Allow-Origin': '*' } }));
+    await pg.locator('.tile', { hasText: /^Sweater/ }).first().click();
+    await pg.locator('.card', { hasText: 'Whole sweater' }).click();
+    if (await pg.isVisible('#nameDlg')) await pg.click('#nameCancel');
+    await pg.waitForTimeout(300);
+    await pg.evaluate(() => { openStudio(); });
+    await pg.waitForFunction(() => window.studioDebug.t >= 0.999, null, { timeout: 30000 });
+    await pg.waitForTimeout(500);
+    const r = await pg.evaluate(() => {
+      // the sweater's box on screen, from every corner of its cloth
+      const V = studio.THREE.Vector3, v = new V(), view = document.getElementById('studioStage').getBoundingClientRect();
+      const sweater = [1e9, 1e9, -1e9, -1e9];
+      studio.assembly.group.updateMatrixWorld(true); studio.camera.updateMatrixWorld(true);
+      studio.assembly.group.traverse(m => {
+        if (!m.isMesh || !m.geometry.index) return;
+        const p = m.geometry.attributes.position;
+        for (const i of m.geometry.index.array) {
+          v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).project(studio.camera);
+          const x = view.left + (v.x + 1) / 2 * view.width, y = view.top + (1 - v.y) / 2 * view.height;
+          sweater[0] = Math.min(sweater[0], x); sweater[1] = Math.min(sweater[1], y); sweater[2] = Math.max(sweater[2], x); sweater[3] = Math.max(sweater[3], y);
+        }
+      });
+      const rect = e => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; };
+      const over = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+      const area = a => (a[2] - a[0]) * (a[3] - a[1]);
+      const shown = s => [...document.querySelectorAll(s)].filter(e => e.checkVisibility({ visibilityProperty: true }));
+      const handles = shown('.seam-handle'), bar = document.getElementById('studioBar');
+      const controls = [...handles, ...shown('#studioBar button'), ...shown('#studioBack')];
+      const buttons = shown('#studio button');
+      const onSweater = [...handles, bar].filter(e => over(rect(e), sweater) > 0.05 * area(rect(e))).map(e => e.dataset.key || e.id);
+      const off = handles.filter(e => { const [a, b, c, d] = rect(e); return a < 0 || b < 0 || c > innerWidth || d > innerHeight; }).map(e => e.dataset.key);
+      const clash = [];
+      controls.forEach((a, i) => controls.slice(i + 1).forEach(b => { if (!a.contains(b) && over(rect(a), rect(b)) > 1) clash.push((a.dataset.key || a.id) + '+' + (b.dataset.key || b.id)); }));
+      return {
+        n: handles.length, onSweater, off, clash,
+        cut: buttons.filter(b => b.scrollWidth > b.clientWidth).map(b => b.id || b.className),
+        small: buttons.filter(b => { const x = b.getBoundingClientRect(); return x.width < 43.5 || x.height < 43.5; }).map(b => b.id || b.className),
+        glass: [bar, ...shown('#studioBar button'), document.getElementById('studioBack')].filter(e => !/blur/.test(getComputedStyle(e).backdropFilter)).map(e => e.id),
+      };
+    });
+    assert.ok(r.n >= 4, 'handles showing: ' + r.n);
+    assert.deepEqual([r.onSweater, r.off, r.clash, r.cut, r.small, r.glass], [[], [], [], [], [], []]);
+    await pg.ctx.close();
+  });
+}

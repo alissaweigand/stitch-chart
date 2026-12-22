@@ -104,7 +104,7 @@ test('nothing but oak and mat shows round the edges at the start', async () => {
       const M = new studio.THREE.MeshBasicMaterial({ color: 0xff00ff, toneMapped: false, side: studio.THREE.DoubleSide }), was = [];
       studio.scene.background = new studio.THREE.Color(0xff00ff);
       const apron = studio.scene.getObjectByName('oak-surround');
-      studio.room.group.traverse(o => { if (o.isMesh && o.material !== apron.material) { was.push([o, o.material]); o.material = M; } });
+      studio.room.group.traverse(o => { if (o.isMesh && o !== apron && o !== studio.scene.getObjectByName('mat')) { was.push([o, o.material]); o.material = M; } });
       studioDebug.seek(0);
       const src = studioDebug.canvas, c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
       const g = c.getContext('2d'); g.drawImage(src, 0, 0);
@@ -267,5 +267,20 @@ test('reduced motion: a fade and no move', async () => {
   await atEnd(pg);
   await pg.click('#studioBack'); await shut(pg);
   assert.equal(await pg.evaluate(() => __mid), 0);
+  await pg.ctx.close();
+});
+
+test('no shading, beam or dust of the room lies over the oak at the start', async () => {
+  const pg = await project();
+  await open3d(pg);
+  const seen = p => pg.evaluate(p => {
+    studioDebug.seek(p);
+    const out = [];
+    for (const g of [studio.room.group, studio.lights.group]) g.traverse(o => { if (o.visible && o.material && o.material.transparent) out.push(o.material.opacity); });
+    return out;
+  }, p);
+  const start = await seen(0), end = await seen(1);
+  assert.ok(end.length > 0 && end.every(v => v > 0), 'at the end: ' + end);
+  assert.ok(start.every(v => v === 0), 'at the start: ' + start);
   await pg.ctx.close();
 });

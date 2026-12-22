@@ -44,7 +44,7 @@ Scripts, in load order (classic scripts sharing globals)
   - `js/studio/garment-shape.js` — `seamParts` (seam keys A–D, E/F-body, E/F-sleeve), `crossSection` (lens to ellipse), the invisible form a sweater is worn on (`gsForm`), sleeve line and tube (`gsArmLine`, `gsTube`).
   - `js/studio/garment-trim.js` — `buildGarmentTrim`: rib bands at neck, hem and cuffs, shown once joined.
   - `js/studio/assembly.js` — `buildAssembly`: piece meshes that lift off the mat and join into a soft A-pose; `setT`, `setRound`, `armLine`. At most 120 × 160 vertices a piece, 90 × 120 on phones (the texture keeps every stitch).
-  - `js/studio/seam-handles.js` — `mountSeamHandles`: up/down roundness handles, saved in `board.seamRound`.
+  - `js/studio/seam-handles.js` — `mountSeamHandles`: up/down roundness handles, saved in `board.seamRound`; each stands clear of the sweater and the other controls with a line to its seam.
 - `css/studio.css`, `css/studio-handles.css` — studio and seam-handle styles.
 - `js/pattern/` — Import a written pattern (sweaters with set-in sleeves); design and plan `docs/2026-12-21-pattern-import-*.md`. Read on the device; the text is never sent.
   - `js/pattern/read.js` — `readPattern(text, {size})`: sizes, gauge, steps per piece, questions, assumptions, plain-English lines, or a `refusal` for other sweater kinds. Needs `shape.js` loaded: what the shaper can't carry out becomes a question.

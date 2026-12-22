@@ -162,7 +162,7 @@ function studioResize(){
   const L = studio.layout;
   if(studio.room && (w / h < 1) !== (L.aspect < 1)){
     L.aspect = w / h; sx.hand.dispose(); studioDropRoom(); studioMakeRoom();
-    sx.hand = studioMakeHandoff(studio.THREE, studio.renderer, studio.scene, studio.room, L, studioBoard());
+    sx.hand = studioMakeHandoff(studio.THREE, studio.renderer, studio.scene, studio.room, studio.lights, L, studioBoard());
   }
   studioKick();
 }
@@ -196,7 +196,7 @@ function studioBuildSteps(THREE, board){
     },
     () => {
       if(sx.hand) sx.hand.dispose();
-      sx.hand = studioMakeHandoff(THREE, studio.renderer, studio.scene, studio.room, studio.layout, board);
+      sx.hand = studioMakeHandoff(THREE, studio.renderer, studio.scene, studio.room, studio.lights, studio.layout, board);
       studioMountHandles(board);
     },
   ];
@@ -217,7 +217,7 @@ function studioResize(){
   const L = studio.layout;
   if(studio.room && (w / h < 1) !== (L.aspect < 1)){
     L.aspect = w / h; sx.hand.dispose(); studioDropRoom(); studioMakeRoom(); warm.planKey = '';
-    sx.hand = studioMakeHandoff(studio.THREE, studio.renderer, studio.scene, studio.room, L, studioBoard());
+    sx.hand = studioMakeHandoff(studio.THREE, studio.renderer, studio.scene, studio.room, studio.lights, L, studioBoard());
   }
   studioKick();
 }
@@ -305,11 +305,6 @@ function studioRenderNow(){
   studio.t = studioDebug.t = studioEase(Math.min(1, Math.max(0, sx.p)));
   studioApplyCamera();
   if(sx.hand) sx.hand.lay(studio.t, sx.start);
-  const beam = studio.lights && studio.lights.group.getObjectByName('windowBeam');
-  if(beam){   // no light beam lies across the mat until the room has opened up round it
-    if(beam.userData.opacity === undefined) beam.userData.opacity = beam.material.opacity;
-    beam.material.opacity = beam.userData.opacity * Math.min(1, studio.t / STUDIO_STEP);
-  }
   if(studio.assembly) studio.assembly.setT(studio.t);
   $('studioBar').hidden = studio.t < 0.99 || !studioDebug.ready;
   const hWant = studio.t >= 0.999 && $('studioHandles').getAttribute('aria-pressed') === 'true';
