@@ -49,7 +49,7 @@ test('mirror sits behind the table and faces us', async () => {
     const m = T.room.group.getObjectByName('mirror'), n = new T.THREE.Vector3(0, 0, 1).transformDirection(m.matrixWorld);
     return {z: T.room.mirror.centre[2], nz: n.z};
   });
-  assert.ok(r.z < -250); assert.ok(r.nz > 0.9);
+  assert.ok(r.z < -140); assert.ok(r.nz > 0.9);
   await pg.ctx.close();
 });
 
@@ -62,7 +62,7 @@ test('window is on the left wall', async () => {
 test('window shows at eye level', async () => {
   const pg = await app(); await setup(pg);
   const [x, y] = await pg.evaluate(() => {
-    const cam = new T.THREE.PerspectiveCamera(40, 1100 / 700, 1, 2000); cam.position.set(0, 68, 190); cam.lookAt(0, 68, 0); cam.updateMatrixWorld(true);   // framing B for the Whole sweater
+    const cam = new T.THREE.PerspectiveCamera(40, 1100 / 700, 1, 2000); cam.position.set(0, 68, 290); cam.lookAt(0, 68, 0); cam.updateMatrixWorld(true);   // eye level, stepped back far enough for the nearer back wall
     const v = new T.THREE.Vector3(...T.room.window.centre).project(cam);
     return [(v.x + 1) / 2 * 1100, (1 - v.y) / 2 * 700];
   });

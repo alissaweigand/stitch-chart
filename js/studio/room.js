@@ -108,30 +108,12 @@ function windowPane(THREE, w, h, wood, quality){
   return gr;
 }
 
-// ornate oval gold frame: a flat rim, an inner ring, beads round the edge, a scroll crest on top
-function goldFrame(THREE, w, h, mat){
-  const gr = new THREE.Group(), rx = w / 2 + 3, ry = h / 2 + 3;
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(1, 0.12, 12, 64), mat); rim.scale.set(rx, ry, 9); gr.add(rim);
-  const inner = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 8, 64), mat); inner.scale.set(w / 2 + 0.2, h / 2 + 0.2, 7); inner.position.z = 0.5; gr.add(inner);
-  const n = 40, beads = new THREE.InstancedMesh(new THREE.SphereGeometry(1.25, 8, 6), mat, n), m4 = new THREE.Matrix4();
-  for(let i = 0; i < n; i++){ const a = i / n * Math.PI * 2; m4.makeTranslation(Math.cos(a) * (rx + 2.6), Math.sin(a) * (ry + 2.6), 0.6); beads.setMatrixAt(i, m4); }
-  gr.add(beads);
-  for(const s of [-1, 1]){                                                  // two curled scrolls and a finial
-    const sc = new THREE.Mesh(new THREE.TorusGeometry(1, 0.16, 8, 24, Math.PI * 1.5), mat); sc.scale.set(5, 5, 4);
-    sc.position.set(s * 6, ry + 7, 0.5); sc.rotation.z = s > 0 ? Math.PI * 0.25 : Math.PI * 0.75; gr.add(sc);   // curl outwards
-  }
-  const fin = new THREE.Mesh(new THREE.SphereGeometry(3, 12, 10), mat); fin.position.set(0, ry + 8, 0.5); gr.add(fin);
-  gr.userData.beads = beads;
-  return gr;
-}
-
 function buildRoom(THREE, renderer, layout, quality){
   const phone = quality === 'phone', shadows = !phone;
   const width = Math.max(400, layout.tableW + 120),   // narrow enough that the left window shows at eye level
   xMin = -width / 2, xMax = width / 2;
-  // 300 deep and about 400 wide: close enough that the mirror reads behind the piece, narrow enough that the left window shows at framing B
-  const zBack = -Math.max(300, layout.tableD / 2 + 220),   // close enough that the mirror reads behind the piece
-  zFront = layout.tableD / 2 + 300;
+  // depth and the mirror's place come from the shared plan, so room, mirror and camera agree
+  const plan = studioPlan(layout), {zBack, zFront} = plan;
   const length = zFront - zBack, wallH = ROOM_CEIL_Y - ROOM_FLOOR_Y, wallMidY = (ROOM_CEIL_Y + ROOM_FLOOR_Y) / 2;
   const group = new THREE.Group(); group.name = 'room';
   const ts = phone ? 256 : 512;
@@ -186,21 +168,7 @@ function buildRoom(THREE, renderer, layout, quality){
   dpart(woodMat, 34, 4, 12, 0, 2, zBack + 12, false);                                    // stand the mirror leans on
   group.add(desk);
 
-  // mirror: glass oval facing +z, in a gold frame, on the stand
-  // a large oval hung above the desk: its top rises behind the floating piece's neckline like a gold halo
-  const mw = 80, mh = 115, mz = zBack + 10;
-  const mirrorCentre = [0, 118, mz];
-  const glassMat = std({color: 0x3A2A1A, roughness: 0.25, metalness: 0.4});
-  const glass = new THREE.Mesh(new THREE.CircleGeometry(1, 48), glassMat);
-  glass.name = 'mirror'; glass.scale.set(mw / 2, mh / 2, 1); glass.position.set(...mirrorCentre); group.add(glass);
-  const frame = goldFrame(THREE, mw, mh, gold); frame.name = 'mirrorFrame'; frame.position.set(0, mirrorCentre[1], mz - 0.5); group.add(frame);
-  const rig = mirrorRig(THREE, renderer, quality, mirrorCentre, mw, mh, glass);
-  const mirror = {centre: mirrorCentre, w: mw, h: mh, mesh: glass, target: rig.target,
-    refresh(scene, look, force){
-      const drew = rig.refresh(scene, look, force);
-      if(drew && !glassMat.emissiveMap){ glassMat.emissiveMap = rig.texture; glassMat.emissive.set(0xFFF4E0); glassMat.emissiveIntensity = 0.95; glassMat.color.set(0x0A0705); glassMat.needsUpdate = true; }
-      return drew;
-    }};
+  const mirrorPart = buildMirror(THREE, renderer, quality, plan); group.add(mirrorPart.group);
 
   // the work table: dark oak, holds the mat with room to spare
   const table = new THREE.Group(); table.name = 'table';
@@ -211,6 +179,7 @@ function buildRoom(THREE, renderer, layout, quality){
   group.add(table);
 
   const dispose = () => {
+    group.remove(mirrorPart.group); mirrorPart.dispose();   // the mirror frees its own
     const seen = new Set();
     const kill = r => { if(r && !seen.has(r)){ seen.add(r); r.dispose(); } };
     group.traverse(o => {
@@ -218,10 +187,10 @@ function buildRoom(THREE, renderer, layout, quality){
       for(const m of [].concat(o.material || [])){ for(const k of ['map', 'emissiveMap', 'bumpMap']) kill(m[k]); kill(m); }
       if(o.isInstancedMesh) o.dispose();
     });
-    rig.dispose(); renderer.renderLists && renderer.renderLists.dispose();
+    renderer.renderLists && renderer.renderLists.dispose();
     group.clear();
   };
-  return {group, table: {w: layout.tableW, d: layout.tableD, topY: 0}, mirror,
-    window: win, pendant: [0, 150, 0],
+  return {group, table: {w: layout.tableW, d: layout.tableD, topY: 0}, mirror: mirrorPart.mirror,
+    window: win, pendant: [0, 150, 0], lamps: plan.lamps,
     bounds: {xMin, xMax, zBack, ceilingY: ROOM_CEIL_Y}, dispose};
 }
