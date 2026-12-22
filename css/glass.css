@@ -11,9 +11,14 @@ button.glass:hover{background:rgba(58,40,26,.78);border-color:var(--smoke-edge);
 
 /* ---------- top: Home (and Files on phones) left, 3D in the middle, Knit on the right ---------- */
 .top{grid-column:1/-1;grid-row:1;position:relative;display:flex;align-items:center;gap:var(--space-2);padding:0 var(--edge)}
-.top h1,.top .title,.menu-btn{display:none}
+.top h1,.top .title,.top .menu-btn{display:none}
 .topbtn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-width:46px;height:46px;border-radius:999px;font-weight:600}
 .top button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* over studio.css's cream pill */
+.top #view3dBtn.glass{background:var(--glass);color:var(--on-smoke);border-color:var(--smoke-edge)}
+.top #view3dBtn.glass:hover{background:rgba(58,40,26,.78)}
+.top #view3dBtn.glass .cube path{fill:none;stroke:currentColor}
+.top #view3dBtn.glass[hidden]{display:none}
 .top #view3dBtn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-width:106px;padding:0 var(--space-6)}
 .top #view3dBtn:active{transform:translate(-50%,-50%) scale(.98)}
 #view3dBtn[aria-busy="true"]{cursor:progress;animation:busy 1s ease-in-out infinite alternate}
@@ -129,7 +134,7 @@ body.to-studio .bottombar{pointer-events:none}
 /* ---------- smaller screens ---------- */
 @media (max-width:900px){
   :root{--top-h:64px;--edge:12px;--edge-bottom:14px}
-  .menu-btn{display:inline-flex}
+  .top .menu-btn{display:inline-flex}
   .filestab{display:none}
   .top .long{display:none}
   .statusbar{display:none}

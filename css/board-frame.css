@@ -4,7 +4,8 @@ html{background:var(--oak)}
 .app{background-color:var(--oak);
   background-image:repeating-linear-gradient(178deg,
     color-mix(in srgb,var(--oak),#000 18%) 0 2px,var(--oak) 2px 8px,color-mix(in srgb,var(--oak),#ffdcb4 7%) 8px 10px,var(--oak) 10px 19px)}
-.stage{border:solid transparent;border-width:0 var(--edge) var(--edge-bottom);border-radius:calc(var(--edge) + 6px);background-clip:padding-box;
+.stage{border:solid transparent;border-width:0 var(--edge) var(--edge-bottom);
+  border-radius:calc(var(--edge) + 6px) calc(var(--edge) + 6px) calc(var(--edge) + 6px) calc(var(--edge) + 6px) / 6px 6px calc(var(--edge-bottom) + 6px) calc(var(--edge-bottom) + 6px);background-clip:padding-box;
   background-color:var(--mat);display:flex;flex-direction:column;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.5) transparent}
 /* dragged all the way down, the chart is gone and so is its edge */
 #splitTab.bottom:not([hidden]) ~ .stage{border-width:0}

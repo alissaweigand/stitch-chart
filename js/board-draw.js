@@ -138,6 +138,9 @@ function drawPieceGrid(x, p, cw, ch, q0, q1, r0, r1, minorColor, majorColor){
       P.moveTo(X, Math.round(r*ch)); P.lineTo(X, Math.round((r+1)*ch));
     }
   }
-  if(cw>=3){ x.lineWidth = 1; x.strokeStyle = minorColor; x.stroke(minor); }   // on tiny stitches the lines would hide them
-  x.lineWidth = 1.5; x.strokeStyle = majorColor; x.stroke(major);
+  // zoomed out, full-strength lines would hide the colourwork: fainter below 10 px, stitch lines gone below 4
+  x.save(); x.globalAlpha = cw>=10 ? 1 : .45;
+  if(cw>=4){ x.lineWidth = 1; x.strokeStyle = minorColor; x.stroke(minor); }
+  x.lineWidth = cw>=10 ? 1.5 : 1; x.strokeStyle = majorColor; x.stroke(major);
+  x.restore();
 }
