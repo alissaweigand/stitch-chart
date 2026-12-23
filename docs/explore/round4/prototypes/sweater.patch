@@ -1,0 +1,195 @@
+diff --git a/js/home.js b/js/home.js
+index c96c7fa..59a0202 100644
+--- a/js/home.js
++++ b/js/home.js
+@@ -105,6 +105,11 @@ function bodyPiece(back){
+   });
+ }
+ const sleeve = () => grid(84, 150).shape((x, y) => {
++  if((window.SW || {}).slim){   // upper arm 72 stitches (36 cm), not 84 (42 cm); the cap re-drawn to match
++    let h = y < 20 ? 22 : Math.min(36, 22 + Math.floor((y - 20) / 6) + 1);
++    if(y >= 112){ const t = (y - 112) / 37; h = 7 + 29 * Math.pow(0.5 + 0.5 * Math.cos(Math.PI * Math.min(1, t)), 0.75); }
++    return Math.abs(x + 0.5 - 42) <= h;
++  }
+   let half = y < 20 ? 22 : Math.min(42, 22 + Math.floor((y - 20) / 5) + 1);   // one stitch more each side every 5 rows
+   if(y >= 112){ const t = (y - 112) / 37; half = 7 + 35 * Math.pow(0.5 + 0.5 * Math.cos(Math.PI * Math.min(1, t)), 0.75); }   // bell-shaped cap
+   return Math.abs(x + 0.5 - 42) <= half;
+diff --git a/js/stitch-texture.js b/js/stitch-texture.js
+index b5b9e76..5a0958e 100644
+--- a/js/stitch-texture.js
++++ b/js/stitch-texture.js
+@@ -45,6 +45,12 @@ function buildTextures(p, opts){
+       if(!v){ x.fillStyle = TEX_BLANK; x.fillRect(px, py, ppr, rowPx); }
+       else paintCell(x, p, v, px, py, ppr, rowPx, srcQ, row0 + r);
+       x.drawImage(sprite.shade, px, py); bx.drawImage(sprite.bump, px, py);
++      // 2x2 rib at hem and cuffs: shading only, so the chart's colours stay where they are
++      if(opts.ribRows && row0 + r >= p.rows - opts.ribRows){
++        const sunk = q % 4 >= 2;
++        x.fillStyle = sunk ? 'rgba(30,18,8,0.24)' : 'rgba(255,244,225,0.10)'; x.fillRect(px, py, ppr, rowPx);
++        bx.fillStyle = sunk ? 'rgba(0,0,0,0.75)' : 'rgba(255,255,255,0.3)'; bx.fillRect(px, py, ppr, rowPx);
++      }
+     }
+     tiles.push({canvas: c, bump, row0, rows});
+   }
+@@ -94,6 +100,7 @@ function radial(ctx, stops){ const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1
+ 
+ function drawKnitStitch(shade, bump, w, h){
+   shade.scale(w, h); bump.scale(w, h);
++  if((window.SW || {}).stitch){ drawColumnStitch(shade, bump, window.SW); return; }
+   // shadow everywhere, then cut the legs out of it: clear in the middle, a little shade left round their edges
+   shade.fillStyle = 'rgba(45,30,15,0.5)'; shade.fillRect(0, 0, 1, 1);
+   shade.globalCompositeOperation = 'destination-out';
+@@ -113,6 +120,17 @@ function drawKnitStitch(shade, bump, w, h){
+   bump.beginPath(); bump.moveTo(0.46, 0); bump.lineTo(0.54, 0); bump.lineTo(0.51, 0.8); bump.lineTo(0.49, 0.8); bump.closePath(); bump.fill();
+ }
+ 
++// Upright columns: the dark runs down between stitches (never across), the two legs stay light, the V is a hint.
++// Every row of the sprite is near enough the same at the edges, so neighbouring rows join into one column.
++function drawColumnStitch(shade, bump, W){
++  const k = W.stitch;
++  const across = (ctx, stops) => { const g = ctx.createLinearGradient(0, 0, 1, 0); stops.forEach(([o, c]) => g.addColorStop(o, c)); ctx.fillStyle = g; ctx.fillRect(0, 0, 1, 1); };
++  across(shade, [[0, `rgba(35,22,10,${0.62 * k})`], [0.22, `rgba(35,22,10,${0.08 * k})`], [0.3, 'rgba(255,246,230,0.10)'], [0.5, `rgba(35,22,10,${0.2 * k})`], [0.7, 'rgba(255,246,230,0.10)'], [0.78, `rgba(35,22,10,${0.08 * k})`], [1, `rgba(35,22,10,${0.62 * k})`]]);
++  across(bump, [[0, 'rgb(60,60,60)'], [0.27, 'rgb(215,215,215)'], [0.5, 'rgb(130,130,130)'], [0.73, 'rgb(215,215,215)'], [1, 'rgb(60,60,60)']]);
++  KNIT_LEGS.forEach(leg => legPath(shade, leg, () => { shade.fillStyle = radial(shade, [[0, 'rgba(255,246,230,0.16)'], [1, 'rgba(255,246,230,0)']]); shade.fill(); }));
++  KNIT_LEGS.forEach(leg => legPath(bump, leg, () => { bump.fillStyle = radial(bump, [[0, 'rgba(255,255,255,0.45)'], [1, 'rgba(255,255,255,0)']]); bump.fill(); }));
++}
++
+ // purl: one rounded bump lying across the stitch, with shadow in the gaps above and below it
+ function drawPurlStitch(shade, bump, w, h){
+   shade.scale(w, h); bump.scale(w, h);
+diff --git a/js/studio/assembly.js b/js/studio/assembly.js
+index 53e5204..77a1518 100644
+--- a/js/studio/assembly.js
++++ b/js/studio/assembly.js
+@@ -89,7 +89,8 @@ function buildAssembly(THREE, board, layout, opts){
+   const knit = p => knitOpt || defaultKnitType(p.v);
+   P.forEach(p => {
+     const v = p.v, ppr = v3dPpr(v), rowPx = v3dRowPx(v, ppr), kt = knit(p);
+-    p.texF = buildTextures(v, {side:'front', knitType:kt, ppr, rowPx});
++    const ribRows = (window.SW || {}).rib && /front|back|sleeve/.test(p.kind) ? Math.round(5.5 / rh) : 0;
++    p.texF = buildTextures(v, {side:'front', knitType:kt, ppr, rowPx, ribRows});
+     p.texB = buildTextures(v, {side:'back', knitType:kt, ppr, rowPx});
+     const qf = [], jf = [], idx = [];   // idx[t] / uv[t] per tile
+     if(p.round){
+@@ -291,12 +292,19 @@ function buildAssembly(THREE, board, layout, opts){
+         const tau = d <= 0 ? 0 : gsTaper(d / gsLerp(4, 11, rs), rs);
+         z = gsLerp((isF ? 6.6 : -4.2) * kx * nk, n * z, tau) - (1 - tau);
+         // ribbing pulls in; soft folds above it and off the underarm, fading out before the side seams
+-        const H = y / ky, side = Math.abs(s), pull = 1 - 0.05 * gsSmooth((7 - H) / 3), fold = (c, w) => Math.exp(-(((H - c) / w) ** 2));
++        const W = window.SW || {}, H = y / ky, side = Math.abs(s), pull = 1 - (W.rib || 0.05) * gsSmooth((7.2 - H) / 2.4), fold = (c, w) => Math.exp(-(((H - c) / w) ** 2));
+         let f = 0.75 * fold(8.6 + 1.2 * side, 1.7) - 0.45 * fold(12.5 + 2 * side, 1.6) + 0.35 * fold(17 - 3 * side, 1.8) * gsSmooth(side * 1.6)
+           + 0.55 * Math.sin(H * 0.55 + side * 11) * fold(29, 7) * gsSmooth((side - 0.45) / 0.4) + 0.25 * Math.sin(s * 7 + 1.3) * gsSmooth((22 - H) / 14) * (H < 6 ? 0 : 1);
+-        if(H < 6) f += 0.22 * Math.sin(s * 78);
++        if(W.folds != null){   // fewer, broader: the blouse over the hem band, and one drag from each underarm
++          f = 0.6 * fold(9.6 + 1.4 * side, 2.2) - 0.25 * fold(14.5 + 2 * side, 2.6)
++            + 0.7 * Math.sin((H - 27) * 0.42 + side * 5) * fold(29 - 6 * (1 - side), 5.5) * gsSmooth((side - 0.45) / 0.4);
++          f *= W.folds;
++        } else if(H < 6) f += 0.22 * Math.sin(s * 78);
+         z += n * f * tau * (1 - side ** 6);
+-        const k = 3 * (jj * p.W1 + ii); p.base[k] = x * pull; p.base[k + 1] = y; p.base[k + 2] = z * pull;
++        // a set-in armhole: seen from the front, the seam scoops in from the underarm and comes out to the shoulder
++        const au = gsClamp((y - form.under) / Math.max(1, form.top - 2 - form.under), 0, 1);
++        const scye = (window.SW || {}).scye ? window.SW.scye * form.k * Math.sin(Math.PI * au ** 0.75) * side ** 4 : 0;
++        const k = 3 * (jj * p.W1 + ii); p.base[k] = (x - Math.sign(x) * scye) * pull; p.base[k + 1] = y; p.base[k + 2] = z * pull;
+       }
+     }
+   }
+@@ -374,12 +382,15 @@ function buildAssembly(THREE, board, layout, opts){
+       }
+       p.tube = {rs, rel};
+     }
++    const rowW = h => { const jf = gsClamp(p.rows - h / rh, 0, p.rows), j = Math.min(p.rows - 1, Math.floor(jf)); return gsLerp(widthOf(p, j), widthOf(p, j + 1), jf - j); };
++    const wRing = h => (window.SW || {}).ring ? rowW(h) : wU;
++    window.DBG = {len, H0, wU, jU, at:rowW(H0), rows:p.rows, rh, xs:p.vl[Math.round(p.rows-H0/rh)], sw};
+     const half = wU / 2, shoulderIn = [-side * Math.cos(19 * Math.PI / 180), Math.sin(19 * Math.PI / 180), 0];
+     // the cap rows of one angle share their two ends
+     const ends = new Map();
+     const capEnds = th => {
+       const key = Math.round(th * 500); let e = ends.get(key); if(e) return e;
+-      const P0 = clearBody(p, gsTube(side, line, th, H0, wU, rs, len)), Pm = clearBody(p, gsTube(side, line, th, H0 - 1, wU, rs, len));
++      const P0 = clearBody(p, gsTube(side, line, th, H0, wRing(H0), rs, len)), Pm = clearBody(p, gsTube(side, line, th, H0 - 1, wRing(H0 - 1), rs, len));
+       const c = (th >= 0) === (frontChain === 0) ? 0 : 1, P1 = chainAt(chains[c], along(p.capMap[c], Math.abs(th)));
+       // leave the tube the way it was going, arrive along the cloth of the shoulder (inward at the top, straight under the arm)
+       const gap = Math.hypot(...gsSub(P1, P0)), up = (1 + Math.cos(th)) / 2;
+@@ -513,7 +524,7 @@ function buildAssembly(THREE, board, layout, opts){
+   function mat(tile, side){
+     const o = {map:null, side, alphaTest:0.5, roughness:0.9, metalness:0, shadowSide:THREE.DoubleSide};
+     const tex = new THREE.CanvasTexture(tile.canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso; o.map = tex;
+-    if(tile.bump){ const b = new THREE.CanvasTexture(tile.bump); b.anisotropy = maxAniso; o.bumpMap = b; o.bumpScale = 3; }
++    if(tile.bump){ const b = new THREE.CanvasTexture(tile.bump); b.anisotropy = maxAniso; o.bumpMap = b; o.bumpScale = (window.SW || {}).bump || 3; }
+     return new THREE.MeshStandardMaterial(o);
+   }
+   // the front face can show the chart itself, for the moment the room takes over from the design screen
+@@ -573,12 +584,20 @@ function buildAssembly(THREE, board, layout, opts){
+       }
+       loops.push({r:0.55 * k, list});
+     });
++    if((window.SW || {}).seam) sleeves.forEach(p => {
++      if(!p.hanging) return;
++      // an anchor sits on a stitch's edge, so look round it for the stitch that is really there
++      const near = a => [[0, 0], [-1, 0], [0, -1], [-1, -1]].map(([x, y]) => cell(p, Math.floor(a.qa) + x, Math.floor(a.ja) + y)).find(c => c !== NS);
++      const half = pr => pr.A.a.map(a => ({pt:at(p, a.qa, a.ja), c:near(a)}));
++      const l = half(p.capL), r = half(p.capR);
++      loops.push({r:0.42 * k, list:l.concat(r.reverse()), seam:true});
++    });
+     return loops.map(l => {
+       const list = l.list.filter((x, i) => { const y = l.list[(i + 1) % l.list.length].pt; return Math.hypot(x.pt[0] - y[0], x.pt[1] - y[1], x.pt[2] - y[2]) > 0.3; });
+       // stepped stitch edges would make a jagged band: ease each point towards its neighbours
+       let points = list.map(x => x.pt);
+       for(let pass = 0; pass < 4; pass++) points = points.map((q, i) => { const a = points[(i + points.length - 1) % points.length], b = points[(i + 1) % points.length]; return q.map((v, m) => 0.5 * v + 0.25 * (a[m] + b[m])); });
+-      return {r:l.r, points, colours:list.map(x => x.c)};
++      return {r:l.r, points, seam:l.seam, colours:list.map(x => x.c)};
+     }).filter(l => l.points.length > 3);
+   }
+   const hexOf = c => {
+@@ -586,7 +605,7 @@ function buildAssembly(THREE, board, layout, opts){
+     return typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : '#D9C6A1';   // blank stitches are the bare wool
+   };
+   const loops0 = trimLoops();
+-  const trim = loops0.length ? buildGarmentTrim(THREE, loops0, (l, i) => hexOf(l.colours[i])) : null;
++  const trim = loops0.length ? buildGarmentTrim(THREE, loops0, (l, i) => l.seam ? '#' + new THREE.Color(hexOf(l.colours[i])).multiplyScalar(0.8).getHexString() : hexOf(l.colours[i])) : null;
+   if(trim) trim.meshes.forEach(m => group.add(m));
+ 
+   // ---- t -> positions (local to the group, which sits at [0, hover, 0])
+diff --git a/js/studio/garment-shape.js b/js/studio/garment-shape.js
+index 7fff205..0cfd600 100644
+--- a/js/studio/garment-shape.js
++++ b/js/studio/garment-shape.js
+@@ -116,7 +116,7 @@ const gsMix = (a, b, t) => [gsLerp(a[0], b[0], t), gsLerp(a[1], b[1], t), gsLerp
+ // Returns h => {c, d}: the point and downward direction at flat height h.
+ function gsArmLine(side, from, len){
+   const dir = (a, f) => { a *= Math.PI / 180; f *= Math.PI / 180; return gsNorm([side * Math.sin(a), -Math.cos(a) * Math.cos(f), Math.sin(f) * Math.cos(a)]); };
+-  const d1 = dir(36, 3), d2 = dir(25, 20), step = len / 80, pts = [];
++  const W = window.SW || {}, d1 = dir(W.a1 || 36, 3), d2 = dir(W.a2 || 25, W.fwd ?? 20), step = len / 80, pts = [];
+   let p = from;
+   for(let i = 0; i <= 80; i++){
+     const h = len - i * step, d = gsNorm(gsMix(d1, d2, gsSmooth((0.675 * len - h) / (0.325 * len))));
+@@ -135,14 +135,25 @@ function gsTube(side, line, theta, h, width, r, len){
+   let e2 = [0, 0, 1]; e2 = gsNorm(gsAdd(gsAdd(e2, d, -gsDot(e2, d)), e1, -gsDot(e2, e1)));
+   const ky = len / 40, H = h / ky, bump = (at, w) => Math.exp(-(((H - at) / w) ** 2));
+   let rad = width / (2 * Math.PI);
++  const oa = Math.cos(theta), fa = Math.sin(theta), seam = gsSmooth((Math.PI - Math.abs(theta)) / 0.6);
++  const W = window.SW || {};
++  let f = 0;
++  if(W.folds == null){
+   if(H < 7) rad *= 0.9 + 0.1 * gsSmooth((H - 5) / 2);   // the ribbed cuff pulls in
+   rad *= 1 + 0.07 * bump(9, 2.3);                        // cloth bunches above it
+-  const oa = Math.cos(theta), fa = Math.sin(theta), seam = gsSmooth((Math.PI - Math.abs(theta)) / 0.6);
+-  let f = 0.85 * Math.sin((H - 21) * 1.45 + theta * 0.9) * bump(21, 5.2) * gsSmooth(-oa * 0.55 + fa * 0.85 + 0.1);   // crook of the elbow
++  f = 0.85 * Math.sin((H - 21) * 1.45 + theta * 0.9) * bump(21, 5.2) * gsSmooth(-oa * 0.55 + fa * 0.85 + 0.1);   // crook of the elbow
+   f += 0.42 * Math.sin(H * 2.1 + theta * 1.6) * bump(10.5, 3);
+   f += 0.4 * Math.sin(H * 0.75 - theta * 2.2) * bump(33, 6) * gsSmooth(0.2 - oa);                                   // drag under the arm
+   if(H < 6) f += 0.2 * Math.sin(theta * 26);
++  } else {
++    rad *= 1 - (W.rib || 0.1) * 1.8 * (1 - gsSmooth((H - 4.2) / 2.6));               // the cuff grips the wrist
++    rad *= 1 + 0.09 * bump(8.6, 2.6);                                                  // one soft bunch above it
++    const inner = gsSmooth(-oa * 0.55 + fa * 0.85 + 0.35);
++    f += 0.75 * Math.sin((H - 20.5) * 0.95 + theta * 0.5) * bump(20.5, 4.2) * inner;    // two broad folds in the crook of the elbow
++    f += 0.6 * Math.sin((H - 31) * 0.62 - theta * 1.1) * bump(31, 4.5) * gsSmooth(0.35 - oa);   // drag under the arm
++    f *= W.folds;
++  }
+   rad += f * 0.65 * seam;
+-  const sag = 0.9 * bump(18, 8) * Math.max(0, -oa);
++  const sag = 0.9 * (W.folds ?? 1) * bump(18, 8) * Math.max(0, -oa);
+   return gsAdd(gsAdd(gsAdd(c, e1, oa * rad * gsLerp(1.15, 0.92, r) - sag * 0.6), e2, fa * rad * gsLerp(0.45, 1.05, r)), [0, 1, 0], -sag);
+ }

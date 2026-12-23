@@ -1,0 +1,432 @@
+diff --git a/js/studio/layout.js b/js/studio/layout.js
+index 5255415..6d21687 100644
+--- a/js/studio/layout.js
++++ b/js/studio/layout.js
+@@ -3,41 +3,51 @@
+ const STUDIO_EYE = 80;
+ // the bare wall the mirror hangs on: from the top of the wainscot's dado rail to the foot of the crown moulding
+ const STUDIO_RAIL_TOP = 36.75, STUDIO_CROWN = 209.5;
++// the whole wall, floor to ceiling, is what the mirror's height is a share of
++const STUDIO_MIRROR_SHARE = +localStorage.getItem('proto:share') || 0.75;
++// what every screen must show on the back wall: out to the window's and painting's outer edges
++const STUDIO_SEE_HALF = 170;
+ function studioPlan(layout){
+-  const aspect = layout.aspect || 1.5, tall = aspect < 1, tableW = layout.tableW, tableD = layout.tableD;
++  const aspect = layout.aspect || 1.5, tableW = layout.tableW, tableD = layout.tableD;
+   const gw = layout.garmentW || 105, gh = layout.garmentH || 62;
+-  const hoverY = Math.max(44, gh / 2 + 8);
+-  const zBack = -Math.max(160, tableD / 2 + 100);
+-  const gTop = hoverY + gh / 2, mirror = {w: tall ? 48 : 64, h: tall ? 80 : 88};   // glass; the frame may add 8 at the sides, 10 below, 12 above
+-  mirror.centre = [0, (STUDIO_RAIL_TOP + STUDIO_CROWN) / 2, zBack + 8];
+-  // how high the camera frames: room for the gold above a floating piece, but never up into the ceiling
+-  const viewTop = Math.min(207, Math.max(100, gTop + 14) + mirror.h + 12);
+-  // the end view: a level camera at eye height, with a lens shift (top/bot are tangents above and below eye level)
+-  let dist = tall ? 260 : 220, top, bot, halfH;
++  const hoverY = Math.max(44, gh / 2 + 8), gTop = hoverY + gh / 2;
++  const zBack = -Math.max(180, tableD / 2 + 110), wallHalf = Math.max(205, tableW / 2 + 40);
++  // mirror: outer frame stands just above the desk and ends at 2/3 or 3/4 of the wall; glass is inside the 7 cm moulding
++  const foot = 15, top0 = -76 + STUDIO_MIRROR_SHARE * 304;
++  const outerW = STUDIO_MIRROR_SHARE > 0.7 ? 118 : 106;
++  const mirror = {w: outerW - 14, h: top0 - foot - 7 - 12};
++  mirror.centre = [0, foot + 7 + mirror.h / 2, zBack + 8]; mirror.top = top0; mirror.foot = foot;
++  // short wide screens (a phone on its side) skip the ceiling so the sweater is not tiny
++  const viewTop = aspect > 1.9 ? mirror.top + 24 : 216;
++  let dist = 215, top, bot, halfH;
+   for(;;){
+-    top = Math.max((viewTop + 6 - STUDIO_EYE) / (dist - mirror.centre[2]), (gTop + 6 - STUDIO_EYE) / dist);   // a very big piece still fits
++    top = Math.max((viewTop - STUDIO_EYE) / (dist - zBack), (gTop + 6 - STUDIO_EYE) / dist);
+     bot = STUDIO_EYE / Math.max(100, dist - tableD / 4);
+-    if(tall){   // an upright phone is narrow: fit the garment's width, show more ceiling and floor
+-      halfH = Math.max(gw / 2 / (0.88 * dist), aspect * (top + bot) / 2);
+-      const extra = 2 * halfH / aspect - (top + bot); top += extra / 2; bot += extra / 2; break;
+-    }
+-    halfH = aspect * (top + bot) / 2;
+-    if(halfH * dist * 0.8 >= gw / 2 || dist > 900) break;
++    const byHeight = aspect * (top + bot) / 2, byWidth = STUDIO_SEE_HALF / (dist - zBack);
++    halfH = Math.max(byHeight, byWidth);
++    if(halfH * dist * 0.9 >= gw / 2 || dist > 900) break;
+     dist += 10;
+   }
+-  // A smaller glass keeps the sweater's top off the frame's foot, as the level camera sees them.
+-  // A piece too big for even the smallest glass hides its lower half anyway, so that one keeps its full size.
+-  const foot = STUDIO_EYE + (gTop + 2 - STUDIO_EYE) * (dist - mirror.centre[2]) / dist, fits = 2 * (mirror.centre[1] - 10 - foot);
+-  if(fits >= 56 && fits < mirror.h){ mirror.w *= fits / mirror.h; mirror.h = fits; }
+-  mirror.top = mirror.centre[1] + mirror.h / 2 + 12;
+-  const winZ = zBack + 62, seen = halfH * (dist - winZ) * 0.97;
+-  const inner = Math.max(seen / 3, mirror.w / 2 + 10);      // half width of the middle third
+-  const wallHalf = Math.max(seen, tableW / 2 + 20);         // side walls never cut through the table
+-  const desk = {w: 2 * inner - 6, d: 38, topY: 14, z: zBack + 20};
+-  return {tall, hoverY, zBack, zFront: Math.max(dist + 60, tableD / 2 + 300), inner, wallHalf, mirror, desk,
+-    window: {centre: [-wallHalf + 0.5, 108, winZ], w: 64, h: 140},
+-    lamps: [-1, 1].map(s => [s * (desk.w / 2 - 8), desk.topY + 44, desk.z]),
+-    camera: {eye: STUDIO_EYE, dist, top, bot, halfH}};
++  // a narrow screen has height to spare: more of it goes to floor and table than to ceiling
++  const extra = Math.max(0, 2 * halfH / aspect - (top + bot)); top += extra * 0.35; bot += extra * 0.65;
++  // middle version, upright screens only: a nearer sweater, a higher (still level) eye so the table fills the
++  // spare height and the button bar lies on it, and the chairs drawn in so they stay in view
++  const upright = aspect < 0.9;
++  let eye = STUDIO_EYE;
++  if(upright){
++    eye = Math.max(110, Math.min(135, 135 - (aspect - 0.46) * 85));
++    halfH = gw / 2 / (0.7 * dist);
++    const whole = 2 * halfH / aspect, minTop = (mirror.top + 45 - eye) / (dist - zBack);
++    top = Math.max(minTop, whole - ((eye + 8) / (dist - tableD / 2) + 0.09 * whole));
++    bot = whole - top;
++  }
++  const desk = {w: 152, d: 38, topY: 14, z: zBack + 20};
++  return {tall: aspect < 1, hoverY, zBack, zFront: dist * 1.6 + 90, inner: 66, bayOut: 114, wallHalf, mirror, desk,
++    window: {centre: [-140, 102, zBack + 0.6], w: 44, h: 128},
++    painting: {centre: [140, 108, zBack + 0.5], w: 40, h: 56},
++    chair: upright ? {x: 85, z: zBack + 66} : {x: Math.min(wallHalf - 40, Math.max(116, tableW / 2 + 34)), z: zBack + 58},
++    lamps: [-1, 1].map(s => [s * (desk.w / 2 - 9), desk.topY + 44, desk.z]),
++    camera: {eye, dist, top, bot, halfH}};
+ }
+ 
+ // Gold needs something to reflect. A tiny warm room is baked once per renderer and given to gold only:
+diff --git a/js/studio/lighting.js b/js/studio/lighting.js
+index 1bd70c4..f82c291 100644
+--- a/js/studio/lighting.js
++++ b/js/studio/lighting.js
+@@ -93,7 +93,7 @@ function buildLighting(THREE, renderer, scene, room, layout, quality){
+   const at = (x, y, z) => new THREE.Vector3(x, y, z);
+   const reach = -wc[0];                              // how far the window is from the table's middle
+   const beams = [[30, -6, -0.12, -10, -20, 34, 1], [2, 10, -0.5, -30, 4, 26, 0.8], [-26, -4, -0.7, -40, 30, 20, 0.65], [46, 18, 0.12, 10, -40, 18, 0.45]]
+-    .map(([dy, dz, endX, endY, endZ, width, strength]) => ({from: at(wc[0] + 3, wc[1] + dy, wc[2] + dz), to: at(reach * endX, endY, endZ), width, strength}));
++    .map(([dy, dz, endX, endY, endZ, width, strength]) => ({from: at(wc[0] + 3, wc[1] + dy, wc[2] + dz + 14), to: at(reach * endX, endY, endZ), width, strength}));
+   const beamMat = keep(new THREE.MeshBasicMaterial({map: beamTex, color: 0xFFBE78, vertexColors: true, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide}));
+   const beam = new THREE.Mesh(keep(studioBeamGeometry(THREE, beams)), beamMat);
+   beam.name = 'windowBeam'; beam.renderOrder = 2;
+diff --git a/js/studio/mirror.js b/js/studio/mirror.js
+index f379579..74bee39 100644
+--- a/js/studio/mirror.js
++++ b/js/studio/mirror.js
+@@ -50,7 +50,12 @@ function mirrorGlass(THREE, texture, w, h){
+           c += texture2D(src, u + vec2(cos(a) * stretch, sin(a)) * r).rgb;
+         }
+         c = c / 48.0 * tint + 0.012 * tint;                  // never pitch black: old glass is a little milky
+-        float e = length(v - 0.5) * 2.0; c *= 1.0 - 0.55 * e * e * e;   // darker towards the rim
++        vec2 q = abs(v - 0.5) * 2.0; float e = pow(pow(q.x, 4.0) + pow(q.y, 4.0), 0.25); c *= 1.0 - 0.5 * e * e * e * e;   // darker towards the rim
++        // the room behind the viewer: warmer towards the lamps, and the window's soft light on the left
++        c += sheen * 0.022 * smoothstep(0.0, 1.0, v.y);
++        vec2 w = (v - vec2(0.2, 0.72)) / vec2(0.1, 0.17);
++        float win = smoothstep(1.3, 0.5, max(abs(w.x), abs(w.y))) * (0.45 + 0.55 * smoothstep(0.06, 0.18, abs(w.x))) * (0.45 + 0.55 * smoothstep(0.06, 0.18, abs(w.y)));
++        c += sheen * win * 0.11;
+         float s = smoothstep(0.1, 0.0, abs(v.x * 0.8 + v.y * 0.5 - 0.55)) + 0.6 * smoothstep(0.045, 0.0, abs(v.x * 0.8 + v.y * 0.5 - 0.76));
+         gl_FragColor = vec4(c + sheen * s * 0.025, 1.0);
+         #include <tonemapping_fragment>
+@@ -74,38 +79,40 @@ function mirrorMerge(THREE, parts){
+   return out;
+ }
+ 
+-// ornate oval gold frame round glass w x h: three mouldings, a row of pearls, two rows of carved leaves,
+-// a shell and scroll crest above and below, and a pair of curls at each side.
+-// It reaches at most 8 past the glass at the sides, 12 above and 10 below.
++// a rounded rectangle w x h round the origin, corner radius r, as a closed path
++function roundRect(THREE, w, h, r){
++  const s = new THREE.Shape(), x = w / 2, y = h / 2;
++  s.moveTo(0, -y); s.lineTo(x - r, -y); s.absarc(x - r, -y + r, r, -Math.PI / 2, 0); s.lineTo(x, y - r);
++  s.absarc(x - r, y - r, r, 0, Math.PI / 2); s.lineTo(-x + r, y); s.absarc(-x + r, y - r, r, Math.PI / 2, Math.PI);
++  s.lineTo(-x, -y + r); s.absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5); s.lineTo(0, -y);
++  return s;
++}
++const mirrorRadius = w => w * 0.16;
++
++// gold frame round glass w x h: three mouldings, a row of pearls, carved leaves and a small crest on top.
++// It reaches 7 past the glass, and the crest 12 above.
+ function goldFrame(THREE, w, h, quality, mat){
+-  const phone = quality === 'phone', rx = w / 2, ry = h / 2, parts = [];
++  const phone = quality === 'phone', R = mirrorRadius(w), parts = [];
+   const q = new THREE.Object3D();
+   const place = (geo, x, y, z, sx = 1, sy = 1, sz = 1, turn = 0) => {
+     q.position.set(x, y, z); q.scale.set(sx, sy, sz); q.rotation.set(0, 0, turn); q.updateMatrix();
+     parts.push(geo.applyMatrix4(q.matrix));
+   };
+   const ball = new THREE.SphereGeometry(1, phone ? 7 : 10, phone ? 5 : 8);
+-  const tube = (pts, closed, steps, r) => parts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, closed), steps, r, phone ? 7 : 12, closed));
+-
+-  const oval = (grow, r, z) => {
+-    const pts = new THREE.EllipseCurve(0, 0, rx + grow, ry + grow).getSpacedPoints(120).slice(1).map(p => new THREE.Vector3(p.x, p.y, z));
+-    tube(pts, true, phone ? 96 : 160, r);
+-  };
+-  oval(0.6, 1, 1.4); oval(3.4, 2.3, 0.2); oval(6.2, 0.9, 1.6);
++  const tube = (pts, closed, steps, r) => parts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, closed, 'centripetal'), steps, r, phone ? 7 : 12, closed));
++  const ring = grow => roundRect(THREE, w + 2 * grow, h + 2 * grow, R + grow);
++  const line = (grow, r, z) => tube(ring(grow).getSpacedPoints(200).slice(1).map(p => new THREE.Vector3(p.x, p.y, z)), true, phone ? 120 : 220, r);
++  line(0.6, 1, 1.4); line(3.4, 2.3, 0.2); line(6.2, 0.9, 1.6);
+ 
+-  const pearls = 86;
+-  for(let i = 0; i < pearls; i++){ const t = i / pearls * Math.PI * 2; place(ball.clone(), Math.cos(t) * (rx + 1.9), Math.sin(t) * (ry + 1.9), 2, 0.65, 0.65, 0.65); }
+-
+-  const leaves = 52;
+-  for(let i = 0; i < leaves; i++){
+-    const t = i / leaves * Math.PI * 2, along = Math.atan2(ry * Math.cos(t), -rx * Math.sin(t));
+-    for(const s of [0, 1]){
+-      const out = 3.5 + s * 2;
+-      place(ball.clone(), Math.cos(t) * (rx + out), Math.sin(t) * (ry + out), 2 + s * 0.2, 2.5, 0.95, 1.1, along + (s ? -0.6 : 0.6));
++  const beads = ring(1.9), pearls = Math.round(beads.getLength() / 3.4);
++  for(let i = 0; i < pearls; i++){ const p = beads.getPointAt(i / pearls); place(ball.clone(), p.x, p.y, 2, 0.65, 0.65, 0.65); }
++  for(const s of [0, 1]){
++    const path = ring(3.5 + s * 2), n = Math.round(path.getLength() / 6);
++    for(let i = 0; i < n; i++){
++      const p = path.getPointAt(i / n), t = path.getTangentAt(i / n);
++      place(ball.clone(), p.x, p.y, 2 + s * 0.2, 2.5, 0.95, 1.1, Math.atan2(t.y, t.x) + (s ? -0.6 : 0.6));
+     }
+   }
+-
+-  // a spiral of gold wire that tightens inwards
+   const curl = (cx, cy, dir, size, from) => {
+     const pts = [];
+     for(let i = 0; i <= 40; i++){
+@@ -114,16 +121,10 @@ function goldFrame(THREE, w, h, quality, mat){
+     }
+     tube(pts, false, phone ? 36 : 60, size * 0.17);
+   };
+-  // crest above (s = 1) and its smaller partner below: two curls, a fan of shell ribs and a boss
+-  for(const [s, y, size, rib] of [[1, ry + 7.4, 3.8, 2.2], [-1, -ry - 6.6, 2.7, 1.55]]){
+-    curl(-size * 1.15, y, -1, size, 0); curl(size * 1.15, y, 1, size, Math.PI);
+-    for(let i = -3; i <= 3; i++){
+-      const a = i * 0.34;
+-      place(ball.clone(), Math.sin(a) * rib, y + s * Math.cos(a) * rib, 3, rib * 0.25, rib, 1.2, -s * a);
+-    }
+-    place(ball.clone(), 0, y, 3.8, rib * 0.7, rib * 0.7, rib * 0.7);
+-  }
+-  for(const s of [-1, 1]){ curl(s * (rx + 4.8), 2.5, s, 2.6, Math.PI / 2); curl(s * (rx + 4.8), -2.5, -s, 2.6, -Math.PI / 2); }
++  const y = h / 2 + 7.6;
++  curl(-4.4, y, -1, 3.8, 0); curl(4.4, y, 1, 3.8, Math.PI);
++  for(let i = -3; i <= 3; i++){ const a = i * 0.34; place(ball.clone(), Math.sin(a) * 2.2, y + Math.cos(a) * 2.2, 3, 0.55, 2.2, 1.2, -a); }
++  place(ball.clone(), 0, y, 3.8, 1.5, 1.5, 1.5);
+ 
+   ball.dispose();
+   return new THREE.Mesh(mirrorMerge(THREE, parts), mat);
+@@ -136,7 +137,7 @@ function mirrorShadow(THREE, w, h){
+   fade.addColorStop(0, 'rgba(0,0,0,0.75)'); fade.addColorStop(0.55, 'rgba(0,0,0,0.6)'); fade.addColorStop(1, 'rgba(0,0,0,0)');
+   g.fillStyle = fade; g.fillRect(0, 0, 128, 128);
+   const map = new THREE.CanvasTexture(c);
+-  return new THREE.Mesh(new THREE.PlaneGeometry(w * 1.9, h * 1.65),
++  return new THREE.Mesh(new THREE.PlaneGeometry(w * 1.55, h * 1.35),
+     new THREE.MeshBasicMaterial({map, transparent: true, depthWrite: false}));
+ }
+ 
+@@ -145,8 +146,10 @@ function buildMirror(THREE, renderer, quality, plan){
+   const {centre, w: mw, h: mh} = plan.mirror;
+   const group = new THREE.Group(); group.name = 'mirrorGroup';
+   const rig = mirrorRig(THREE, renderer, quality, centre, mw, mh, group);
+-  const glass = new THREE.Mesh(new THREE.CircleGeometry(1, 96), mirrorGlass(THREE, rig.target.texture, mw, mh));
+-  glass.name = 'mirror'; glass.scale.set(mw / 2, mh / 2, 1); glass.position.set(...centre); group.add(glass);
++  const flat = new THREE.ShapeGeometry(roundRect(THREE, mw, mh, mirrorRadius(mw)), 16), at = flat.attributes.position, uv = flat.attributes.uv;
++  for(let i = 0; i < at.count; i++) uv.setXY(i, at.getX(i) / mw + 0.5, at.getY(i) / mh + 0.5);
++  const glass = new THREE.Mesh(flat, mirrorGlass(THREE, rig.target.texture, mw, mh));
++  glass.name = 'mirror'; glass.position.set(...centre); group.add(glass);
+   const gold = studioGold(THREE, renderer, {envMapIntensity: 1.5, roughness: 0.28});
+   const frame = goldFrame(THREE, mw, mh, quality, gold); frame.name = 'mirrorFrame';
+   frame.position.set(centre[0], centre[1], centre[2] - 0.5); group.add(frame);
+diff --git a/js/studio/room-extras.js b/js/studio/room-extras.js
+index ec46c36..dfc6852 100644
+--- a/js/studio/room-extras.js
++++ b/js/studio/room-extras.js
+@@ -143,7 +143,7 @@ function extrasCat(THREE, plan, phone, cuts){
+ // ----- the watercolour -----
+ // Soft washes of flowers in a jug. The camera sees the side wall at a slant, which squeezes the picture's width
+ // to a little over half, so everything is painted that much wider and looks round again from the chair.
+-const PAINT_STRETCH = 1.6;
++const PAINT_STRETCH = 1;
+ function paintingCanvas(){
+   const W = 360, H = 520, [c, g] = roomCanvas(W, H), rnd = roomRand(12);
+   g.fillStyle = '#F4ECD9'; g.fillRect(0, 0, W, H);
+@@ -176,7 +176,7 @@ function paintingCanvas(){
+ 
+ // on the right side wall, between the bookcase and the edge of the view, facing into the room
+ function extrasPainting(THREE, plan, gold){
+-  const w = 34, h = 50, frame = 3.2;
++  const {w, h, centre} = plan.painting, frame = 3.6;
+   const group = new THREE.Group(); group.name = 'painting';
+   const map = roomTex(THREE, paintingCanvas());
+   const canvas = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+@@ -190,8 +190,7 @@ function extrasPainting(THREE, plan, gold){
+   gold.vertexColors = true;
+   group.add(extrasMesh(THREE, parts, gold));
+   // just clear of the bookcase's cornice
+-  group.position.set(plan.wallHalf - 0.1, 100, plan.zBack + SHELF_DEPTH + 6 + w / 2 + frame);
+-  group.rotation.y = -Math.PI / 2;
++  group.position.set(...centre);
+   return group;
+ }
+ 
+@@ -260,8 +259,7 @@ function extrasChairs(THREE, plan){
+     sheenColor: new THREE.Color('#5C82DA'), emissive: 0x050B1E});
+   const trim = new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.55, emissive: 0x0E0905});
+   // between the bookcases and the table's far edge, and in from the edges of the view
+-  const size = 0.9, z = zBack + 67, seen = camera.halfH * (camera.dist - z);
+-  const x = Math.max(desk.w / 2 + 36, Math.min(wallHalf - 39, seen - 42));
++  const size = 0.86, {x, z} = plan.chair;
+   return [-1, 1].map(s => {
+     const group = new THREE.Group(); group.name = s < 0 ? 'armchair-left' : 'armchair-right';
+     group.add(...extrasChair(THREE, plan.phone, velvet, trim));
+@@ -272,10 +270,10 @@ function extrasChairs(THREE, plan){
+ 
+ // everything above, placed by the shared plan. `cuts` are the stretches of shelf the books leave free.
+ function buildRoomExtras(THREE, renderer, plan, quality){
+-  const phone = quality === 'phone', cuts = [];
++  const phone = quality === 'phone', cuts = [], shelf = {...plan, wallHalf: plan.bayOut};
+   const group = new THREE.Group(); group.name = 'extras';
+   const gold = studioGold(THREE, renderer, {roughness: 0.34});
+-  group.add(extrasYarn(THREE, plan, phone, cuts), extrasCat(THREE, plan, phone, cuts),
++  group.add(extrasYarn(THREE, shelf, phone, cuts), extrasCat(THREE, shelf, phone, cuts),
+     extrasPainting(THREE, plan, gold), ...extrasChairs(THREE, {...plan, phone}));
+   const dispose = () => {
+     const seen = new Set(), kill = r => { if(r && !seen.has(r)){ seen.add(r); r.dispose(); } };
+diff --git a/js/studio/room.js b/js/studio/room.js
+index 74aff6f..ed35461 100644
+--- a/js/studio/room.js
++++ b/js/studio/room.js
+@@ -205,33 +205,106 @@ function roomWindow(THREE, {centre, w, h}, mats){
+   return roomMerge(THREE, gr);
+ }
+ 
+-// A coffered, beamed ceiling. An upright screen sees it above the bookcases. No lamp reaches its underside,
+-// so it carries its own dim golden glow. The studio hides it while the camera is above it, or it would cover the mat.
+-const COFFER = 40;
++// A plain boarded ceiling with a few cross beams, all one material: one draw call.
+ function roomCeiling(THREE, plan, mats, ts){
+   const gr = new THREE.Group(), {wallHalf, zBack, zFront} = plan, width = 2 * wallHalf, length = zFront - zBack;
+-  const glow = (map, i) => new THREE.MeshStandardMaterial({map, emissiveMap: map, emissive: new THREE.Color('#FFC890').multiplyScalar(i), roughness: 0.8});
+-  // the coffers line up with the beams: a beam edge every COFFER cm from the middle and from the back wall
+-  const field = roomTex(THREE, cofferCanvas(ts), width / COFFER, length / COFFER);
+-  field.offset.set((0.5 - wallHalf / COFFER) % 1, (-length / COFFER) % 1);
+-  roomAdd(THREE, gr, new THREE.PlaneGeometry(width, length), glow(field, 0.45), 0, ROOM_CEIL_Y, (zBack + zFront) / 2).rotation.x = Math.PI / 2;
+-  const beam = glow(mats.wood.map, 0.55);
+-  const box = (bw, bh, bd, x, y, z, m, bevel) => roomAdd(THREE, gr, roomBox(THREE, bw, bh, bd, bevel), m, x, y, z);
+-  for(let x = COFFER / 2; x < wallHalf; x += COFFER) for(const s of [-1, 1]){
+-    box(7, 8, length, s * x, ROOM_CEIL_Y - 4, zBack + length / 2, beam, 1.6);
+-    box(1.2, 0.8, length, s * x, ROOM_CEIL_Y - 8.2, zBack + length / 2, mats.giltDull, 0.3);
+-  }
+-  for(let z = zBack + COFFER; z < zFront; z += COFFER) box(width, 6, 7, 0, ROOM_CEIL_Y - 3, z, beam, 1.6);
++  const map = roomTex(THREE, woodCanvas('#4A2A16', 'boards', ts / 2, 51), length / 130, width / 130);
++  const mat = new THREE.MeshStandardMaterial({map, emissiveMap: map, emissive: new THREE.Color('#FFC890').multiplyScalar(0.42), roughness: 0.85});
++  const top = roomAdd(THREE, gr, new THREE.PlaneGeometry(length, width), mat, 0, ROOM_CEIL_Y, (zBack + zFront) / 2);
++  top.rotation.set(Math.PI / 2, 0, Math.PI / 2);
++  for(let z = zBack + 80; z < zFront; z += 95) roomAdd(THREE, gr, new THREE.BoxGeometry(width, 7, 10), mat, 0, ROOM_CEIL_Y - 3.5, z);
+   return roomMerge(THREE, gr);
+ }
+ 
++// a soft round glow, added over the wall: cheaper than a real lamp
++function glowPlane(THREE, w, h, strength){
++  const [c, g] = roomCanvas(128, 128), f = g.createRadialGradient(64, 64, 0, 64, 64, 64);
++  f.addColorStop(0, `rgba(255,190,110,${strength})`); f.addColorStop(0.45, `rgba(255,170,90,${strength * 0.45})`); f.addColorStop(1, 'rgba(255,160,80,0)');
++  g.fillStyle = f; g.fillRect(0, 0, 128, 128);
++  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({map: roomTex(THREE, c), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false}));
++}
++
++// pictures for the side walls. They are seen at a slant, so each is painted and hung 1.5 times wider than it should look.
++function printCanvas(kind, seed){
++  const W = 300, H = 390, [c, g] = roomCanvas(W, H), rnd = roomRand(seed);
++  g.fillStyle = kind === 'sampler' ? '#E9DDC2' : '#EFE6CF'; g.fillRect(0, 0, W, H);
++  g.strokeStyle = 'rgba(90,70,45,.5)'; g.lineWidth = 3; g.strokeRect(16, 16, W - 32, H - 32);
++  if(kind === 'sampler'){                                    // rows of knitted stitches in bands
++    const bands = ['#A8462F', '#2F5D62', '#C9953E', '#2F5D62', '#A8462F'];
++    bands.forEach((col, k) => {
++      g.strokeStyle = col; g.lineWidth = 6; g.lineCap = 'round';
++      const y0 = 40 + k * 66;
++      for(let r = 0; r < 4; r++) for(let i = 0; i < 13; i++){
++        const x = 36 + i * 19, y = y0 + r * 11;
++        if(k % 2 ? (i + r) % 4 < 2 : Math.abs((i % 6) - 3) === r || r === 3){ g.beginPath(); g.moveTo(x, y); g.lineTo(x + 6, y + 9); g.lineTo(x + 12, y); g.stroke(); }
++      }
++    });
++  } else {                                                   // a fern-like sprig
++    g.strokeStyle = '#4F6B3E'; g.lineWidth = 5; g.beginPath(); g.moveTo(150, 350); g.quadraticCurveTo(130, 210, 165, 50); g.stroke();
++    for(let i = 0; i < 9; i++){
++      const t = i / 9, y = 320 - t * 260, x = 147 - Math.sin(t * 3) * 10 + t * 14, len = 72 * (1 - t * 0.6);
++      for(const s of [-1, 1]){
++        g.save(); g.translate(x, y); g.rotate(s * (1.05 - t * 0.2)); g.fillStyle = rnd() < 0.5 ? '#5E7E48' : '#78905A';
++        g.beginPath(); g.ellipse(0, -len / 2, len / 7, len / 2, 0, 0, 7); g.fill(); g.restore();
++      }
++    }
++  }
++  return c;
++}
++
++// three things a side, back to front; the first shows at the usual distance, all three when zoomed out
++function roomDecor(THREE, plan, mats){
++  const out = new THREE.Group(), {wallHalf, zBack} = plan, lit = new THREE.Group(), pics = [];
++  const framed = (kind, seed, w, h) => {
++    const g = new THREE.Group(), map = roomTex(THREE, printCanvas(kind, seed));
++    g.add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({map, emissiveMap: map, emissive: 0x55504A, color: 0x9A958A, roughness: 0.9})));
++    g.children[0].position.z = 1.6;
++    for(const s of [-1, 1]){
++      roomAdd(THREE, g, roomBox(THREE, w + 7, 3.5, 3.6, 1), mats.gilt, 0, s * (h + 3.5) / 2, 1.8);
++      roomAdd(THREE, g, roomBox(THREE, 3.5, h, 3.6, 1), mats.gilt, s * (w + 3.5) / 2, 0, 1.8);
++    }
++    return g;
++  };
++  const glowOne = glowPlane(THREE, 1, 1, 0.5), glowMat = glowOne.material; glowOne.geometry.dispose();
++  const sconce = () => {
++    const g = new THREE.Group();
++    roomAdd(THREE, g, new THREE.CylinderGeometry(5, 5, 2, 16), mats.gilt, 0, -8, 1).rotation.x = Math.PI / 2;
++    roomAdd(THREE, g, new THREE.BoxGeometry(2, 2, 13), mats.gilt, 0, -8, 7);
++    roomAdd(THREE, g, new THREE.BoxGeometry(2, 9, 2), mats.gilt, 0, -4, 13);
++    roomAdd(THREE, g, roomLathe(THREE, [[10, 0], [5.5, 13]], 20), mats.shade, 0, 0, 13);
++    const glow = new THREE.Mesh(new THREE.PlaneGeometry(120, 150), glowMat); glow.position.set(0, 6, 0.6); g.add(glow);
++    return g;
++  };
++  const clock = () => {
++    const g = new THREE.Group();
++    const face = new THREE.MeshStandardMaterial({color: 0xE6D9B8, emissive: 0x5A503C, roughness: 0.7});
++    roomAdd(THREE, g, new THREE.CircleGeometry(20, 36), face, 0, 0, 2);
++    roomAdd(THREE, g, new THREE.TorusGeometry(21, 2.8, 8, 40), mats.gilt, 0, 0, 2);
++    for(let i = 0; i < 12; i++){ const a = i * Math.PI / 6; roomAdd(THREE, g, new THREE.BoxGeometry(1.4, 3.4, 0.4), mats.ink, Math.sin(a) * 16, Math.cos(a) * 16, 2.4).rotation.z = -a; }
++    for(const [len, a] of [[11, -1.05], [15, 1.05]]) roomAdd(THREE, g, new THREE.BoxGeometry(1.6, len, 0.4), mats.ink, Math.sin(a) * len / 2, Math.cos(a) * len / 2, 2.8).rotation.z = -a;
++    g.scale.x = 1.4;
++    return g;
++  };
++  const hang = (thing, side, z, y) => { thing.position.set(side * (wallHalf - 0.3), y, z); thing.rotation.y = -side * Math.PI / 2; out.add(thing); };
++  const z = zBack + 31;
++  hang(framed('fern', 5, 44, 56), -1, z, 100); hang(sconce(), -1, z + 68, 104); hang(clock(), -1, z + 128, 108);
++  hang(framed('sampler', 7, 44, 56), 1, z, 100); hang(sconce(), 1, z + 68, 104); hang(framed('fern', 19, 44, 56), 1, z + 128, 100);
++  // one mesh per material, so the six things cost a handful of draw calls
++  out.updateMatrixWorld(true);
++  const flat = new THREE.Group(), meshes = [];
++  out.traverse(o => { if(o.isMesh) meshes.push(o); });
++  for(const m of meshes){ m.geometry.applyMatrix4(m.matrixWorld); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1); flat.add(m); }
++  return roomMerge(THREE, flat);
++}
++
+ // floor, walls, the middle third's wainscot and the crown moulding
+ function roomShell(THREE, plan, mats, ts){
+-  const gr = new THREE.Group(), {wallHalf, zBack, zFront, inner} = plan;
++  const gr = new THREE.Group(), {wallHalf, zBack, zFront} = plan, inner = wallHalf;
+   const width = 2 * wallHalf, length = zFront - zBack, wallH = ROOM_CEIL_Y - ROOM_FLOOR_Y, midY = (ROOM_CEIL_Y + ROOM_FLOOR_Y) / 2, midZ = (zBack + zFront) / 2;
+   const std = o => new THREE.MeshStandardMaterial(Object.assign({roughness: 0.85}, o));
+   const paper = std({map: roomTex(THREE, paperCanvas(ts), 2 * inner / 44, wallH / 44), roughness: 0.95});
+-  const sides = std({map: roomTex(THREE, woodCanvas('#2E1A10', 'panel', ts, 11), Math.round(length / 62), 2), roughness: 0.75});
++  const sideMap = roomTex(THREE, paperCanvas(ts), length / 44, wallH / 44);
++  const sides = std({map: sideMap, emissiveMap: sideMap, emissive: new THREE.Color('#FFB47A').multiplyScalar(0.5), roughness: 0.95});
+   const floorMat = std({map: roomTex(THREE, woodCanvas('#35200F', 'boards', ts, 21), length / 120, width / 90), roughness: 0.5});
+   const add = (geo, m, x, y, z) => roomAdd(THREE, gr, geo, m, x, y, z);
+   const box = (bw, bh, bd, x, y, z, m, bevel) => add(roomBox(THREE, bw, bh, bd, bevel), m, x, y, z);
+@@ -261,6 +334,7 @@ function roomShell(THREE, plan, mats, ts){
+   for(const s of [-1, 1]){                                   // skirting and rail on the side walls
+     box(3, 12, length, s * (wallHalf - 1.5), ROOM_FLOOR_Y + 6, midZ, mats.wood, 1);
+     box(3, 3.5, length, s * (wallHalf - 1.5), 25, midZ, mats.wood, 1.2);
++    box(2, 101, length, s * (wallHalf - 1), -26, midZ, mats.wood, 0.5);
+   }
+   return roomMerge(THREE, gr);
+ }
+@@ -307,10 +381,15 @@ function buildRoom(THREE, renderer, layout, quality){
+   put(shell, 'walls');
+   const ceiling = put(roomCeiling(THREE, plan, mats, ts), 'ceiling');
+   const extras = buildRoomExtras(THREE, renderer, plan, quality); group.add(extras.group);
+-  put(bookWall(THREE, -wallHalf, -inner, zBack, mats, 101, extras.cuts), 'backShelvesLeft');
+-  put(bookWall(THREE, inner, wallHalf, zBack, mats, 118, extras.cuts), 'backShelvesRight');
++  put(bookWall(THREE, -plan.bayOut, -inner, zBack, mats, 101, extras.cuts), 'backShelvesLeft');
++  put(bookWall(THREE, inner, plan.bayOut, zBack, mats, 118, extras.cuts), 'backShelvesRight');
++  if(wallHalf - 176 > 14){
++    put(bookWall(THREE, -wallHalf, -176, zBack, mats, 133, []), 'endShelvesLeft');
++    put(bookWall(THREE, 176, wallHalf, zBack, mats, 150, []), 'endShelvesRight');
++  }
++  put(roomDecor(THREE, plan, mats), 'decor');
+   put(roomDesk(THREE, plan, mats), 'desk');
+-  put(roomWindow(THREE, plan.window, mats), 'window');
++  put(roomWindow(THREE, plan.window, mats), 'window').rotation.y = -Math.PI / 2;
+   put(roomTable(THREE, layout.tableW, layout.tableD, mats), 'table');
+ 
+   const rug = put(new THREE.Mesh(new THREE.PlaneGeometry(Math.min(2 * wallHalf - 30, layout.tableW + 100), layout.tableD + 130),

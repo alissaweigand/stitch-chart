@@ -406,7 +406,7 @@ test('rounded chest, no mannequin', async () => {
   }, [ids.front, ids.back]);
   assert.ok(r.depth >= 14, 'chest depth ' + r.depth);
   assert.ok(r.names.every(n => /^(piece-|trim$)/.test(n)), r.names.join());
-  assert.ok(r.names.filter(n => n === 'trim').length === 4, 'neck, hem and two cuffs: ' + r.names);
+  assert.ok(r.names.filter(n => n === 'trim').length === 6, 'neck, hem, two cuffs and two armhole seams: ' + r.names);
   await pg.ctx.close();
 });
 
@@ -461,4 +461,137 @@ test('an imported sweater keeps an open neck', async () => {
     assert.deepEqual(pg.errors, []);
     await pg.ctx.close();
   }
+});
+
+// ---- round 4: the relaxed sweater
+// the sweater as it was saved before round 4: 84-stitch sleeves, pieces with no rib
+const OLD_SWEATER = `(() => {
+  const old = () => grid(84, 150).shape((x, y) => { let half = y < 20 ? 22 : Math.min(42, 22 + Math.floor((y - 20) / 5) + 1);
+    if(y >= 112){ const t = (y - 112) / 37; half = 7 + 35 * Math.pow(0.5 + 0.5 * Math.cos(Math.PI * Math.min(1, t)), 0.75); }
+    return Math.abs(x + 0.5 - 42) <= half; });
+  const p = boardFrom('Old sweater', [{name:'Back', kind:'back', g:bodyPiece(true)}, {name:'Front', kind:'front', g:bodyPiece(false)},
+    {name:'Left sleeve', kind:'sleeve', arm:'left', g:old()}, {name:'Right sleeve', kind:'sleeve', arm:'right', g:old()}], null);
+  p.pieces.forEach(r => { delete r.rib; }); p.cells = p.cells.map(c => c === NS ? NS : '#2E8B57'); forgetIslands(p); openPattern(p); save();
+  return p.id;
+})()`;
+// the way round each row of a sleeve, from the cuff to a little above where the cap starts: [{h, girth}]
+const SLEEVE_ROWS = `window.sleeveRows = id => {
+  const rec = cur.pieces.find(r => r.id === id), v = pieceView(cur, rec), vs = verts(id), mesh = asm.pieces.find(q => q.id === id).mesh, uv = [];
+  mesh.traverse(m => { if (m.isMesh && m.userData.face === 'front') { const a = m.geometry.attributes.uv; for (let i = 0; i < a.count; i++) uv.push([a.getX(i), a.getY(i)]); } });
+  const jU = pieceEdges(v, 'sleeve').cap[0].r + 1, rows = new Map();
+  uv.forEach(([u, t], i) => { const q = Math.round(u * v.cols), j = Math.round((1 - t) * v.rows); (rows.get(j) || rows.set(j, new Map()).get(j)).set(q, vs[i]); });
+  const len = (v.rows - jU) * 10 / cur.grows, H0 = len - 9 * len / 40, out = [];
+  [...rows.keys()].sort((a, b) => b - a).forEach(j => {
+    const h = (v.rows - j) * 10 / cur.grows; if (h > H0 + 2 || j <= 0 || j >= v.rows) return;
+    const live = q => [j - 1, j].every(r => v.cells[r * v.cols + q] !== NS), cols = [...Array(v.cols).keys()].filter(live);
+    const pts = [...rows.get(j)].filter(([q]) => q >= cols[0] && q <= cols[cols.length - 1] + 1).sort((a, b) => a[0] - b[0]).map(e => e[1]);
+    let girth = 0; for (let i = 1; i < pts.length; i++) girth += Math.hypot(...pts[i].map((x, c) => x - pts[i - 1][c]));
+    out.push({ h, girth });
+  });
+  return out;
+}`;
+const biggestStep = rows => rows.reduce((m, r, i) => i ? Math.max(m, Math.abs(r.girth - rows[i - 1].girth)) : 0, 0);
+
+for (const [name, make] of [['new', sweater], ['old 84-stitch', async pg => { await pg.evaluate(OLD_SWEATER); }]]) {
+  test(`no step in the ${name} sleeve's girth at the cap`, async () => {
+    const pg = await app(); await make(pg); await build(pg); await pg.evaluate(SLEEVE_ROWS); await pg.evaluate(() => asm.setT(1));
+    for (const arm of ['left', 'right']) {
+      const rows = await pg.evaluate(s => sleeveRows(s), await id(pg, 'sleeve', arm));
+      assert.ok(rows.length > 40, 'rows measured ' + rows.length);
+      // the chart itself widens two stitches (1 cm) at a time, and a fold lies across some rows
+      assert.ok(biggestStep(rows) <= 1.5, `${arm}: ${biggestStep(rows).toFixed(2)} cm between neighbouring rows`);
+    }
+    const gaps = await pg.evaluate(() => asm.seamKeys.map(k => asm.seamGap(k)));
+    assert.ok(gaps.length === 8 && gaps.every(g => g <= 0.3), `seam gaps ${gaps}`);
+    await pg.ctx.close();
+  });
+}
+
+test('the preset sweater has a 72-stitch upper arm and marks its rib', async () => {
+  const pg = await app(); await sweater(pg);
+  const r = await pg.evaluate(() => cur.pieces.map(rec => { const v = pieceView(cur, rec); return { kind: rec.kind, cols: v.cols, rib: rec.rib }; }));
+  r.forEach(p => assert.equal(p.rib, 15, p.kind + ' rib rows (5.5 cm)'));
+  assert.deepEqual(r.filter(p => p.kind === 'sleeve').map(p => p.cols), [72, 72]);
+  for (const card of ['Plain front', 'Back', 'Sleeve']) {
+    await preset(pg, 'Sweater', card);
+    assert.equal(await pg.evaluate(() => cur.pieces[0].rib), 15, card);
+  }
+  await preset(pg, 'Scarf', 'Simple scarf');
+  assert.equal(await pg.evaluate(() => cur.pieces[0].rib), undefined);
+  await pg.ctx.close();
+});
+
+test('an old saved sweater opens with its own stitches and no rib', async () => {
+  const pg = await app();
+  const pid = await pg.evaluate(OLD_SWEATER);
+  const snap = () => pg.evaluate(() => JSON.stringify([cur.cols, cur.rows, cur.cells, cur.pieces.map(r => [r.kind, r.box, r.rib ?? null])]));
+  const was = await snap();
+  await pg.waitForTimeout(800);   // the save is delayed
+  await pg.reload(); await pg.waitForTimeout(500);
+  await pg.evaluate(i => { hideHome(); openPattern(store.patterns.find(p => p.id === i)); }, pid);
+  assert.equal(await snap(), was);
+  await build(pg);
+  assert.ok(await pg.evaluate(() => asm.seamKeys.every(k => asm.seamGap(k) <= 0.3)));
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});
+
+test('rib pulls the hem and cuffs in; without it they stay easy', async () => {
+  const measure = async strip => {
+    const pg = await app(); await sweater(pg);
+    if (strip) await pg.evaluate(() => { cur.pieces.forEach(r => { delete r.rib; }); });
+    await build(pg); await pg.evaluate(DRAWN); await pg.evaluate(SLEEVE_ROWS); await pg.evaluate(() => asm.setT(1));
+    const hem = await pg.evaluate(f => {
+      const vs = drawn(f), low = Math.min(...vs.map(v => v[1]));
+      const width = (a, b) => { const s = vs.filter(v => v[1] >= low + a && v[1] <= low + b).map(v => v[0]); return Math.max(...s) - Math.min(...s); };
+      return { hem: width(0, 1), up: width(6, 7) };
+    }, await id(pg, 'front'));
+    const rows = await pg.evaluate(s => sleeveRows(s), await id(pg, 'sleeve', 'left'));
+    const girth = h => rows.reduce((a, r) => Math.abs(r.h - h) < Math.abs(a.h - h) ? r : a).girth;
+    await pg.ctx.close();
+    return { ...hem, cuff: girth(2), above: girth(8) };
+  };
+  const rib = await measure(false), plain = await measure(true);
+  assert.ok(rib.hem <= 0.92 * rib.up && rib.hem < plain.hem - 2, `hem ${JSON.stringify({ rib, plain })}`);
+  assert.ok(rib.cuff <= 0.85 * rib.above && rib.cuff < plain.cuff - 1.5, `cuff ${JSON.stringify({ rib, plain })}`);
+});
+
+test('the armhole scoops in between underarm and shoulder', async () => {
+  const { pg, ids } = await worn();
+  const r = await pg.evaluate(f => {
+    const vs = drawn(f), top = Math.max(...vs.map(v => v[1])), under = asm.armLine('left').underarm[1];
+    const edge = t => Math.max(...vs.filter(v => Math.abs(v[1] - (under + t * (top - under))) < 0.8).map(v => Math.abs(v[0])));
+    return { mid: edge(0.45), high: edge(0.8) };
+  }, ids.front);
+  assert.ok(r.mid <= r.high - 0.8, JSON.stringify(r));
+  await pg.ctx.close();
+});
+
+test('a thin cord marks each armhole seam', async () => {
+  const { pg } = await worn();
+  assert.equal(await pg.evaluate(() => asm.group.children.filter(c => c.name === 'trim').length), 6, 'neck, hem, two cuffs and two armholes');
+  await pg.ctx.close();
+});
+
+test('a sleeve with a flat top (no cap) still joins the body', async () => {
+  const pg = await app();
+  await pg.evaluate(() => {
+    const flat = () => grid(72, 110).shape((x, y) => Math.abs(x + 0.5 - 36) <= Math.min(36, 22 + Math.floor(y / 6)));
+    openPattern(boardFrom('Flat sleeves', [{name:'Back', kind:'back', g:bodyPiece(true)}, {name:'Front', kind:'front', g:bodyPiece(false)},
+      {name:'Left sleeve', kind:'sleeve', arm:'left', g:flat()}, {name:'Right sleeve', kind:'sleeve', arm:'right', g:flat()}], null));
+  });
+  await build(pg);
+  const r = await pg.evaluate(() => { asm.setT(1); return { keys: asm.seamKeys, gaps: asm.seamKeys.map(k => asm.seamGap(k)), arms: [!!asm.armLine('left'), !!asm.armLine('right')] }; });
+  assert.deepEqual(r.keys, KEYS);
+  assert.ok(r.gaps.every(g => g <= 0.3), `gaps ${r.gaps}`);
+  assert.deepEqual(r.arms, [true, true]);
+  assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});
+
+test('rib changes neither the board picture nor the PNG export', async () => {
+  const pg = await app(); await sweater(pg);
+  const r = await pg.evaluate(() => { const a = draw(true).toDataURL(); cur.pieces.forEach(r => { delete r.rib; }); return a === draw(true).toDataURL(); });
+  assert.ok(r);
+  await pg.ctx.close();
 });

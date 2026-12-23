@@ -6,9 +6,10 @@ const { openApp, THREE_LOCAL, ROOT, closeName } = require('./helpers');
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js';
 const DESK = { width: 1200, height: 800 }, PHONE = { width: 390, height: 844 };
 
+const route = pg => pg.ctx.route(THREE_URL, r => r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(THREE_LOCAL), headers: { 'Access-Control-Allow-Origin': '*' } }));
 async function studioPage({ viewport = DESK, reducedMotion, preset = ['Sweater', 'Whole sweater'] } = {}) {
   const pg = await openApp({ skipHome: false, viewport, reducedMotion });
-  await pg.ctx.route(THREE_URL, r => r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(THREE_LOCAL), headers: { 'Access-Control-Allow-Origin': '*' } }));
+  await route(pg);
   await pg.locator('.tile', { hasText: new RegExp('^' + preset[0]) }).first().click();
   await pg.locator('.card', { hasText: preset[1] }).click(); await closeName(pg); await pg.waitForTimeout(300);
   return pg;
@@ -34,4 +35,35 @@ async function shot(pg, name) {
   await pg.screenshot({ path: path.join(dir, name + '.png') });
 }
 
-module.exports = { studioPage, stripes, openEnd, shot, DESK, PHONE };
+// where an object lands on screen (-1..1), from its own points; `seen` is the share of them in the frame and not hidden
+const onScreen = (pg, name, sample = 0) => pg.evaluate(([name, sample]) => {
+  const T = studio.THREE, cam = studio.camera, scene = studio.scene; cam.updateMatrixWorld(); scene.updateMatrixWorld(true);
+  const o = scene.getObjectByName(name); if (!o) return null;
+  const points = [], v = new T.Vector3();
+  o.traverse(m => { if (!m.isMesh) return; const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) points.push(v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).clone()); });
+  const ndc = points.map(p => p.clone().project(cam));
+  const out = { x0: Math.min(...ndc.map(p => p.x)), x1: Math.max(...ndc.map(p => p.x)), y0: Math.min(...ndc.map(p => p.y)), y1: Math.max(...ndc.map(p => p.y)) };
+  if (sample) {
+    const ray = new T.Raycaster(), step = Math.max(1, Math.floor(points.length / sample));
+    let n = 0, seen = 0;
+    for (let i = 0; i < points.length; i += step) {
+      n++;
+      if (Math.abs(ndc[i].x) > 1 || Math.abs(ndc[i].y) > 1) continue;
+      ray.setFromCamera(new T.Vector2(ndc[i].x, ndc[i].y), cam);
+      let hit = ray.intersectObject(scene, true).find(h => h.object.isMesh && h.object.visible && !(h.object.material.transparent))?.object;
+      while (hit && hit !== o) hit = hit.parent;
+      if (hit) seen++;
+    }
+    out.seen = seen / n;
+  }
+  return out;
+}, [name, sample]);
+const inFrame = s => Math.max(-s.x0, s.x1, -s.y0, s.y1) <= 1;
+// world box of a named part
+const box = (pg, name) => pg.evaluate(name => {
+  studio.scene.updateMatrixWorld(true);
+  const b = new studio.THREE.Box3().setFromObject(studio.scene.getObjectByName(name), true);
+  return { x0: b.min.x, x1: b.max.x, y0: b.min.y, y1: b.max.y, z0: b.min.z, z1: b.max.z };
+}, name);
+const overlap = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1 && a.z0 < b.z1 && b.z0 < a.z1;
+module.exports = { route, studioPage, stripes, openEnd, shot, onScreen, box, inFrame, overlap, DESK, PHONE };

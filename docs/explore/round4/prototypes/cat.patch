@@ -1,0 +1,26 @@
+diff --git a/index.html b/index.html
+index 7080c40..ae8bac2 100644
+--- a/index.html
++++ b/index.html
+@@ -416,6 +416,8 @@
+ <script src="js/studio/books.js"></script>
+ <script src="js/studio/room.js"></script>
+ <script src="js/studio/room-extras.js"></script>
++<script src="js/studio/room-cat.js"></script>
++<script src="js/studio/room-yarn.js"></script>
+ <script src="js/studio/mirror.js"></script>
+ <script src="js/studio/lighting.js"></script>
+ <script src="js/studio/garment-shape.js"></script>
+diff --git a/js/studio/room-extras.js b/js/studio/room-extras.js
+index ec46c36..bf869b0 100644
+--- a/js/studio/room-extras.js
++++ b/js/studio/room-extras.js
+@@ -275,7 +275,7 @@ function buildRoomExtras(THREE, renderer, plan, quality){
+   const phone = quality === 'phone', cuts = [];
+   const group = new THREE.Group(); group.name = 'extras';
+   const gold = studioGold(THREE, renderer, {roughness: 0.34});
+-  group.add(extrasYarn(THREE, plan, phone, cuts), extrasCat(THREE, plan, phone, cuts),
++  group.add((window.NEW_YARN ? extrasYarnNew : extrasYarn)(THREE, plan, phone, cuts), (window.CAT_VARIANT && CAT_DESIGNS[window.CAT_VARIANT] ? extrasCatNew(THREE, plan, phone, cuts, window.CAT_VARIANT) : extrasCat(THREE, plan, phone, cuts)),
+     extrasPainting(THREE, plan, gold), ...extrasChairs(THREE, {...plan, phone}));
+   const dispose = () => {
+     const seen = new Set(), kill = r => { if(r && !seen.has(r)){ seen.add(r); r.dispose(); } };

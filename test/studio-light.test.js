@@ -220,7 +220,7 @@ test('finish: the room is a little brighter, and white wool keeps its stitches',
 // boxes of the desktop end view: bookshelves behind, and the sweater, table and mat in front
 const SHELVES = [0.1, 0.08, 0.3, 0.5], SHARP = { sweater: [0.45, 0.55, 0.55, 0.75], mat: [0.4, 0.92, 0.6, 0.98] };
 // a strip of bare table just inside its far edge; how deep the table is follows the mat, so the edge is asked of the camera
-const tableStrip = () => { const e = (1 - new studio.THREE.Vector3(0, 0, -studio.layout.tableD / 2).project(studio.camera).y) / 2; return [0.3, e + 0.005, 0.4, e + 0.015]; };
+const tableStrip = () => { const e = (1 - new studio.THREE.Vector3(0, 0, (studio.layout.tableZ || 0) - studio.layout.tableD / 2).project(studio.camera).y) / 2; return [0.3, e + 0.005, 0.4, e + 0.015]; };
 const drawn = (pg, how) => pg.evaluate(how => {
   studio.post.blur = how.blur !== false; studio.post.render();
 }, how).then(() => picture(pg)).then(() => pg.evaluate(tableStrip)).then(table => pg.evaluate(([SHELVES, SHARP]) => {

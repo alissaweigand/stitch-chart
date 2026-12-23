@@ -1,0 +1,44 @@
+diff --git a/index.html b/index.html
+index 7080c40..facaa8f 100644
+--- a/index.html
++++ b/index.html
+@@ -415,6 +415,7 @@
+ <script src="js/studio/layout.js"></script>
+ <script src="js/studio/books.js"></script>
+ <script src="js/studio/room.js"></script>
++<script src="js/studio/armchair.js"></script>
+ <script src="js/studio/room-extras.js"></script>
+ <script src="js/studio/mirror.js"></script>
+ <script src="js/studio/lighting.js"></script>
+diff --git a/js/studio/room-extras.js b/js/studio/room-extras.js
+index ec46c36..27b5c0c 100644
+--- a/js/studio/room-extras.js
++++ b/js/studio/room-extras.js
+@@ -256,16 +256,20 @@ function extrasChair(THREE, phone, velvet, trim){
+ // one in each back corner, turned a little towards the table
+ function extrasChairs(THREE, plan){
+   const {camera, wallHalf, desk, zBack} = plan;
+-  const velvet = new THREE.MeshPhysicalMaterial({vertexColors: true, roughness: 0.82, sheen: 1, sheenRoughness: 0.4,
+-    sheenColor: new THREE.Color('#5C82DA'), emissive: 0x050B1E});
+-  const trim = new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.55, emissive: 0x0E0905});
++  const style = window.ARMCHAIR_STYLE || 'A';
++  const one = buildArmchair(THREE, {style, phone: plan.phone, leg: 39});
++  const vel = one.getObjectByName('velvet'), wood = one.getObjectByName('wood'), contact = one.getObjectByName('contact');
++  vel.material.emissive.set(0x040A1C); wood.material.emissive.set(0x0E0703);
++  vel.castShadow = wood.castShadow = false; contact.position.y = 1.2;
+   // between the bookcases and the table's far edge, and in from the edges of the view
+-  const size = 0.9, z = zBack + 67, seen = camera.halfH * (camera.dist - z);
+-  const x = Math.max(desk.w / 2 + 36, Math.min(wallHalf - 39, seen - 42));
++  const size = 0.82, z = zBack + 74, seen = camera.halfH * (camera.dist - z);
++  const x = Math.max(desk.w / 2 + 36, Math.min(wallHalf - 44, seen - 52));
++  const two = one.clone();
+   return [-1, 1].map(s => {
+     const group = new THREE.Group(); group.name = s < 0 ? 'armchair-left' : 'armchair-right';
+-    group.add(...extrasChair(THREE, plan.phone, velvet, trim));
+-    group.position.set(s * x, ROOM_FLOOR_Y, z); group.rotation.y = -s * 0.42; group.scale.setScalar(size);
++    group.add(...(s < 0 ? one.children.slice() : two.children));
++    group.position.set(s * x, ROOM_FLOOR_Y, z); group.rotation.y = -s * 0.2; group.scale.setScalar(size);
++    group.getObjectByName('contact').rotation.z = s * 0.2;
+     return group;
+   });
+ }

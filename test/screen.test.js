@@ -49,12 +49,21 @@ test('no cream anywhere on the design screen, and oak behind the mat', async () 
   }
 });
 
-test('the mat is the same size for every project and takes most of the window', async () => {
+test('the mat takes most of the window for every project, and stops at 260 cm wide', async () => {
   for (const viewport of SIZES) {
     const boxes = [];
-    for (const p of [SCARF, HAT, SWEATER]) { const pg = await preset(viewport, ...p); boxes.push(await mat(pg)); await pg.ctx.close(); }
-    for (const b of boxes) for (const k of ['x', 'y', 'w', 'h']) assert.ok(Math.abs(b[k] - boxes[0][k]) <= 1, `${k} ${JSON.stringify(boxes)}`);
-    assert.ok(boxes[0].w >= .8 * viewport.width, `mat ${boxes[0].w} of ${viewport.width}`);
+    for (const p of [SCARF, HAT, SWEATER]) {
+      const pg = await preset(viewport, ...p), box = await mat(pg);
+      boxes.push({ ...box, cm: box.w / await pg.evaluate(() => cellW(cur) * cur.gsts / 10) }); await pg.ctx.close();
+    }
+    const full = boxes[1];   // the hat's: nothing caps it
+    assert.ok(full.w >= .8 * viewport.width, `mat ${full.w} of ${viewport.width}`);
+    for (const b of boxes) {
+      for (const k of ['y', 'h']) assert.ok(Math.abs(b[k] - full[k]) <= 1, `${k} ${JSON.stringify(boxes)}`);
+      assert.ok(b.cm <= 260.5, `mat ${b.cm} cm wide`);
+      assert.ok(Math.abs(b.w - full.w) <= 1 || Math.abs(b.cm - 260) <= 1, `narrower only at 260 cm ${JSON.stringify(boxes)}`);
+      assert.ok(Math.abs(b.x + b.w / 2 - (full.x + full.w / 2)) <= 1, `in the middle ${JSON.stringify(boxes)}`);
+    }
   }
 });
 
@@ -345,6 +354,24 @@ test('the selected piece has its actions in a glass bubble beside it, on the mat
   }
 });
 
+test('a long scarf: the bubble never covers it: above, or beside it where there is no room above', async () => {
+  for (const viewport of [DESK, { width: 844, height: 390 }]) {
+    const pg = await preset(viewport, 'Scarf', 'Striped scarf');
+    await pg.evaluate(() => selectPiece(cur.pieces[0].id));
+    const b = await rect(pg, '#pieceBox'), bar = await rect(pg, '#bottomBar'), piece = await pg.evaluate(() => {
+      const I = pieceIsland(cur, cur.pieces[0]), w = $('cvWrap').getBoundingClientRect(), m = M();
+      return { x0: w.left + m.l + I.q0 * cellW(cur), x1: w.left + m.l + (I.q1 + 1) * cellW(cur), y0: w.top + m.t + I.r0 * cellH(cur) };
+    });
+    const at = `${JSON.stringify({ b, piece })} at ${viewport.width}`;
+    assert.ok(b.x >= piece.x1 || b.x + b.w <= piece.x0 || b.y + b.h <= piece.y0, 'over the scarf: ' + at);
+    assert.ok(b.x >= 0 && b.y >= 0 && b.y + b.h <= bar.y, 'in the open: ' + at);
+    assert.ok(b.h <= 112, 'at most two rows: ' + at);
+    const covered = await pg.evaluate(() => ['pieceName', 'pieceDup', 'pieceKnit', 'piece3d', 'pieceRemove'].filter(id => { const r = $(id).getBoundingClientRect(), h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !$(id).contains(h); }));
+    assert.deepEqual(covered, [], at);
+    await pg.ctx.close();
+  }
+});
+
 test('in knit mode the drawer holds the knitting settings: open from 900 px up, shut below', async () => {
   for (const [viewport, open] of [[DESK, true], [{ width: 900, height: 700 }, true], [{ width: 800, height: 700 }, false], [PHONE, false]]) {
     const pg = await preset(viewport, ...HAT);
@@ -414,6 +441,36 @@ for (const [card, openIt] of [['colour card', () => $('palette').classList.add('
       return { pinched, tapPaints: cells() !== before };
     });
     assert.deepEqual(r, { pinched: true, tapPaints: true });
+    assert.deepEqual(pg.errors, []); await pg.ctx.close();
+  });
+}
+
+// how much of the pieces' box shows on the mat, and how wide the mat is
+const chartSeen = pg => pg.evaluate(() => {
+  const s = $('stage'), sr = s.getBoundingClientRect(), w = $('cvWrap').getBoundingClientRect(), m = M(), b = piecesBox(cur);
+  const L = sr.left + s.clientLeft, T = sr.top + s.clientTop;
+  const part = (a0, a1, v0, v1) => Math.max(0, Math.min(a1, v1) - Math.max(a0, v0)) / (a1 - a0);
+  return { mat: s.clientWidth,
+    x: part(w.left + m.l + b.q0 * cellW(cur), w.left + m.l + (b.q1 + 1) * cellW(cur), L, L + s.clientWidth),
+    y: part(w.top + m.t + b.r0 * cellH(cur), w.top + m.t + (b.r1 + 1) * cellH(cur), T, T + s.clientHeight) };
+});
+for (const [preset, from, to] of [
+  [['Sweater', 'Whole sweater'], { width: 390, height: 844 }, { width: 844, height: 390 }],
+  [['Scarf', 'Striped scarf'], { width: 390, height: 844 }, { width: 844, height: 390 }],
+  [['Sweater', 'Whole sweater'], { width: 1440, height: 900 }, { width: 390, height: 844 }],
+  [['Scarf', 'Striped scarf'], { width: 1440, height: 900 }, { width: 390, height: 844 }],
+]) {
+  test(`${preset[1]}: ${from.width} wide to ${to.width} and back keeps the chart`, async () => {
+    const pg = await openApp({ skipHome: false, viewport: from });
+    await pg.locator('.tile', { hasText: new RegExp('^' + preset[0]) }).first().click();
+    await pg.locator('.card', { hasText: preset[1] }).click(); await closeName(pg);
+    await pg.waitForTimeout(800);
+    const was = await chartSeen(pg);
+    await pg.setViewportSize(to); await pg.waitForTimeout(900);
+    await pg.setViewportSize(from); await pg.waitForTimeout(900);
+    const now = await chartSeen(pg);
+    assert.ok(now.mat > from.width / 2, `mat ${now.mat}px wide`);
+    assert.ok(now.x >= was.x - 0.05 && now.y >= was.y - 0.05, `showed ${JSON.stringify(was)}, shows ${JSON.stringify(now)}`);
     assert.deepEqual(pg.errors, []); await pg.ctx.close();
   });
 }

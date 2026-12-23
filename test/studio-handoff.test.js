@@ -73,21 +73,7 @@ test('zoomed in and scrolled, the piece still starts where it was', async () => 
   await pg.ctx.close();
 });
 
-for (const [type, preset] of [['Hat', ''], ['Sweater', 'Whole sweater']]) {
-  test(`at the end the mat covers 88 % of the table (${type})`, async () => {
-    const pg = await project(type, preset);
-    await open3d(pg);
-    const r = await pg.evaluate(() => {
-      const size = o => { const b = new studio.THREE.Box3().setFromObject(o, true); return b.getSize(new studio.THREE.Vector3()); };
-      const m = size(studio.scene.getObjectByName('mat')), t = size(studio.room.group.getObjectByName('table'));
-      return [m.x / t.x, m.z / t.z];
-    });
-    assert.ok(r.every(v => Math.abs(v - 0.88) <= 0.01), 'share ' + r);
-    await pg.ctx.close();
-  });
-}
-
-test('nothing but oak and mat shows round the edges at the start', async () => {
+test('nothing but table and mat shows round the edges at the start', async () => {
   for (const viewport of [DESK, PHONE]) {
     const pg = await project('Sweater', 'Whole sweater', { viewport });
     await open3d(pg);
@@ -96,8 +82,8 @@ test('nothing but oak and mat shows round the edges at the start', async () => {
       // paint the background and everything in the room magenta, then look along the screen's edges
       const M = new studio.THREE.MeshBasicMaterial({ color: 0xff00ff, toneMapped: false, side: studio.THREE.DoubleSide }), was = [];
       studio.scene.background = new studio.THREE.Color(0xff00ff);
-      const apron = studio.scene.getObjectByName('oak-surround');
-      studio.room.group.traverse(o => { if (o.isMesh && o !== apron && o !== studio.scene.getObjectByName('mat')) { was.push([o, o.material]); o.material = M; } });
+      const table = studio.room.group.getObjectByName('table');
+      studio.room.group.traverse(o => { let p = o; while (p && p !== table) p = p.parent; if (o.isMesh && !p) { was.push([o, o.material]); o.material = M; } });
       studioDebug.seek(0);
       const src = studioDebug.canvas, c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
       const g = c.getContext('2d'); g.drawImage(src, 0, 0);
@@ -414,7 +400,7 @@ test('a seam handle dragged after sync replaced the project does not pass the ol
     rp.cells = old.cells.map(c => c === NS ? c : '#00ff00');
     store.patterns[store.patterns.indexOf(old)] = rp; openPattern(rp);
   });
-  await pg.locator('.seam-handle:visible .seam-up').first().click();
+  await pg.locator('.seam-handle:visible input').first().press('ArrowDown');
   assert.equal(await pg.evaluate(() => studioDebug.warm), false);
   await pg.ctx.close();
 });
@@ -432,4 +418,29 @@ test('the hidden rebuild waits for a held stroke to end', async () => {
   await warm(pg);
   assert.deepEqual(pg.errors, []);
   await pg.ctx.close();
+});
+
+test('while the chart glides back to her zoom, pressing on it paints nothing', async () => {
+  const pg = await project('Sweater', 'Whole sweater', { viewport: DESK });
+  await pg.evaluate(() => { cur.zoom = 17; draw(); setTool('paint'); });
+  await open3d(pg);
+  const cells = () => pg.evaluate(() => cur.cells.join('|'));
+  const was = await cells();
+  await pg.mouse.move(700, 450);
+  await pg.evaluate(() => { closeStudio(); });
+  await pg.waitForFunction(() => document.getElementById('studio').hidden && cur.zoom > 0 && Math.abs(cur.zoom - 17) > 1, null, { polling: 'raf', timeout: 10000 });
+  await pg.mouse.down(); await pg.mouse.move(820, 500, { steps: 3 }); await pg.mouse.up();
+  await pg.waitForFunction(() => Math.abs(cur.zoom - 17) < 0.05);
+  await pg.waitForTimeout(400);   // the zoom is all but there a frame or two before the glide ends
+  assert.equal(await cells(), was);
+  // and once it has arrived, painting works again
+  const a = await pg.evaluate(() => {
+    for (let y = 250; y < 650; y += 20) for (let x = 300; x < 1100; x += 20) {
+      if (document.elementFromPoint(x, y) !== $('cv')) continue;
+      const c = cellAt({ clientX: x, clientY: y }); if (c && cur.cells[c.r * cur.cols + c.q] === '') return { x, y };
+    }
+  });
+  await pg.mouse.click(a.x, a.y); await pg.waitForTimeout(100);
+  assert.notEqual(await cells(), was);
+  assert.deepEqual(pg.errors, []); await pg.ctx.close();
 });

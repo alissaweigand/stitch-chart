@@ -1,17 +1,29 @@
-/* The design screen is one dark-oak table with the sage mat on it. The wood is painted once, on .app; the
-   stage's border is see-through, so the grain runs on round the mat. CSS only, so never in print/export. */
+/* The design screen is the mahogany table with the sage mat on it. The wood is its own canvas (#tableWood, placed by
+   js/mat-art.js to match the 3D table) behind everything; the stage's border is see-through, so it shows round the
+   mat. The mat's edge and ruler are another canvas over the chart (#matFrame). Never in print/export. */
+/* oak under the wood, on the page and the app. The app is its own layer so the wood (z-index -1) paints over its oak.
+   With 3D open it stops being one, so the studio inside it lies over everything as before; html's oak stands in */
 html{background:var(--oak)}
-.app{background-color:var(--oak);
-  background-image:repeating-linear-gradient(178deg,
-    color-mix(in srgb,var(--oak),#000 18%) 0 2px,var(--oak) 2px 8px,color-mix(in srgb,var(--oak),#ffdcb4 7%) 8px 10px,var(--oak) 10px 19px)}
-.stage{border:solid transparent;border-width:0 var(--edge) var(--edge-bottom);
-  border-radius:calc(var(--edge) + 6px) calc(var(--edge) + 6px) calc(var(--edge) + 6px) calc(var(--edge) + 6px) / 6px 6px calc(var(--edge-bottom) + 6px) calc(var(--edge-bottom) + 6px);background-clip:padding-box;
+body:has(#studio:not([hidden])){background:none}
+.app{position:relative;isolation:isolate;background-color:var(--oak)}
+.app:has(#studio:not([hidden])){isolation:auto;background:none}
+#tableWood{position:fixed;z-index:-1;pointer-events:none}
+/* past the table's own edge (a very long piece on a wide screen): the room's floor from above, dim */
+#tableFloor{position:fixed;z-index:-2;pointer-events:none}
+#tableWood[hidden],#tableFloor[hidden]{display:none}
+#matFrame{position:fixed;z-index:2;pointer-events:none}
+.work:has(#cvWrap[hidden]) #matFrame,.app:has(canvas.knit) #matFrame{display:none}
+/* --mat-side: wider than --edge when the mat stops at 260 cm */
+.stage{border:solid transparent;border-width:0 var(--mat-side,var(--edge)) var(--edge-bottom);
+  border-radius:calc(var(--mat-side,var(--edge)) + 11px) calc(var(--mat-side,var(--edge)) + 11px) calc(var(--mat-side,var(--edge)) + 11px) calc(var(--mat-side,var(--edge)) + 11px) / 11px 11px calc(var(--edge-bottom) + 11px) calc(var(--edge-bottom) + 11px);
+  background-clip:padding-box;
   background-color:var(--mat);display:flex;flex-direction:column;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.5) transparent}
+.stage > .cvwrap > canvas:not(.knit){border-radius:11px}
 /* dragged all the way down, the chart is gone and so is its edge */
 #splitTab.bottom:not([hidden]) ~ .stage{border-width:0}
 #splitTab.bottom:not([hidden]) ~ .stage::after{display:none}
 /* knit mode keeps its paper */
-.stage:has(> #cvWrap:not([hidden]) > canvas.knit){background-color:var(--sunken);display:block;border-width:var(--edge);border-color:var(--oak);border-radius:0}
+.stage:has(> #cvWrap:not([hidden]) > canvas.knit){background-color:var(--sunken);display:block;border-width:var(--edge);border-radius:0}
 /* the board floats in the middle of the mat; the spacer keeps its last rows clear of the bottom bar */
 .stage > .cvwrap:has(> canvas:not(.knit)){flex:none;margin:auto;box-shadow:none;border-radius:0}
 .stage:has(> #cvWrap > canvas:not(.knit))::after{content:"";flex:0 0 var(--bar-space)}

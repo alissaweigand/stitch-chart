@@ -54,6 +54,29 @@ test('frame stays inside its margins', async () => {
   await pg.ctx.close();
 });
 
+test('glass is a rounded rectangle that fills the frame, within the drawing budget', async () => {
+  for (const [quality, most] of [['full', 30000], ['phone', 15000]]) {
+    const pg = await mirrorPage(quality);
+    const r = await pg.evaluate(() => {
+      const {part, plan} = T;
+      const glass = part.group.getObjectByName('mirror'), p = glass.geometry.attributes.position;
+      glass.updateMatrixWorld(true);
+      const pts = Array.from({length: p.count}, (_, i) => new T.THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(glass.matrixWorld));
+      const [cx, cy] = plan.mirror.centre, hw = plan.mirror.w / 2, hh = plan.mirror.h / 2;
+      // a rounded rectangle has points all along its straight sides and none in the very corner
+      const side = pts.filter(q => Math.abs(q.x - cx - hw) < 0.1).map(q => q.y - cy);
+      const corner = pts.some(q => Math.abs(q.x - cx) > hw - 1 && Math.abs(q.y - cy) > hh - 1);
+      let tris = 0;
+      part.group.traverse(o => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
+      return {sideSpan: Math.max(...side) - Math.min(...side), h: plan.mirror.h, corner, tris};
+    });
+    assert.ok(r.sideSpan > r.h * 0.6, `straight side ${r.sideSpan} of ${r.h}`);
+    assert.equal(r.corner, false);
+    assert.ok(r.tris <= most, `${quality}: ${r.tris} triangles`);
+    await pg.ctx.close();
+  }
+});
+
 test('frame is gold and ornate', async () => {
   const pg = await mirrorPage();
   const r = await pg.evaluate(() => {
@@ -81,6 +104,7 @@ test('left stays left', async () => {
       box.position.set(x, 44, 0); scene.add(box);
     }
     part.mirror.refresh(scene, [0, 44, 0], true);
+    scene.children.filter(o => o.isMesh).forEach(o => o.visible = false);   // only the glass's picture of them
     return glassRow();
   });
   // where along the row each colour sits
@@ -99,6 +123,7 @@ test('the picture is blurred', async () => {
       wall.position.set(x, 45, 0); scene.add(wall);
     }
     part.mirror.refresh(scene, [0, 44, 0], true);
+    scene.children.filter(o => o.isMesh).forEach(o => o.visible = false);   // only the glass's picture of them
     return glassRow();
   });
   const v = row.map(p => (p[0] + p[1] + p[2]) / 3), lo = Math.min(...v), hi = Math.max(...v);

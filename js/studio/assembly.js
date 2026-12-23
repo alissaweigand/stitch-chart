@@ -1,5 +1,5 @@
 /* ---------- the pieces as 3D meshes that lift off the mat and join ---------- */
-// buildAssembly(THREE, board, layout, opts) -> {group, setT, setHover, setRound, setInsideOut, seamKeys, seamMid,
+// buildAssembly(THREE, board, layout, opts) -> {group, setT, setHover, setRound, setInsideOut, setStand, lying, seamKeys, seamMid,
 // seamNormal, seamGap, armLine, pieces, centre, radius, setFlat, dispose}. World is cm, y up, table top at y = 0, mat at 0.1.
 //
 // Every piece is a grid of vertices, one per stitch corner but never more than about 120 x 160 (past that every
@@ -7,7 +7,8 @@
 // stitches instead, like the 3D view's tube). A vertex has a flat spot on the mat and a garment spot. The garment spot comes
 // from the maths in garment-shape.js:
 //   - front and back are worn on an invisible form: chest, waist and hem, shoulders on a 19 degree line, a neck
-//     you can look into, armholes left open, ribbing pulled in and a few soft folds;
+//     you can look into, curved armholes left open, a few broad folds, and ribbing pulled in where piece.rib says
+//     there is some;
 //   - a sleeve is a tube from the underarm, 36 degrees out easing to 25 below a soft elbow; its cap rows are curves
 //     from the tube into the armhole (the body's arm edge at the same fraction along it), so they always meet;
 //   - after placing, every body seam is pulled onto the middle of its two edges, matched by fraction along each
@@ -22,6 +23,7 @@ function buildAssembly(THREE, board, layout, opts){
   const rmap = {}, R = key => rmap[key] ?? (opts.seamRound || {})[key] ?? 0.7;
   const sw = 10 / board.gsts, rh = 10 / board.grows, V3 = THREE.Vector3;
   const knitOpt = opts.knitType;
+  let stand = 0;   // a folded piece stood up ("Stand up"): 0 lying .. 1 hanging like any other flat piece
   let hover = 40, curT = 0, insideOut = !!opts.insideOut;
 
   // ---- pieces
@@ -32,6 +34,11 @@ function buildAssembly(THREE, board, layout, opts){
   });
   const byId = id => P.find(p => p.id === id);
   const live = (p, q, r) => q >= 0 && r >= 0 && q < p.cols && r < p.rows && p.v.cells[r * p.cols + q] !== NS;
+
+  const hexOf = c => {
+    if(typeof c === 'string' && c.startsWith('y:')){ const y = ((board.yarns || []).find(y => y.id === c.slice(2)) || {}); c = y.hex || (y.colours && y.colours[0]); }
+    return typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : '#D9C6A1';   // blank stitches are the bare wool
+  };
 
   // ---- seams, as chains of anchor points (flat cell coordinates, with a fraction along the edge)
   const parts = seamParts(board).filter(s => s.pairs.every(([a, b]) => ownerOf(a) && ownerOf(b)));
@@ -73,13 +80,20 @@ function buildAssembly(THREE, board, layout, opts){
     if(front && back && caps.length){
       const e = pieceEdges(p.v, 'sleeve'), mid = p.cols / 2;
       caps[0].pairs.forEach(pr => { const left = pr.A.a.reduce((s, x) => s + x.qa, 0) / pr.A.a.length < mid; if(left) p.capL = pr; else p.capR = pr; });
-      p.jcs = e.cap.length && p.capL && p.capR ? e.cap[0].r + 1 : 0;
+      // (a flat-topped sleeve has no cap: its top row is what goes into the armhole)
+      const top = e.cap.length ? e.cap[0].r : Math.min(...rowExtents(p.v).T.filter(r => r >= 0));
+      p.jcs = p.capL && p.capR ? top + 1 : 0;
+      p.jtop = e.cap.reduce((m, c) => Math.min(m, c.r), top);
     } else p.jcs = 0;
     p.hanging = !!(p.jcs);
-    if(p.hanging) p.jtop = pieceEdges(p.v, 'sleeve').cap.reduce((m, c) => Math.min(m, c.r), 1e9);
   });
   P.forEach(p => { if(p.round) p.role = 'tube'; });
   P.forEach(p => { if(p.role === 'float' && !p.round) p.role = 'sheet'; });
+
+  // ---- a scarf or blanket lies folded on the mat instead (pose.js)
+  const lone = P.length === 1 && P[0].role === 'sheet' ? P[0] : null;
+  const lie = lone && poseKind(lone.v, (board.pieces || []).length, sw, rh);
+  if(lie) lone.pose = posePiece(THREE, lone, lie, sw, rh, ASM_FLAT_Y, hexOf);
 
   // ---- flat spots
   const flatXZ = (p, qf, jf) => [(p.q0 + qf - board.cols / 2) * sw, (p.r0 + jf - board.rows / 2) * rh];
@@ -118,12 +132,15 @@ function buildAssembly(THREE, board, layout, opts){
       // vertex columns and rows: every stitch corner, or every second or third when the piece is big. Rows always
       // include each texture tile's edges and the sleeve's cap rows, so tiles meet and the cap logic lands on a row.
       const phone = opts.quality === 'phone';
-      const sx = Math.max(1, Math.ceil(p.cols / (phone ? ASM_PHONE_COLS : ASM_MAX_COLS))), sy = Math.max(1, Math.ceil(p.rows / (phone ? ASM_PHONE_ROWS : ASM_MAX_ROWS)));
+      // a folded piece is flat between its creases, so it needs a point only every cm or so (and close at the creases)
+      const cm = p.pose ? 1.2 : 0;
+      const sx = Math.max(1, Math.floor(cm / sw), Math.ceil(p.cols / (phone ? ASM_PHONE_COLS : ASM_MAX_COLS))), sy = Math.max(1, Math.floor(cm / rh), Math.ceil(p.rows / (phone ? ASM_PHONE_ROWS : ASM_MAX_ROWS)));
       const xset = new Set([p.cols]), yset = new Set([p.rows]);
       for(let i = 0; i < p.cols; i += sx) xset.add(i);
       for(let j = 0; j < p.rows; j += sy) yset.add(j);
       p.texF.forEach(t => { yset.add(t.row0); yset.add(t.row0 + t.rows); });
       if(p.hanging){ yset.add(p.jcs); yset.add(p.jtop); }
+      if(p.pose){ p.pose.lines('x').forEach(i => xset.add(i)); p.pose.lines('y').forEach(j => yset.add(j)); }
       p.xs = [...xset].sort((a, b) => a - b); p.ys = [...yset].sort((a, b) => a - b);
       p.W1 = p.xs.length; p.H1 = p.ys.length;
       p.xi = new Int32Array(p.cols + 1); p.yi = new Int32Array(p.rows + 1);
@@ -291,12 +308,15 @@ function buildAssembly(THREE, board, layout, opts){
         const tau = d <= 0 ? 0 : gsTaper(d / gsLerp(4, 11, rs), rs);
         z = gsLerp((isF ? 6.6 : -4.2) * kx * nk, n * z, tau) - (1 - tau);
         // ribbing pulls in; soft folds above it and off the underarm, fading out before the side seams
-        const H = y / ky, side = Math.abs(s), pull = 1 - 0.05 * gsSmooth((7 - H) / 3), fold = (c, w) => Math.exp(-(((H - c) / w) ** 2));
-        let f = 0.75 * fold(8.6 + 1.2 * side, 1.7) - 0.45 * fold(12.5 + 2 * side, 1.6) + 0.35 * fold(17 - 3 * side, 1.8) * gsSmooth(side * 1.6)
-          + 0.55 * Math.sin(H * 0.55 + side * 11) * fold(29, 7) * gsSmooth((side - 0.45) / 0.4) + 0.25 * Math.sin(s * 7 + 1.3) * gsSmooth((22 - H) / 14) * (H < 6 ? 0 : 1);
-        if(H < 6) f += 0.22 * Math.sin(s * 78);
+        const H = y / ky, side = Math.abs(s), pull = 1 - (p.rec.rib ? 0.11 : 0.05) * gsSmooth((7.2 - H) / 2.4), fold = (c, w) => Math.exp(-(((H - c) / w) ** 2));
+        // a blouse over the hem and one drag from each underarm
+        const f = 0.6 * fold(9.6 + 1.4 * side, 2.2) - 0.25 * fold(14.5 + 2 * side, 2.6)
+          + 0.7 * Math.sin((H - 27) * 0.42 + side * 5) * fold(29 - 6 * (1 - side), 5.5) * gsSmooth((side - 0.45) / 0.4);
         z += n * f * tau * (1 - side ** 6);
-        const k = 3 * (jj * p.W1 + ii); p.base[k] = x * pull; p.base[k + 1] = y; p.base[k + 2] = z * pull;
+        // a set-in armhole: seen from the front, the seam scoops in above the underarm and comes out to the shoulder
+        const au = gsClamp((y - form.under) / Math.max(1, form.top - 2 - form.under), 0, 1);
+        const scye = p.underRow >= 0 ? 3 * kx * Math.sin(Math.PI * au ** 0.75) * side ** 4 : 0;
+        const k = 3 * (jj * p.W1 + ii); p.base[k] = (x - Math.sign(x) * scye) * pull; p.base[k + 1] = y; p.base[k + 2] = z * pull;
       }
     }
   }
@@ -370,16 +390,20 @@ function buildAssembly(THREE, board, layout, opts){
       const rel = new Float32Array(p.n * 3);
       for(let jj = 0; jj < p.H1; jj++){
         const j = p.ys[jj], h = (p.rows - j) * rh; if(h > H0) continue;
-        for(let ii = 0; ii < p.W1; ii++) rel.set(gsTube(side, p.line0, thetaOf(p, p.xs[ii], j), h, widthOf(p, j), rs, len), 3 * (jj * p.W1 + ii));
+        for(let ii = 0; ii < p.W1; ii++) rel.set(gsTube(side, p.line0, thetaOf(p, p.xs[ii], j), h, widthOf(p, j), rs, len, p.rec.rib), 3 * (jj * p.W1 + ii));
       }
       p.tube = {rs, rel};
     }
-    const half = wU / 2, shoulderIn = [-side * Math.cos(19 * Math.PI / 180), Math.sin(19 * Math.PI / 180), 0];
+    // the way round the sleeve at flat height h: the cap leaves the tube at the tube's own width there, not the
+    // widest row's, or it would stand out from the arm in a step
+    const rowW = h => { const jf = gsClamp(p.rows - h / rh, 0, p.rows), j = Math.min(p.rows - 1, Math.floor(jf)); return gsLerp(widthOf(p, j), widthOf(p, j + 1), jf - j); };
+    const ring = (th, h) => clearBody(p, gsTube(side, line, th, h, rowW(h), rs, len, p.rec.rib));
+    const shoulderIn = [-side * Math.cos(19 * Math.PI / 180), Math.sin(19 * Math.PI / 180), 0];
     // the cap rows of one angle share their two ends
     const ends = new Map();
     const capEnds = th => {
       const key = Math.round(th * 500); let e = ends.get(key); if(e) return e;
-      const P0 = clearBody(p, gsTube(side, line, th, H0, wU, rs, len)), Pm = clearBody(p, gsTube(side, line, th, H0 - 1, wU, rs, len));
+      const P0 = ring(th, H0), Pm = ring(th, H0 - 1);
       const c = (th >= 0) === (frontChain === 0) ? 0 : 1, P1 = chainAt(chains[c], along(p.capMap[c], Math.abs(th)));
       // leave the tube the way it was going, arrive along the cloth of the shoulder (inward at the top, straight under the arm)
       const gap = Math.hypot(...gsSub(P1, P0)), up = (1 + Math.cos(th)) / 2;
@@ -495,6 +519,11 @@ function buildAssembly(THREE, board, layout, opts){
     commit(p); cursor += w + 12;
   });
   const cb = box(joined.length ? joined : P), off = P.length ? [-(cb[0] + cb[3]) / 2, -(cb[1] + cb[4]) / 2, -(cb[2] + cb[5]) / 2] : [0, 0, 0];
+  if(lie){   // it rests on the table where pose.js puts it, not in the air
+    lone.mid = new Float32Array(lone.n * 3); lone.back = new Float32Array(lone.n * 3); lone.sheet = new Float32Array(lone.n * 3);
+    lone.dressed = lone.pose.dress();
+    [lone.flatX, lone.flatZ] = lone.pose.flatCentre(board.cols, board.rows);
+  }
   let radius = 1; P.forEach(p => { for(let k = 0; k < p.n; k++) radius = Math.max(radius, Math.hypot(p.garm[3 * k] + off[0], p.garm[3 * k + 1] + off[1], p.garm[3 * k + 2] + off[2])); });
   // the flat sheet each piece becomes during the lift: the same flat piece, hanging over where its garment spot is
   const delta = new Map();
@@ -513,7 +542,7 @@ function buildAssembly(THREE, board, layout, opts){
   function mat(tile, side){
     const o = {map:null, side, alphaTest:0.5, roughness:0.9, metalness:0, shadowSide:THREE.DoubleSide};
     const tex = new THREE.CanvasTexture(tile.canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso; o.map = tex;
-    if(tile.bump){ const b = new THREE.CanvasTexture(tile.bump); b.anisotropy = maxAniso; o.bumpMap = b; o.bumpScale = 3; }
+    if(tile.bump){ const b = new THREE.CanvasTexture(tile.bump); b.anisotropy = maxAniso; o.bumpMap = b; o.bumpScale = 1.6; }
     return new THREE.MeshStandardMaterial(o);
   }
   // the front face can show the chart itself, for the moment the room takes over from the design screen
@@ -530,7 +559,9 @@ function buildAssembly(THREE, board, layout, opts){
       const g = new THREE.BufferGeometry();
       t.pos = new THREE.BufferAttribute(new Float32Array(t.count * 3), 3); t.nor = new THREE.BufferAttribute(new Float32Array(t.count * 3), 3);
       g.setAttribute('position', t.pos); g.setAttribute('normal', t.nor); g.setAttribute('uv', new THREE.BufferAttribute(t.uv, 2)); g.setIndex(new THREE.BufferAttribute(t.index, 1));
-      const gb = new THREE.BufferGeometry(); gb.setAttribute('position', t.pos); gb.setAttribute('normal', t.nor); gb.setIndex(g.index);
+      // a folded piece has thickness, so its back faces are their own points
+      t.bpos = p.pose ? new THREE.BufferAttribute(new Float32Array(t.count * 3), 3) : t.pos;
+      const gb = new THREE.BufferGeometry(); gb.setAttribute('position', t.bpos); gb.setAttribute('normal', t.nor); gb.setIndex(g.index);
       const buv = t.uv.slice(); for(let k = 0; k < buv.length; k += 2) buv[k] = 1 - buv[k]; gb.setAttribute('uv', new THREE.BufferAttribute(buv, 2));   // the back texture is already mirrored
       t.fm = new THREE.Mesh(g, flatMat(t.t, insideOut ? THREE.BackSide : THREE.FrontSide)); t.bm = new THREE.Mesh(gb, mat(p.texB[ti], insideOut ? THREE.FrontSide : THREE.BackSide));
       t.fm.userData.face = 'front'; t.bm.userData.face = 'back';
@@ -538,11 +569,13 @@ function buildAssembly(THREE, board, layout, opts){
       t.fm.castShadow = true;
       [t.fm, t.bm].forEach(m => { m.frustumCulled = false; mesh.add(m); });
     });
+    if(p.dressed) mesh.add(...p.dressed.meshes);
     group.add(mesh);
     return {id:p.id, kind:p.kind, mesh};
   });
 
-  // ---- thickness: rib bands round the neck, hem and cuffs, in the colours of the edge stitches
+  // ---- thickness: bands round the neck, hem and cuffs in the colours of the edge stitches, and a thin cord along
+  // each armhole seam, a shade darker
   // closed loops in the joined shape's own space; each point remembers the stitch beside it
   function trimLoops(){
     if(!(front && back)) return [];
@@ -573,38 +606,60 @@ function buildAssembly(THREE, board, layout, opts){
       }
       loops.push({r:0.55 * k, list});
     });
+    sleeves.forEach(p => {
+      if(!p.hanging) return;
+      // an anchor sits on a stitch's edge, so look round it for the stitch that is really there
+      const near = a => [[0, 0], [-1, 0], [0, -1], [-1, -1]].map(([x, y]) => cell(p, Math.floor(a.qa) + x, Math.floor(a.ja) + y)).find(c => c !== NS);
+      const half = pr => pr.A.a.map(a => ({pt:at(p, a.qa, a.ja), c:near(a)}));
+      loops.push({r:0.42 * k, seam:true, list:half(p.capL).concat(half(p.capR).reverse())});
+    });
     return loops.map(l => {
       const list = l.list.filter((x, i) => { const y = l.list[(i + 1) % l.list.length].pt; return Math.hypot(x.pt[0] - y[0], x.pt[1] - y[1], x.pt[2] - y[2]) > 0.3; });
       // stepped stitch edges would make a jagged band: ease each point towards its neighbours
       let points = list.map(x => x.pt);
       for(let pass = 0; pass < 4; pass++) points = points.map((q, i) => { const a = points[(i + points.length - 1) % points.length], b = points[(i + 1) % points.length]; return q.map((v, m) => 0.5 * v + 0.25 * (a[m] + b[m])); });
-      return {r:l.r, points, colours:list.map(x => x.c)};
+      return {r:l.r, seam:l.seam, points, colours:list.map(x => x.c)};
     }).filter(l => l.points.length > 3);
   }
-  const hexOf = c => {
-    if(typeof c === 'string' && c.startsWith('y:')){ const y = ((board.yarns || []).find(y => y.id === c.slice(2)) || {}); c = y.hex || (y.colours && y.colours[0]); }
-    return typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : '#D9C6A1';   // blank stitches are the bare wool
-  };
   const loops0 = trimLoops();
-  const trim = loops0.length ? buildGarmentTrim(THREE, loops0, (l, i) => hexOf(l.colours[i])) : null;
+  const trim = loops0.length ? buildGarmentTrim(THREE, loops0, (l, i) => l.seam ? '#' + new THREE.Color(hexOf(l.colours[i])).multiplyScalar(0.8).getHexString() : hexOf(l.colours[i])) : null;
   if(trim) trim.meshes.forEach(m => group.add(m));
 
   // ---- t -> positions (local to the group, which sits at [0, hover, 0])
   const ease = x => gsSmooth(x);
   function write(withNormals){
     const lift = ease((curT - 0.35) / 0.25), join = ease((curT - 0.6) / 0.4);
-    P.forEach(p => {
-      const d = delta.get(p), cur = p.cur, f = p.flat, g = p.garm;
+    // flat on the mat, lifted, then into its garment spot
+    const hang = (p, out) => {
+      const d = delta.get(p), f = p.flat, g = p.garm;
       const ox = lift * d[0], oy = lift * d[1], oz = lift * d[2];
       for(let k = 0; k < p.n; k++){
         const i = 3 * k, sx = f[i] + ox, sy = f[i + 1] + oy, sz = f[i + 2] + oz;
-        cur[i] = sx + join * (g[i] + off[0] - sx); cur[i + 1] = sy + join * (g[i + 1] + off[1] + hover - sy) - hover; cur[i + 2] = sz + join * (g[i + 2] + off[2] - sz);
+        out[i] = sx + join * (g[i] + off[0] - sx); out[i + 1] = sy + join * (g[i + 1] + off[1] + hover - sy) - hover; out[i + 2] = sz + join * (g[i + 2] + off[2] - sz);
       }
+    };
+    P.forEach(p => {
+      if(p.pose){ if(stand) hang(p, p.sheet); return writeLying(p); }
+      const cur = p.cur;
+      hang(p, cur);
       p.tiles.forEach(t => { if(!t.pos) return; t.pos.array.set(cur.subarray(3 * t.start, 3 * (t.start + t.count))); t.pos.needsUpdate = true; });
       if(withNormals) p.tiles.forEach(t => { if(t.fm){ gsNormals(t.pos.array, t.index, t.nor.array); t.nor.needsUpdate = true; } });
     });
     group.position.y = hover;
     if(trim) trim.setOpacity(ease((curT - 0.88) / 0.12));   // late, when the cloth has almost arrived under them
+  }
+  // a lying piece stays on the mat and folds there, while the camera steps back
+  function writeLying(p){
+    // standing up, it unfolds on the way
+    const k = gsClamp((curT - POSE_FROM) / (1 - POSE_FROM), 0, 1) * (1 - stand);
+    p.pose.place(p.mid, k, p.flatX, p.flatZ);
+    p.dressed.update(p.mid, p.cur, p.back, k, hover, p.sheet, stand);
+    p.tiles.forEach(t => {
+      if(!t.fm) return;
+      t.pos.array.set(p.cur.subarray(3 * t.start, 3 * (t.start + t.count))); t.pos.needsUpdate = true;
+      t.bpos.array.set(p.back.subarray(3 * t.start, 3 * (t.start + t.count))); t.bpos.needsUpdate = true;
+      gsNormals(t.pos.array, t.index, t.nor.array); t.nor.needsUpdate = true;
+    });
   }
   // while everything is flat the normals don't change, so only the joining (and the step back out of it) recomputes them
   function setT(t){
@@ -662,7 +717,11 @@ function buildAssembly(THREE, board, layout, opts){
   }
   function setHover(y){ hover = y; assembly.centre = [0, y, 0]; setDeltas(); write(curT >= 0.6); }
   // whichever face is inside the garment is in shade
-  const shade = () => P.forEach(p => p.tiles.forEach(t => { if(!t.fm) return; t.fm.material.color.set(insideOut ? '#B09C8B' : '#FFFFFF'); t.bm.material.color.set(insideOut ? '#FFFFFF' : '#B09C8B'); }));
+  // (folded, it has no inside: both faces stay in full light; the shade comes as it stands up)
+  const white = new THREE.Color('#FFFFFF'), dim = new THREE.Color('#B09C8B');
+  const shade = () => P.forEach(p => p.tiles.forEach(t => { if(!t.fm) return;
+    const inner = p.pose ? stand : 1;
+    t.fm.material.color.copy(white).lerp(dim, insideOut ? inner : 0); t.bm.material.color.copy(white).lerp(dim, insideOut ? 0 : inner); }));
   shade();
   function setInsideOut(on){
     insideOut = !!on; shade();
@@ -670,6 +729,7 @@ function buildAssembly(THREE, board, layout, opts){
       t.fm.material.side = insideOut ? THREE.BackSide : THREE.FrontSide; t.bm.material.side = insideOut ? THREE.FrontSide : THREE.BackSide;
       t.fm.material.needsUpdate = t.bm.material.needsUpdate = true; }));
   }
+  function setStand(s){ stand = gsClamp(s, 0, 1); shade(); write(true); }
   // draw(view, row0, rows) gives the chart's picture of one tile of a piece
   function setFlat(draw){
     P.forEach(p => p.tiles.forEach(t => {
@@ -683,10 +743,12 @@ function buildAssembly(THREE, board, layout, opts){
   function dispose(){
     P.forEach(p => p.tiles.forEach(t => { if(t.fm && t.fm.material.userData.flatMap.value !== t.fm.material.map) t.fm.material.userData.flatMap.value.dispose(); }));
     if(trim) trim.dispose();
-    group.traverse(m => { if(!m.isMesh || m.name === 'trim') return; m.geometry.dispose(); const t = m.material; if(t.map) t.map.dispose(); if(t.bumpMap) t.bumpMap.dispose(); t.dispose(); });
+    if(lie) lone.dressed.dispose();
+    group.traverse(m => { if(!m.isMesh || m.name === 'trim' || m.name === 'edge' || m.name === 'poseShadow') return; m.geometry.dispose(); const t = m.material; if(t.map) t.map.dispose(); if(t.bumpMap) t.bumpMap.dispose(); t.dispose(); });
     group.clear();
   }
-  const assembly = {group, setT, setHover, setRound, setInsideOut, setFlat, seamKeys, seamMid, seamNormal, seamGap, armLine, pieces, centre:[0, hover, 0], radius, dispose};
+  const assembly = {group, setT, setHover, setRound, setInsideOut, setStand, setFlat, seamKeys, seamMid, seamNormal, seamGap, armLine, pieces, centre:[0, hover, 0], radius, dispose,
+    lying: lie ? {kind: lie, ...lone.dressed.size, upright: {w: lone.cols * sw, h: lone.rows * rh}} : null};
   group.position.y = hover;
   return assembly;
 }

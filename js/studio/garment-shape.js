@@ -7,6 +7,7 @@
 // Seam parts: boardSeams groups pairs by letter; E and F hold both the body's side seam and a sleeve's own
 // underarm seam, so they split into `<letter>-body` and `<letter>-sleeve`. A to D keep their letter.
 // pairs: [[edgeA, edgeB], ...] as boardSeams gives them (cells in board coordinates); pieces: the ids they join.
+// A sleeve with a flat top (no shaped cap) has no C or D on the board; flatTopSeams adds them.
 function seamParts(board){
   const out = [];
   boardSeams(board).forEach(s => {
@@ -21,7 +22,26 @@ function seamParts(board){
     });
     groups.forEach(g => out.push(g));
   });
-  return out;
+  flatTopSeams(board, out);
+  return out.sort((a, b) => a.key.localeCompare(b.key));
+}
+// A flat-topped sleeve is sewn into the armhole by its top row, half to the front and half to the back.
+function flatTopSeams(board, out){
+  const view = id => { const rec = (board.pieces || []).find(r => r.id === id); return rec && pieceView(board, rec); };
+  const onBoard = (v, cells) => cells.map(c => ({q:c.q + v.q0, r:c.r + v.r0}));
+  const [F, B] = ['front', 'back'].map(kind => { const rec = (board.pieces || []).find(r => r.kind === kind), v = rec && view(rec.id);
+    return v && {id:rec.id, arm:pieceEdges(v, kind).arm.map(a => onBoard(v, a))}; });
+  if(!F || !B) return;
+  // E is the wearer's right sleeve, sewn in by C; F the left, by D
+  [['E-sleeve', 'C', 1, 0], ['F-sleeve', 'D', 0, 1]].forEach(([under, key, first, second]) => {
+    const u = out.find(g => g.key === under), v = u && view(u.pieces[0]);
+    if(!v || out.some(g => g.key === key) || pieceEdges(v, 'sleeve').cap.length) return;
+    const top = onBoard(v, rowExtents(v).T.map((r, q) => ({q, r})).filter(c => c.r >= 0));
+    const h = Math.ceil(top.length / 2), left = top.slice(0, h), right = top.slice(h).reverse();   // each from the underarm up
+    // C takes the right half to the front, D the left
+    const pairs = [[first ? right : left, F.arm[first ? 0 : 1]], [first ? left : right, B.arm[first ? 1 : 0]]].filter(([a, b]) => a.length && b.length);
+    if(pairs.length === 2) out.push({key, letter:key, pairs, pieces:[u.pieces[0], F.id, B.id]});
+  });
 }
 
 // One half of the closed curve, from the seam at s = 0 (x = -W/2) over the front (+z) to the seam at s = 0.5
@@ -128,20 +148,19 @@ function gsArmLine(side, from, len){
   };
 }
 // A point on the tube. theta: 0 outward, +PI/2 forward, +-PI the underarm seam. width is the flat row (cm), which
-// is the way round. r 0 flattens the tube, 1 makes it round. Folds die before the seam so its two edges stay one.
-function gsTube(side, line, theta, h, width, r, len){
+// is the way round. r 0 flattens the tube, 1 makes it round. rib: the cuff grips harder.
+// Folds die before the seam so its two edges stay one.
+function gsTube(side, line, theta, h, width, r, len, rib){
   const {c, d} = line(h);
   let e1 = [side, 0, 0]; e1 = gsNorm(gsAdd(e1, d, -gsDot(e1, d)));
   let e2 = [0, 0, 1]; e2 = gsNorm(gsAdd(gsAdd(e2, d, -gsDot(e2, d)), e1, -gsDot(e2, e1)));
   const ky = len / 40, H = h / ky, bump = (at, w) => Math.exp(-(((H - at) / w) ** 2));
   let rad = width / (2 * Math.PI);
-  if(H < 7) rad *= 0.9 + 0.1 * gsSmooth((H - 5) / 2);   // the ribbed cuff pulls in
-  rad *= 1 + 0.07 * bump(9, 2.3);                        // cloth bunches above it
+  rad *= 1 - (rib ? 0.2 : 0.1) * (1 - gsSmooth((H - 4.2) / 2.6));   // the cuff
+  rad *= 1 + 0.09 * bump(8.6, 2.6);                                  // one soft bunch above it
   const oa = Math.cos(theta), fa = Math.sin(theta), seam = gsSmooth((Math.PI - Math.abs(theta)) / 0.6);
-  let f = 0.85 * Math.sin((H - 21) * 1.45 + theta * 0.9) * bump(21, 5.2) * gsSmooth(-oa * 0.55 + fa * 0.85 + 0.1);   // crook of the elbow
-  f += 0.42 * Math.sin(H * 2.1 + theta * 1.6) * bump(10.5, 3);
-  f += 0.4 * Math.sin(H * 0.75 - theta * 2.2) * bump(33, 6) * gsSmooth(0.2 - oa);                                   // drag under the arm
-  if(H < 6) f += 0.2 * Math.sin(theta * 26);
+  let f = 0.75 * Math.sin((H - 20.5) * 0.95 + theta * 0.5) * bump(20.5, 4.2) * gsSmooth(-oa * 0.55 + fa * 0.85 + 0.35);   // two broad folds in the crook of the elbow
+  f += 0.6 * Math.sin((H - 31) * 0.62 - theta * 1.1) * bump(31, 4.5) * gsSmooth(0.35 - oa);                               // drag under the arm
   rad += f * 0.65 * seam;
   const sag = 0.9 * bump(18, 8) * Math.max(0, -oa);
   return gsAdd(gsAdd(gsAdd(c, e1, oa * rad * gsLerp(1.15, 0.92, r) - sag * 0.6), e2, fa * rad * gsLerp(0.45, 1.05, r)), [0, 1, 0], -sag);

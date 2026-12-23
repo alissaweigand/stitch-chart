@@ -2,7 +2,7 @@
 // Lane 1 (docs/2026-12-21-studio-3d-plan.md, Task 1): shell, mat on the table, the camera move, controls.
 // World in cm, y up, origin at the centre of the table top. t runs 0..1 over STUDIO_MS, eased.
 // The room is built by warm.js, usually before 3D is pressed, and kept; this file shows it, moves it and hides it.
-const STUDIO_MS = 2500, STUDIO_FADE_MS = 150;
+const STUDIO_MS = 2500, STUDIO_FADE_MS = 150, STUDIO_STAND_MS = 600;
 // The most one frame may advance the move. It stops a hitch (first shader compile, a hidden tab) from skipping it,
 // but is wide enough that a slow device draws fewer steps instead of stretching 2.5 s into many seconds.
 const STUDIO_MAX_STEP = 250;
@@ -15,8 +15,10 @@ const studioDebug = window.studioDebug = {ready: false, t: 0, camera: null, qual
 studioDebug.seek = p => { sx.p = p; studioRenderNow(); };
 // private state: p is linear progress (0..1), dir the way it is going (+1 opening, -1 closing)
 const sx = {n: 0, p: 0, dir: 1, moving: false, raf: 0, last: 0, want: false, built: false, zoom: 1, vel: 0, velX: 0,
-  insideOut: false, pointers: new Map(), pinch: 0, waiters: [], hand: null, start: null,
+  insideOut: false, stand: 0, standP: 0, standAim: 0, standTurn: null, pointers: new Map(), pinch: 0, waiters: [], hand: null, start: null,
   waiting: false, lost: false, handlesChoice: null, from: null, timer: 0, tempLight: null, fpsAcc: 0, fpsN: 0, handlesShown: false};
+// a phone held either way: its short side is narrow
+const studioSmallScreen = () => Math.min(innerWidth, innerHeight) < 600;
 const studioReduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const studioBoard = () => cur && (cur.board || cur);
 const studioEase = p => 0.5 - 0.5 * Math.cos(Math.PI * p);
@@ -55,10 +57,72 @@ async function openStudio(){
       return;
     }
     if(my !== sx.n) return;
+    if(!ok){ studioBusy(false); return; }
+  }
+  // the 3D picture starts as the whole mat: zoomed in or scrolled, the chart glides there first (knitting is left alone)
+  if(!knit){
+    sx.view = sx.view || studioView();   // hers, to give back
+    studioBusy(true);
+    await studioGlide(studioFittedView(), () => my === sx.n);
+    if(my !== sx.n){ studioViewBack(); return; }
     studioBusy(false);
-    if(!ok) return;
   }
   studioShow();
+}
+
+/* ---------- her zoom and scroll, put aside while 3D is open ---------- */
+const STUDIO_GLIDE_MS = 300;
+// the chart's view: its zoom, and where on the screen the middle of the board is
+function studioView(){
+  const w = $('cvWrap').getBoundingClientRect(), m = M();
+  return {id: cur.id, zoom: cur.zoom, x: w.left + m.l + cur.cols * cellW(cur) / 2, y: w.top + m.t + cur.rows * cellH(cur) / 2,
+    pos: viewPos()};
+}
+// the view fitBoard would give, without leaving it on screen
+function studioFittedView(){
+  const was = studioView();
+  cur.zoom = matFit().zoom; draw(); centreBoard();
+  const v = studioView();
+  studioSetView(was);
+  return v;
+}
+function studioSetView(v){
+  cur.zoom = v.zoom; syncControls(); draw(); placeView(v.pos.x, v.pos.y); draw();
+}
+// from here to there in 0.3 s (at once under reduced motion); stops where it is when `still` turns false
+function studioGlide(to, still){
+  const from = studioView();
+  const same = Math.abs(from.zoom - to.zoom) < 0.05 && Math.abs(from.x - to.x) < 2 && Math.abs(from.y - to.y) < 2;
+  const done = () => { studioSetView(to); return true; };
+  if(same) return Promise.resolve(true);
+  if(studioReduced()) return Promise.resolve(done());
+  return new Promise(resolve => {
+    const t0 = performance.now();
+    sx.gliding = (sx.gliding || 0) + 1;
+    const res = arrived => { sx.gliding--; resolve(arrived); };
+    requestAnimationFrame(function step(now){
+      if(!still() || !cur || cur.id !== from.id) return res(false);
+      const k = Math.min(1, (now - t0) / STUDIO_GLIDE_MS), e = studioEase(Math.max(0, k));
+      if(k >= 1) return res(done());
+      cur.zoom = from.zoom * Math.pow(to.zoom / from.zoom, e); draw();
+      const at = studioView();   // then moved so the board's middle is where this step wants it
+      placeView(at.pos.x + at.x - (from.x + (to.x - from.x) * e), at.pos.y + at.y - (from.y + (to.y - from.y) * e)); draw();
+      requestAnimationFrame(step);
+    });
+  });
+}
+// the chart takes no press while it moves under the pointer: the stroke would smear
+$('stage').addEventListener('pointerdown', ev => { if(sx.gliding){ ev.preventDefault(); ev.stopPropagation(); } }, true);
+// back to the view she had before 3D, if the same chart is still there
+async function studioViewBack(){
+  const v = sx.view, my = sx.n;
+  if(!v) return;
+  if(!cur || cur.id !== v.id || knit){ sx.view = null; return; }
+  const moved = Math.abs(cur.zoom - v.zoom) > 0.05;
+  if(!(await studioGlide(v, () => my === sx.n && !knit))) return;
+  if(sx.view !== v) return;
+  sx.view = null;
+  if(moved) save();   // in case the fitted zoom was saved while 3D was open
 }
 
 // the room as it was on screen, faded in over the design screen, and then the move
@@ -66,7 +130,14 @@ function studioShow(){
   const el = $('studio'), still = studioReduced();
   studio.open = true; sx.dir = 1; sx.zoom = 1; sx.vel = sx.velX = 0; sx.mirrorAtEnd = false;
   sx.p = still ? 1 : 0; studio.t = studioDebug.t = sx.p;   // under reduced motion: no travelling, only the fade
-  sx.start = studioStartPose();
+  studioStandReset();   // a folded piece always comes in lying down
+  // knitting, there is no mat on screen to start from: the move starts from above the table instead
+  sx.start = knit ? null : studioStartPose();
+  // where the board really is now: the mat and table follow it (the room may have been built from a sum)
+  if(sx.start){
+    const r = $('studioStage').getBoundingClientRect();
+    studioPlaceTable(studio.layout, matFit({x: sx.start.boardCentre.x + r.left, y: sx.start.boardCentre.y + r.top}));
+  }
   document.body.classList.add('to-studio');
   el.style.opacity = '0'; el.hidden = false;
   studioWaitText('');
@@ -97,7 +168,9 @@ function closeStudio(){
   clearTimeout(sx.timer);
   sx.dir = -1; sx.vel = sx.velX = 0;
   if(sx.lost){ studioGone(); return done; }
-  sx.start = studioStartPose();   // measured again: the window may have changed since
+  // the chart goes back to the fitted view out of sight, so the move ends on the table's own picture of it
+  if(cur && sx.view){ cur.zoom = matFit().zoom; syncControls(); draw(); centreBoard(); }
+  sx.start = knit ? null : studioStartPose();   // measured again: the window may have changed since
   // and drawn again: the pieces may have been remade. Not if sync has deleted the project: there is no chart to draw.
   if(cur) studio.assembly.setFlat(studioFlatPiece);
   const g = studio.assembly.group, turn = a => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));   // the short way back
@@ -118,6 +191,7 @@ function studioFadeOut(){
 // the design screen is back; the room stays, shrunk to one pixel
 function studioGone(){
   sx.moving = false; studio.open = false; studioDebug.ready = false;
+  studioStandReset();
   $('studio').hidden = true; document.body.classList.remove('to-studio'); studioWaitText('');
   if(sx.raf){ cancelAnimationFrame(sx.raf); sx.raf = 0; }
   if(sx.lost){ studioWarmDrop(); studioDiscardRenderer(); }
@@ -128,13 +202,14 @@ function studioGone(){
   }
   sx.pointers.clear();
   sx.waiters.splice(0).forEach(r => r());
+  studioViewBack();
 }
 
 function studioMakeRenderer(THREE){
   const stage = $('studioStage');
   const renderer = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true});
   studio.THREE = THREE; studio.renderer = renderer; sx.lost = false;
-  studio.quality = innerWidth < 600 || renderer.capabilities.maxTextureSize < 8192 ? 'phone' : 'full';
+  studio.quality = studioSmallScreen() || renderer.capabilities.maxTextureSize < 8192 ? 'phone' : 'full';
   studioDebug.quality = studio.quality;
   renderer.setPixelRatio(studio.quality === 'phone' ? Math.min(1.25, devicePixelRatio || 1) : Math.min(2, devicePixelRatio || 1));
   renderer.setSize(1, 1, false);
@@ -168,14 +243,14 @@ function studioBuildSteps(THREE, board){
   return [
     () => { if(!studio.renderer) studioMakeRenderer(THREE); },
     () => {
-      // the table is big enough for the board and its share of mat, and the mat then covers that share of it
-      const tableW = Math.max(160, (board.cols * 10 / board.gsts + 2) / HANDOFF_SHARE), tableD = Math.max(90, (board.rows * 10 / board.grows + 2) / HANDOFF_SHARE);
+      const fit = matFit();   // the design screen's mat and wood, in cm: the table is that size from start to end
       if(!studio.scene){
         studio.scene = new THREE.Scene(); studio.scene.background = new THREE.Color('#14100C');
         studio.layout = {hoverY: 40, radius: 30};
       }
       const stage = $('studioStage'), layout = studio.layout;
-      Object.assign(layout, {matW: HANDOFF_SHARE * tableW, matD: HANDOFF_SHARE * tableD, tableW, tableD, board,
+      studioPlaceTable(layout, fit);
+      Object.assign(layout, {board,
         aspect: stage.clientWidth / stage.clientHeight});   // the plan differs for an upright screen
       sx.insideOut = false; studio.t = studioDebug.t = 0; sx.p = 0;
       // pieces come first: the mirror hangs above them and the camera frames them, so both need their size
@@ -185,7 +260,7 @@ function studioBuildSteps(THREE, board){
       const L = studio.layout, key = [L.aspect < 1, L.tableW, L.tableD, Math.round(L.garmentW), Math.round(L.garmentH)].join();
       remake = !studio.room || key !== warm.planKey; warm.planKey = key;
       if(remake && studio.room) studioDropRoom();
-      if(remake) studioMakeRoom(); else studio.lights.setTarget([0, L.hoverY, 0]);
+      if(remake) studioMakeRoom(); else studio.lights.setTarget(studioLook(L));
     },
     () => {
       if(sx.hand) sx.hand.dispose();
@@ -208,9 +283,13 @@ function studioResize(){
   if(studio.post) studio.post.setSize(w, h);
   // turned between upright and wide: the plan puts the mirror and walls elsewhere, so the room is made again
   const L = studio.layout;
-  if(studio.room && studioBoard() && (w / h < 1) !== (L.aspect < 1)){
-    L.aspect = w / h; sx.hand.dispose(); studioDropRoom(); studioMakeRoom(); warm.planKey = '';
-    sx.hand = studioMakeHandoff(studio.THREE, studio.renderer, studio.scene, studio.room, studio.lights, L, studioBoard());
+  // a resized window shows another amount of table: it is made again to match, as is the room turned upright or wide
+  if(studio.room && studioBoard()){
+    const turned = (w / h < 1) !== (L.aspect < 1), f = matFit();
+    if(turned || Math.abs(f.table.w - L.tableW) > 1 || Math.abs(f.table.d - L.tableD) > 1){
+      L.aspect = w / h; studioPlaceTable(L, f); sx.hand.dispose(); studioDropRoom(); studioMakeRoom(); warm.planKey = '';
+      sx.hand = studioMakeHandoff(studio.THREE, studio.renderer, studio.scene, studio.room, studio.lights, L, studioBoard());
+    }
   }
   studioKick();
 }
@@ -222,7 +301,7 @@ function studioMakeRoom(){
   studio.lights = buildLighting(THREE, renderer, scene, studio.room, layout, quality); scene.add(studio.lights.group);
   // TEMPORARY: until lane 3's real lighting lands (its group is empty), a warm hemisphere light so shots aren't black
   if(!studio.lights.group.children.length){ sx.tempLight = new THREE.HemisphereLight(0xFFD7A8, 0x3A2616, 2.2); sx.tempLight.name = 'temp-warm-light'; scene.add(sx.tempLight); }
-  studio.lights.setTarget([0, layout.hoverY, 0]);
+  studio.lights.setTarget(studioLook(layout));
   studio.post = createPost(THREE, renderer, scene, studio.camera, quality);
   sx.mirrorAtEnd = false;   // a new mirror has not shown the piece yet
   studioDebug.room = {name: studio.room.group.name || 'room', table: studio.room.table};
@@ -235,6 +314,36 @@ function studioDropRoom(){
 }
 
 // (re)make the pieces; the assembly decides where they go, the shared plan how high they float
+// what the light and the mirror look at: the floating piece, or the one lying on the table (or in between)
+const studioLook = L => [0, L.lying ? L.lying.h / 2 + (L.hoverY - L.lying.h / 2) * sx.stand : L.hoverY, 0];
+
+/* ---------- "Stand up" / "Lay flat", for a folded scarf or blanket ---------- */
+// p: 0 lying .. 1 standing, as every flat piece floats
+function studioStand(p){
+  sx.standP = p; sx.stand = studioDebug.stand = studioEase(p);
+  const a = studio.assembly; if(!a || !a.lying) return;
+  a.setStand(sx.stand);
+  const t = sx.standTurn;   // however she had turned it, it comes round to face the front on the way
+  if(t && sx.standAim !== t.from){
+    const left = 1 - studioEase(Math.min(1, Math.abs(p - t.from) / Math.abs(sx.standAim - t.from)));
+    a.group.rotation.set(t.x * left, t.y * left, 0);
+  }
+  if(studio.lights) studio.lights.setTarget(studioLook(studio.layout));
+  if(p === sx.standAim) sx.mirrorAtEnd = false;   // one last fresh picture in the mirror
+}
+function studioStandReset(){
+  sx.standTurn = null; sx.standAim = 0; studioStand(0); studioStandLabel();
+}
+function studioStandLabel(){ $('studioStand').textContent = sx.standAim ? 'Lay flat' : 'Stand up'; }
+function studioToggleStand(){
+  const a = studio.assembly; if(!a || !a.lying) return;
+  const turn = r => r - 2 * Math.PI * Math.round(r / (2 * Math.PI));
+  sx.standTurn = {from: sx.standP, x: a.group.rotation.x, y: turn(a.group.rotation.y)};
+  sx.standAim = sx.standAim ? 0 : 1; sx.vel = sx.velX = 0;
+  studioStandLabel();
+  if(studioReduced()) studioStand(sx.standAim);
+  studioKick();
+}
 function studioMakePieces(board){
   const THREE = studio.THREE, layout = studio.layout, old = studio.assembly;
   const rot = old ? [old.group.rotation.x, old.group.rotation.y] : [0, 0];
@@ -243,16 +352,21 @@ function studioMakePieces(board){
   if(old){ studio.scene.remove(old.group); old.dispose(); }
   const a = studio.assembly = buildAssembly(THREE, board, layout, {seamRound: board.seamRound || {}, knitType: defaultKnitType(board), insideOut: sx.insideOut, quality: studio.quality});
   studio.scene.add(a.group);
-  a.group.traverse(o => { if(o.isMesh) o.renderOrder = 102; });   // after the mat, which is drawn over the oak (handoff.js)
+  a.group.traverse(o => { if(o.isMesh) o.renderOrder = 102; });   // after the mat, which is drawn over the mahogany (handoff.js)
   layout.radius = a.radius;
   // the joined shape's own size sets the hover height, mirror and camera
-  a.setT(1); const gsz = new THREE.Box3().setFromObject(a.group, true).getSize(new THREE.Vector3());
+  layout.lying = a.lying;
+  a.setStand(sx.stand);
+  a.setT(1); let gsz = new THREE.Box3().setFromObject(a.group, true).getSize(new THREE.Vector3());
+  // a folded piece plans the room as if it were standing, so standing it up needs nothing rebuilt
+  if(a.lying) gsz = {x: a.lying.upright.w, y: a.lying.upright.h};
   layout.garmentW = gsz.x; layout.garmentH = gsz.y;
   layout.hoverY = studioPlan(layout).hoverY;
   a.setHover(layout.hoverY);
-  a.group.rotation.x = rot[0]; a.group.rotation.y = rot[1];
+  a.group.rotation.x = a.lying && sx.stand < 1 ? 0 : rot[0]; a.group.rotation.y = rot[1];
   a.setT(studio.t);
   studioDebug.pieces = a.pieces.map(p => ({id: p.id, kind: p.kind}));
+  studioDebug.pose = a.lying ? a.lying.kind : null;
 }
 function studioMountHandles(board){
   // a roundness change is already in the pieces, so the kept room still matches the board
@@ -268,7 +382,7 @@ function studioMountHandles(board){
 }
 function studioBuildPieces(board){
   studioMakePieces(board);
-  studio.lights.setTarget([0, studio.layout.hoverY, 0]);
+  studio.lights.setTarget(studioLook(studio.layout));
   studioMountHandles(board);
   warm.sig = studioSig();
 }
@@ -280,13 +394,15 @@ function studioTeardown(){
   const parts = [sx.hand, studio.assembly, studio.lights, studio.post, studio.room];
   sx.hand = studio.assembly = studio.lights = studio.post = studio.room = studio.scene = sx.tempLight = null;
   studio.frameHooks.length = 0; sx.built = false; sx.pointers.clear();
-  const free = () => parts.forEach(p => p && p.dispose());
+  const free = () => { parts.forEach(p => p && p.dispose()); dropStudioTextures(); };
   warm.compiling ? warm.compiling.then(free, free) : free();
 }
 
 function studioApplyCamera(){
   const c = studio.camera, L = studio.layout;
-  const cam = studioCameraAt(studio.t, L, c.aspect, sx.start), z = sx.zoom;
+  let cam = studioCameraAt(studio.t, L, c.aspect, sx.start);
+  if(L.lying && sx.stand) cam = studioMixCamera(cam, studioCameraAt(studio.t, {...L, lying: null}, c.aspect, sx.start), sx.stand);
+  const z = sx.zoom;
   const pos = cam.pos.map((v, i) => cam.target[i] + (v - cam.target[i]) * z);
   c.position.set(...pos); c.up.set(...cam.up); c.lookAt(...cam.target);
   c.fov = cam.fov;
@@ -309,7 +425,7 @@ function studioRenderNow(){
   // the mirror shows the piece once it leaves the mat; it limits its own rate, and always redraws when the move ends
   if(studio.room && studio.room.mirror && studio.t >= STUDIO_STEP){
     const end = studio.t >= 0.999 && !sx.mirrorAtEnd; if(end) sx.mirrorAtEnd = true;
-    studio.room.mirror.refresh(studio.scene, [0, studio.layout.hoverY, 0], end);
+    studio.room.mirror.refresh(studio.scene, studioLook(studio.layout), end);
   }
   if(studio.t < 0.999) sx.mirrorAtEnd = false;
   studioDraw();
@@ -329,6 +445,11 @@ function studioFrame(now){
   sx.raf = 0; if(!studio.open || !sx.built || sx.lost) return;
   const dt = sx.last ? Math.min(STUDIO_MAX_STEP, now - sx.last) : 16; sx.last = now;
   sx.want = false;
+  if(sx.standP !== sx.standAim){
+    const step = dt / STUDIO_STAND_MS;
+    studioStand(sx.standAim ? Math.min(1, sx.standP + step) : Math.max(0, sx.standP - step));
+    sx.want = true;
+  }
   if(sx.moving){
     sx.p += sx.dir * dt / STUDIO_MS;
     if(sx.dir > 0 && sx.p >= 1){ sx.p = 1; sx.moving = false; }
@@ -353,7 +474,9 @@ function studioFrame(now){
 // turn the joined shape about its centre; up and down tilt only a little
 function studioTurn(dy, dx){
   const g = studio.assembly && studio.assembly.group; if(!g) return;
-  g.rotation.y += dy; g.rotation.x = Math.max(-0.35, Math.min(0.35, g.rotation.x + dx));
+  g.rotation.y += dy;
+  // a piece lying on the table only turns round: tipping it would push it through the wood
+  if(!studio.assembly.lying || sx.stand === 1) g.rotation.x = Math.max(-0.35, Math.min(0.35, g.rotation.x + dx));
 }
 
 function studioWireInput(stage){
@@ -392,6 +515,7 @@ function studioSyncBar(board){
   [['studioDouble', dbl], ['studioSingle', !dbl]].forEach(([id, on]) => { $(id).setAttribute('aria-pressed', on); $(id).classList.toggle('on', on); });
   const a = studio.assembly, joined = (a && a.seamKeys.length > 0) || board.pieces.some(r => r.round);
   $('studioFlip').textContent = joined ? 'Turn inside out' : 'Flip over';
+  $('studioStand').hidden = !(a && a.lying); studioStandLabel();
 }
 function studioSetKnit(type){
   const board = studioBoard(); if(!board || !studio.assembly || defaultKnitType(board) === type && board.knitType) return;
@@ -401,6 +525,7 @@ function studioSetKnit(type){
 $('view3dBtn').onclick = () => openStudio();   // looked up at click time so tests can swap openStudio for a spy
 $('studioBack').onclick = () => closeStudio();
 $('studioFlip').onclick = () => { if(!studio.assembly) return; sx.insideOut = !sx.insideOut; studio.assembly.setInsideOut(sx.insideOut); studioKick(); };
+$('studioStand').onclick = studioToggleStand;
 $('studioSingle').onclick = () => studioSetKnit('single');
 $('studioDouble').onclick = () => studioSetKnit('double');
 function studioSetHandles(on){ $('studioHandles').setAttribute('aria-pressed', on); $('studioHandles').classList.toggle('on', on); }

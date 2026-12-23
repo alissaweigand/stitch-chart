@@ -8,8 +8,10 @@ const warm = {run: null, n: 0, timer: 0, urgent: false, sig: '', planKey: '', co
 
 // everything on the board the room is made from: if this is unchanged, so is the room
 function studioSig(){
-  const b = studioBoard(), s = $('studioStage');
-  return JSON.stringify([cur.id, b.cols, b.rows, b.gsts, b.grows, b.knitType, b.seamRound, b.seams, b.pieces, b.palette, b.yarns,
+  const b = studioBoard(), s = $('studioStage'), f = matFit();
+  // the table's size, the mat and the ruler's numbers come from the screen: a resized window is another room
+  const table = f && [f.zoom, ...Object.values(f.table), ...Object.values(f.matCm)].map(v => Math.round(v * 2));
+  return JSON.stringify([table, cur.id, b.cols, b.rows, b.gsts, b.grows, b.knitType, b.seamRound, b.seams, b.pieces, b.palette, b.yarns,
     view.contrast, s.clientWidth < s.clientHeight]) + b.cells.join();
 }
 const studioWarmReady = () => sx.built && !sx.lost && !!cur && warm.sig === studioSig();
@@ -53,7 +55,11 @@ async function warmBuild(board, n){
     return true;
   };
   sx.built = false;
-  for(const f of studioBuildSteps(THREE, board)) if(!(await step(f))) return false;
+  const [makeRenderer, ...steps] = studioBuildSteps(THREE, board);
+  if(!(await step(makeRenderer))) return false;   // first: the renderer decides the quality, which sizes the pictures
+  await loadStudioTextures(THREE, studio.quality);   // the building steps don't wait, and an unloaded picture draws blank
+  if(n !== warm.n) return false;
+  for(const f of steps) if(!(await step(f))) return false;
   // shaders, compiled ahead for the off-screen picture post.js draws into (they differ from the screen's)
   await warmPause(); if(n !== warm.n) return false;
   const rt = new THREE.WebGLRenderTarget(1, 1, {type: THREE.HalfFloatType}), renderer = studio.renderer;
@@ -92,5 +98,5 @@ new MutationObserver(() => $('home').hidden ? studioWarmLater(WARM_IDLE_MS) : st
 window.addEventListener('resize', () => studioWarmLater(WARM_EDIT_MS));
 document.addEventListener('visibilitychange', () => {   // a phone gets its memory back while the app is away
   if(!document.hidden) studioWarmLater(WARM_IDLE_MS);
-  else if(innerWidth < 600) studioWarmDrop();
+  else if(studioSmallScreen()) studioWarmDrop();
 });

@@ -138,6 +138,7 @@ function padBoard(p){
   (p.images||[]).forEach(I => { if(typeof I.x==='number'){ I.x += dq; I.y += dr*a; } });
   (p.pieces||[]).forEach(rec => { if(rec.box){ rec.box.q += dq; rec.box.r += dr; } });
   p.cells = cells; p.cols = nc; p.rows = nr;
+  slideGrid(p, dq, dr);
   islandCache.delete(p); refreshPieces(p);
   if(cur===p) syncPieceFields();   // the size fields show the selected piece, not the board
   return {dq, dr};
@@ -156,12 +157,18 @@ function touchesOther(grid, nc, nr, mine, cells){
   }
   return false;
 }
+// How far the grid has slid in all (cells added at the top or left), so undo can leave the screen where it was.
+// Not saved: undo steps don't outlive the page either.
+const gridSlid = new WeakMap();
+const gridShift = p => gridSlid.get(p) || {q:0, r:0};
+function slideGrid(p, dq, dr){ const s = gridShift(p); gridSlid.set(p, {q:s.q + dq, r:s.r + dr}); }
 // Swap in a new grid; pictures and every box shift by (ox, oy) with the stitches, then the board is padded again.
 function commitGrid(p, cells, nc, nr, ox, oy){
   const a = aspect(p);
   (p.images||[]).forEach(I => { if(typeof I.x==='number'){ I.x += ox; I.y += oy*a; } });
   (p.pieces||[]).forEach(rec => { if(rec.box){ rec.box.q += ox; rec.box.r += oy; } });
   p.cells = cells; p.cols = nc; p.rows = nr;
+  slideGrid(p, ox, oy);
   islandCache.delete(p); padBoard(p);
 }
 function pieceCells(p, rec){
@@ -258,6 +265,7 @@ function addPiece(p, o, bottom){
   for(let i=0; i<w*h; i++){ const q = i % w, r = (i - q) / w; cells[(pos.r+r+oy)*nc + pos.q+q+ox] = o.cells[i]; }
   const rec = {id:uid(), name:o.name, kind:o.kind, round:!!o.round, note:o.note || '', box:{q:pos.q, r:pos.r, w, h}};
   if(o.arm) rec.arm = o.arm;
+  if(o.rib) rec.rib = o.rib;   // rows of rib at the bottom edge
   // Boxes are in the old grid's terms here: commitGrid shifts every one (ours too) by (ox, oy).
   p.pieces = (p.pieces||[]).concat(rec);
   commitGrid(p, cells, nc, nr, ox, oy);
@@ -270,7 +278,7 @@ function duplicatePiece(p, rec){
   const w = I.q1-I.q0+1, h = I.r1-I.r0+1, cells = new Array(w*h).fill(NS);
   idx.forEach(i => { const q = i % p.cols, r = (i - q) / p.cols; cells[(r-I.r0)*w + (w-1-(q-I.q0))] = p.cells[i]; });
   const isSleeve = rec.kind==="sleeve", arm = isSleeve ? ((rec.arm || 'left')==='left' ? 'right' : 'left') : undefined;
-  return addPiece(p, {name: isSleeve ? armName(arm) : rec.name + ' copy', kind:rec.kind, arm, round:rec.round, note:rec.note, cells, cols:w, rows:h}, I.r1);
+  return addPiece(p, {name: isSleeve ? armName(arm) : rec.name + ' copy', kind:rec.kind, arm, rib:rec.rib, round:rec.round, note:rec.note, cells, cols:w, rows:h}, I.r1);
 }
 
 // Sweater pieces in one row are very wide. This moves the sleeves under the Back and Front (import and a new

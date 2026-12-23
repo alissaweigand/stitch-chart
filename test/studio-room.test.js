@@ -52,7 +52,7 @@ for (const [shape, aspect] of [['wide', 1.5], ['upright', 0.462]]) {
     });
     assert.ok(r.l.x1 <= -r.inner + 1, `left ends at ${r.l.x1}`); assert.ok(r.r.x0 >= r.inner - 1, `right starts at ${r.r.x0}`);
     assert.ok(r.l.x0 <= -r.half + 1 && r.r.x1 >= r.half - 1, 'shelves reach the side walls');
-    assert.ok(r.d.x0 >= -r.inner && r.d.x1 <= r.inner, `desk ${r.d.x0}..${r.d.x1}`);
+    assert.ok(Math.abs(r.d.x0 + 76) <= 2 && Math.abs(r.d.x1 - 76) <= 2, `desk ${r.d.x0}..${r.d.x1}`);
     for (const s of [r.l, r.r]) assert.ok(Math.abs(s.z0 - r.zBack) <= 1, `shelves back at ${s.z0}`);
     await pg.ctx.close();
   });
@@ -83,7 +83,7 @@ for (const quality of ['full', 'phone']) {
       T.renderer.render(T.scene, cam);
       return {calls: T.renderer.info.render.calls, tris: T.renderer.info.render.triangles};
     });
-    assert.ok(cost.calls <= 60, `calls ${cost.calls}`); assert.ok(cost.tris <= 120000, `triangles ${cost.tris}`);
+    assert.ok(cost.calls <= 60, `calls ${cost.calls}`); assert.ok(cost.tris <= (quality === 'phone' ? 60000 : 120000), `triangles ${cost.tris}`);
     await pg.ctx.close();
   });
 }
@@ -128,10 +128,30 @@ test('mirror sits behind the table and faces us', async () => {
   await pg.ctx.close();
 });
 
-test('window is on the left wall', async () => {
+test('window is on the back wall, left of the mirror, facing the room', async () => {
   const pg = await app(); await setup(pg);
-  assert.ok(await pg.evaluate(() => Math.abs(T.room.window.centre[0] - T.room.bounds.xMin) <= 1));
+  const r = await pg.evaluate(() => {
+    const b = new T.THREE.Box3().setFromObject(T.room.group.getObjectByName('window'));
+    return {x1: b.max.x, z0: b.min.z, z1: b.max.z, zBack: T.room.bounds.zBack, edge: -(T.plan.mirror.w / 2 + 7)};
+  });
+  assert.ok(r.x1 < r.edge, `window reaches ${r.x1}`);
+  assert.ok(r.z0 >= r.zBack - 1 && r.z1 <= r.zBack + 14, `window stands ${r.z0}..${r.z1} from the wall at ${r.zBack}`);
   await pg.ctx.close();
+});
+
+test('side walls carry at most three things each, within budget; the ceiling is one plain piece', async () => {
+  for (const quality of ['full', 'phone']) {
+    const pg = await app(); await setup(pg, quality);
+    const r = await pg.evaluate(() => {
+      const count = name => { let meshes = 0, tris = 0; T.room.group.getObjectByName(name).traverse(o => { if (o.isMesh) { meshes++; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; } }); return {meshes, tris}; };
+      const b = new T.THREE.Box3().setFromObject(T.room.group.getObjectByName('decor'));
+      return {decor: count('decor'), ceiling: count('ceiling'), x0: b.min.x, x1: b.max.x, half: T.plan.wallHalf};
+    });
+    assert.ok(r.decor.tris <= 3000, `decor ${r.decor.tris}`);
+    assert.ok(Math.abs(r.x0 + r.half) <= 1 && Math.abs(r.x1 - r.half) <= 1, `decor on both side walls: ${r.x0}..${r.x1}`);
+    assert.ok(r.ceiling.meshes === 1 && r.ceiling.tris <= 200, `ceiling ${JSON.stringify(r.ceiling)}`);
+    await pg.ctx.close();
+  }
 });
 
 test('window shows at eye level', async () => {

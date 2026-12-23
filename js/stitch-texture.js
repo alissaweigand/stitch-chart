@@ -1,7 +1,7 @@
 // The pictures wrapped onto the 3D piece. Each stitch is painted in its yarn (multicolour speckle included),
-// then shaded like a real knit V: two plump legs leaning in to meet at the bottom, with a thin soft shadow
-// between them (docs/reference/stitch-photo.png). The back of a single-layer piece shows purl bumps.
-// Each tile also gets a bump map, so the 3D light catches the legs and shades the groove.
+// then shaded so stitches stack into upright columns: a shadow down the gap between columns, never across, and
+// only a hint of the V. The back of a single-layer piece shows purl bumps. Rows marked as ribbing (piece.rib)
+// get a 2x2 rib. Each tile also gets a bump map, so the 3D light catches the columns.
 // Long pieces are cut into tiles of at most 4096 px a side, which every phone's graphics chip accepts.
 
 const TEX_MAX = 4096, TEX_BLANK = '#F2F0EB';   // blank stitches (the main colour you didn't paint) read as natural wool
@@ -28,6 +28,7 @@ function buildTextures(p, opts){
     if(top.length >= 2) swap = {[top[0]]: top[1], [top[1]]: top[0]};
   }
   const purl = side === 'back' && knitType !== 'double';
+  const ribRows = (p.piece && p.piece.rib) || 0;
   const tiles = [];
   for(let row0 = 0; row0 < p.rows; row0 += perTile){
     const rows = Math.min(perTile, p.rows - row0);
@@ -45,6 +46,12 @@ function buildTextures(p, opts){
       if(!v){ x.fillStyle = TEX_BLANK; x.fillRect(px, py, ppr, rowPx); }
       else paintCell(x, p, v, px, py, ppr, rowPx, srcQ, row0 + r);
       x.drawImage(sprite.shade, px, py); bx.drawImage(sprite.bump, px, py);
+      // 2x2 rib: shading only, so the chart's colours stay where they are
+      if(row0 + r >= p.rows - ribRows){
+        const sunk = q % 4 >= 2;
+        if(sunk){ x.fillStyle = 'rgba(42,27,13,0.24)'; x.fillRect(px, py, ppr, rowPx); }
+        bx.fillStyle = sunk ? 'rgba(0,0,0,0.75)' : 'rgba(255,255,255,0.3)'; bx.fillRect(px, py, ppr, rowPx);
+      }
     }
     tiles.push({canvas: c, bump, row0, rows});
   }
@@ -92,25 +99,21 @@ function legPath(ctx, leg, draw){
 }
 function radial(ctx, stops){ const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1); stops.forEach(([o, c]) => g.addColorStop(o, c)); return g; }
 
+// How dark the shadow is across one stitch: deepest in the gap between columns, gone on the two legs, a little
+// down the middle. It never changes from top to bottom, so rows join into upright columns. The amounts give a
+// plain tile the same average colour as the chart's other views of it (test/texture.test.js holds that).
+const KNIT_SHADE = [[0, 0.68], [0.14, 0.15], [0.27, 0], [0.5, 0.15], [0.73, 0], [0.86, 0.15], [1, 0.68]];
+const KNIT_HEIGHT = [[0, 60], [0.27, 215], [0.5, 130], [0.73, 215], [1, 60]];
 function drawKnitStitch(shade, bump, w, h){
   shade.scale(w, h); bump.scale(w, h);
-  // shadow everywhere, then cut the legs out of it: clear in the middle, a little shade left round their edges
-  shade.fillStyle = 'rgba(45,30,15,0.5)'; shade.fillRect(0, 0, 1, 1);
+  const across = (ctx, stops) => { const g = ctx.createLinearGradient(0, 0, 1, 0); stops.forEach(([o, c]) => g.addColorStop(o, c)); ctx.fillStyle = g; ctx.fillRect(0, 0, 1, 1); };
+  across(shade, KNIT_SHADE.map(([o, a]) => [o, `rgba(42,27,13,${a})`]));
+  // the V: the leaning legs lift a little of the shadow off the middle, more towards the bottom
   shade.globalCompositeOperation = 'destination-out';
-  KNIT_LEGS.forEach(leg => legPath(shade, leg, () => { shade.fillStyle = radial(shade, [[0, 'rgba(0,0,0,1)'], [0.62, 'rgba(0,0,0,0.96)'], [1, 'rgba(0,0,0,0.45)']]); shade.fill(); }));
+  KNIT_LEGS.forEach(leg => legPath(shade, leg, () => { shade.fillStyle = radial(shade, [[0, 'rgba(0,0,0,0.35)'], [1, 'rgba(0,0,0,0)']]); shade.fill(); }));
   shade.globalCompositeOperation = 'source-over';
-  // the thin soft shadow down the middle of the V, fading out where the legs meet
-  shade.filter = `blur(${Math.max(0.4, w * 0.02)}px)`;
-  const groove = shade.createLinearGradient(0, 0, 0, 0.8);
-  groove.addColorStop(0, 'rgba(35,22,10,0.62)'); groove.addColorStop(0.7, 'rgba(35,22,10,0.35)'); groove.addColorStop(1, 'rgba(35,22,10,0)');
-  shade.fillStyle = groove;
-  shade.beginPath(); shade.moveTo(0.455, 0); shade.lineTo(0.545, 0); shade.lineTo(0.512, 0.8); shade.lineTo(0.488, 0.8); shade.closePath(); shade.fill();
-  shade.filter = 'none';
-  // height map: legs rise in the middle, the groove sinks
-  bump.fillStyle = 'rgb(70,70,70)'; bump.fillRect(0, 0, 1, 1);
-  KNIT_LEGS.forEach(leg => legPath(bump, leg, () => { bump.fillStyle = radial(bump, [[0, 'rgb(240,240,240)'], [0.7, 'rgb(170,170,170)'], [1, 'rgb(110,110,110)']]); bump.fill(); }));
-  bump.fillStyle = 'rgb(40,40,40)';
-  bump.beginPath(); bump.moveTo(0.46, 0); bump.lineTo(0.54, 0); bump.lineTo(0.51, 0.8); bump.lineTo(0.49, 0.8); bump.closePath(); bump.fill();
+  across(bump, KNIT_HEIGHT.map(([o, v]) => [o, `rgb(${v},${v},${v})`]));
+  KNIT_LEGS.forEach(leg => legPath(bump, leg, () => { bump.fillStyle = radial(bump, [[0, 'rgba(255,255,255,0.4)'], [1, 'rgba(255,255,255,0)']]); bump.fill(); }));
 }
 
 // purl: one rounded bump lying across the stitch, with shadow in the gaps above and below it

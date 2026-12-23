@@ -15,9 +15,11 @@ function syncPieceFields(){
 }
 // The part of the chart area that nothing floats over, in page coordinates, with 8 px of air. The bottom bar, the
 // edge tabs, the Show 3D tab and the reader's questions (a sheet on phones, a side panel otherwise) each cut it down.
-function openArea(){
+// `table`: count the table beside a narrow mat as open too.
+function openArea(table){
   const st = $('stage'), sr = st.getBoundingClientRect();
   let l = sr.left + st.clientLeft, t = sr.top + st.clientTop, r = l + st.clientWidth, b = t + st.clientHeight;
+  if(table){ const w = st.parentElement.getBoundingClientRect(); l = w.left; r = w.right; }
   const shown = id => $(id).checkVisibility({visibilityProperty:true}) ? $(id).getBoundingClientRect() : null;
   const bar = shown('bottomBar'), sheet = shown('readerPanel'), files = shown('filesTab'), settings = shown('drawerTab'), split = shown('splitTab');
   if(bar) b = Math.min(b, bar.top);
@@ -28,7 +30,8 @@ function openArea(){
   return {l:l + 8, t:t + 8, r:r - 8, b:b - 8};
 }
 // The piece bubble sits above its piece, or below when there is no room, else at the nearest edge of the open area.
-// Where even that is too small for all of it, it scrolls inside itself.
+// Where even that is too small for all of it, it scrolls inside itself. A long scarf's mat stops short of the
+// screen's sides (260 cm), so there the bubble stands beside the piece rather than over it.
 function placePieceBox(){
   const box = $('pieceBox'), rec = !pieceDrag && !knit && selRec(), I = rec && pieceIsland(cur, rec);
   box.style.visibility = I ? '' : 'hidden';
@@ -40,6 +43,14 @@ function placePieceBox(){
   const top = wr.top + m.t + I.r0*cellH(cur), bottom = wr.top + m.t + (I.r1+1)*cellH(cur), mid = wr.left + m.l + (I.q0+I.q1+1)/2*cellW(cur);
   let y = top - h - 8;
   if(y < a.t && bottom + 24 + h <= a.b) y = bottom + 24;   // 24: clear of the stitch numbers under the piece
+  else if(y < a.t && $('stage').clientWidth < work.width - 160){
+    const o = openArea(true), x = wr.left + m.l + (I.q1+1)*cellW(cur) + 24, room = o.r - x;
+    if(room >= 240){
+      box.style.maxWidth = room + 'px';
+      Object.assign(box.style, {left:Math.round(x - work.left) + 'px', top:Math.round(Math.max(a.t, Math.min(a.b - box.offsetHeight, top)) - work.top) + 'px'});
+      box.scrollTop = scrolled; return;
+    }
+  }
   box.style.left = Math.round(Math.max(a.l, Math.min(a.r - w, mid - w/2)) - work.left) + 'px';
   box.style.top = Math.round(Math.max(a.t, Math.min(a.b - h, y)) - work.top) + 'px';
   box.scrollTop = scrolled;
@@ -68,7 +79,11 @@ function piecesMove(ev){
 function piecesUp(){
   const d = pieceDrag; pieceDrag = null; if(!d) return;
   const rec = cur.pieces.find(r => r.id===d.id);
-  if(rec && (d.dq || d.dr) && !pieceEdit(() => movePiece(cur, rec, d.dq, d.dr))) toast(GAP_MSG);
+  if(rec && (d.dq || d.dr)){
+    const {q0, r0} = pieceIsland(cur, rec);
+    if(!pieceEdit(() => movePiece(cur, rec, d.dq, d.dr))) toast(GAP_MSG);
+    else { const I = pieceIsland(cur, rec); shiftView(I.q0 - q0 - d.dq, I.r0 - r0 - d.dr); }   // the board may have grown at the top or left
+  }
   draw();
 }
 
@@ -107,7 +122,10 @@ function addPieceOfKind(kind){
   const m = PIECE_MAKERS[kind]();
   pieceEdit(() => {
     const arm = kind==='sleeve' ? nextArm(cur) : undefined;
-    const rec = addPiece(cur, {name: m.name || armName(arm), kind:m.kind, arm, round:false, cells:m.g.cells, cols:m.g.cols, rows:m.g.rows});
+    // a sweater part takes its neighbours' rib, one of its own kind first
+    const ribbed = kind==='rect' ? [] : (cur.pieces||[]).filter(r => r.rib && ['front', 'back', 'sleeve'].includes(r.kind));
+    const rib = (ribbed.find(r => r.kind===kind) || ribbed[0] || {}).rib;
+    const rec = addPiece(cur, {name: m.name || armName(arm), kind:m.kind, arm, rib, round:false, cells:m.g.cells, cols:m.g.cols, rows:m.g.rows});
     selPiece = rec.id; return true;
   });
 }

@@ -1,5 +1,5 @@
 /* ---------- golden-hour light for the room ---------- */
-// A low sun through the left window, a soft cream key on the sweater, lamps by the mirror and window beams.
+// A low sun through the window at the left, a soft cream key on the sweater, lamps by the mirror and window beams.
 // Mellow on purpose: the room stays dark wood, and the key is near cream so the wool keeps its chart colours.
 // Nothing here is pure white.
 
@@ -40,7 +40,7 @@ function buildLighting(THREE, renderer, scene, room, layout, quality){
 
   // film-like highlights keep the warm light from clipping
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.26;
+  renderer.toneMappingExposure = 1.15;   // the bigger mirror and the full-size mat add brightness of their own
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -93,7 +93,7 @@ function buildLighting(THREE, renderer, scene, room, layout, quality){
   const at = (x, y, z) => new THREE.Vector3(x, y, z);
   const reach = -wc[0];                              // how far the window is from the table's middle
   const beams = [[30, -6, -0.12, -10, -20, 34, 1], [2, 10, -0.5, -30, 4, 26, 0.8], [-26, -4, -0.7, -40, 30, 20, 0.65], [46, 18, 0.12, 10, -40, 18, 0.45]]
-    .map(([dy, dz, endX, endY, endZ, width, strength]) => ({from: at(wc[0] + 3, wc[1] + dy, wc[2] + dz), to: at(reach * endX, endY, endZ), width, strength}));
+    .map(([dy, dz, endX, endY, endZ, width, strength]) => ({from: at(wc[0] + 3, wc[1] + dy, wc[2] + dz + 14), to: at(reach * endX, endY, endZ), width, strength}));
   const beamMat = keep(new THREE.MeshBasicMaterial({map: beamTex, color: 0xFFBE78, vertexColors: true, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide}));
   const beam = new THREE.Mesh(keep(studioBeamGeometry(THREE, beams)), beamMat);
   beam.name = 'windowBeam'; beam.renderOrder = 2;

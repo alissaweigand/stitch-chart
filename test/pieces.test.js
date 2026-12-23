@@ -286,6 +286,13 @@ test('duplicating a sleeve swaps the arm', async () => {
   await pg.ctx.close();
 });
 
+test('a copy keeps its rib, and a piece without rib gets none', async () => {
+  const pg = await appWith(twoPieces());
+  const ribs = await pg.evaluate(() => { const [a, b] = cur.pieces; a.rib = 3; return [duplicatePiece(cur, a).rib, 'rib' in duplicatePiece(cur, b)]; });
+  assert.deepEqual(ribs, [3, false]);
+  await pg.ctx.close();
+});
+
 test('undo after add and duplicate', async () => {
   const pg = await appWith(twoPieces());
   const start = await boardOf(pg);
@@ -349,5 +356,43 @@ test('joining two pieces', async () => {
   assert.equal(s.recs.length, 1);
   assert.equal(s.recs[0].id, before.recs[0].id, 'the bigger record wins');
   assert.deepEqual(pg.errors, []);
+  await pg.ctx.close();
+});
+
+// where each piece's top-left stitch is on screen
+const onScreen = pg => pg.evaluate(() => {
+  const w = $('cvWrap').getBoundingClientRect(), m = M();
+  return Object.fromEntries(cur.pieces.map(r => { const I = pieceIsland(cur, r); return [r.name, [w.left + m.l + I.q0 * cellW(cur), w.top + m.t + I.r0 * cellH(cur)]]; }));
+});
+const stayed = (a, b, name, why) => assert.ok(Math.hypot(a[name][0] - b[name][0], a[name][1] - b[name][1]) <= 2, `${why}: ${name} went from ${a[name]} to ${b[name]}`);
+for (const [how, tool, from, to] of [['moving a piece left past the margin', 'pieces', [14, 16], [2, 14]], ['a Shape stroke near the top left corner', 'shape', [2, 2], [5, 2]]]) {
+  test(`undo and redo after ${how} leave the other pieces where they are`, async () => {
+    const pg = await appWith(twoPieces());
+    await pg.click(`[data-tool=${tool}]`);
+    const cols = (await state(pg)).cols;
+    await dragCell(pg, from, to);
+    assert.ok((await state(pg)).cols > cols, 'the board grew');
+    const done = await onScreen(pg);
+    const still = tool === 'pieces' ? ['Piece 2'] : ['Two pieces', 'Piece 2'];
+    await pg.click('#undoBtn'); await pg.waitForTimeout(100);
+    const undone = await onScreen(pg);
+    for (const n of still) stayed(done, undone, n, 'undo');
+    await pg.click('#redoBtn'); await pg.waitForTimeout(100);
+    const redone = await onScreen(pg);
+    for (const n of still) stayed(done, redone, n, 'redo');
+    assert.deepEqual(pg.errors, []); await pg.ctx.close();
+  });
+}
+
+test('a piece added to a sweater with rib gets the same rib; a rectangle and a plain board get none', async () => {
+  const pg = await appWith(twoPieces());
+  const add = async kind => {
+    await pg.evaluate(k => addPieceOfKind(k), kind);
+    return pg.evaluate(() => cur.pieces.find(r => r.id === selPiece).rib || 0);
+  };
+  assert.equal(await add('sleeve'), 0, 'no rib on the board');
+  await pg.evaluate(() => { cur.pieces[0].kind = 'front'; cur.pieces[0].rib = 12; });
+  for (const kind of ['sleeve', 'front', 'back']) assert.equal(await add(kind), 12, kind);
+  assert.equal(await add('rect'), 0);
   await pg.ctx.close();
 });

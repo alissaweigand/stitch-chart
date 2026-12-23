@@ -163,13 +163,16 @@ test('cube button', async () => {
   await pg.ctx.close();
 });
 
-test('mat texture is sage with no stitches', async () => {
+test('mat texture is sage with a ruler and no stitches', async () => {
   const pg = await sweater();
   const px = await pg.evaluate(() => {
-    const b = cur.board || cur, c = drawMatTexture(b, 4), x = c.getContext('2d');
-    return {w: c.width, h: c.height, px: [...x.getImageData(c.width >> 1, c.height >> 1, 1, 1).data].slice(0, 3), want: [(b.cols * 10 / b.gsts + 2) * 4, (b.rows * 10 / b.grows + 2) * 4]};
+    const b = cur.board || cur, f = matFit(), c = drawMatTexture(b, f, f.matCm, 1), x = c.getContext('2d');
+    const at = (i, j) => [...x.getImageData(i, j, 1, 1).data];
+    return {w: c.width, h: c.height, mid: at(c.width >> 1, c.height >> 1), band: at(c.width >> 1, 6), corner: at(0, 0), want: [f.mat.w, f.mat.h]};
   });
   assert.ok(Math.abs(px.w - px.want[0]) <= 1 && Math.abs(px.h - px.want[1]) <= 1);
-  assert.ok(Math.abs(px.px[1] - 0xA8) < 40);
+  assert.ok(Math.abs(px.mid[1] - 0xA8) < 40);
+  assert.ok(px.band[1] < 0xA8, 'the darker band round the edge ' + px.band);
+  assert.equal(px.corner[3], 0, 'round corners');
   await pg.ctx.close();
 });

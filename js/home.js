@@ -104,11 +104,14 @@ function bodyPiece(back){
     return true;
   });
 }
-const sleeve = () => grid(84, 150).shape((x, y) => {
-  let half = y < 20 ? 22 : Math.min(42, 22 + Math.floor((y - 20) / 5) + 1);   // one stitch more each side every 5 rows
-  if(y >= 112){ const t = (y - 112) / 37; half = 7 + 35 * Math.pow(0.5 + 0.5 * Math.cos(Math.PI * Math.min(1, t)), 0.75); }   // bell-shaped cap
-  return Math.abs(x + 0.5 - 42) <= half;
+const sleeve = () => grid(72, 150).shape((x, y) => {   // 72 stitches (36 cm) round the upper arm
+  let half = y < 20 ? 22 : Math.min(36, 22 + Math.floor((y - 20) / 6) + 1);   // one stitch more each side every 6 rows
+  if(y >= 112){ const t = (y - 112) / 37; half = 7 + 29 * Math.pow(0.5 + 0.5 * Math.cos(Math.PI * Math.min(1, t)), 0.75); }   // bell-shaped cap
+  return Math.abs(x + 0.5 - 36) <= half;
 });
+// Rows of ribbing at the bottom of each sweater piece (about 5.5 cm). Only the presets mark it: the 3D view draws
+// rib where piece.rib says so, so saved and imported pieces stay as they were.
+const RIB_ROWS = 15;
 const mitten = () => grid(40, 73).shape((x, y) => { if(y < 64) return true; const k = y - 64, l = x % 20; return l >= k + 1 && l < 20 - (k + 1); });
 const PROJECTS = [
   {id:'scarf', name:'Scarf', plural:'Scarves', icon:'<path d="M17 5h14v30H17z"/><path d="M17 13h14M17 21h14M17 29h14"/><path d="M17 35l-2 7M21 35v7M27 35v7M31 35l2 7"/>',
@@ -220,10 +223,12 @@ function startPreset(proj, d){
       {name:'Left sleeve', kind:'sleeve', arm:'left', g:sleeve()},
       {name:'Right sleeve', kind:'sleeve', arm:'right', g:sleeve(), mirror:true}
     ], null);
+    p.pieces.forEach(r => { r.rib = RIB_ROWS; });
     fitSleeves(p);
   } else {
     const g = presetGrid(d);
     p = patternFrom(d.name, { cols: g.cols, rows: g.rows, cells: g.cells }, d.round != null ? d.round : proj.round, d.note, null, d.kind || (proj.id === 'sweater' ? 'front' : proj.id));
+    if(proj.id === 'sweater') p.pieces[0].rib = RIB_ROWS;
   }
   save(); renderTree(); fillMoveTo(); hideHome(); openPattern(p); askProjectName(p);
   toast(d.set ? 'Back, front and both sleeves are on your Sweater board.' : 'Paint on it, or tap Knit this design when you\u2019re ready.');

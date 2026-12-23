@@ -1,18 +1,21 @@
-/* seam roundness handles in the studio (lane 5) */
-/* The layer sits over the 3D view but lets drags through to it; only the handles take touches. */
+/* seam roundness arrows in the studio */
+/* The layer sits over the 3D view but lets drags through to it; only the arrows take touches. */
 .studio-handles{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.seam-handle{position:absolute;left:0;top:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;
-  background:var(--smoke);border:1px solid var(--smoke-edge);border-top:3px solid var(--seam-color);border-radius:var(--radius);
-  -webkit-backdrop-filter:blur(20px) brightness(.62) saturate(1.3);backdrop-filter:blur(20px) brightness(.62) saturate(1.3);
-  box-shadow:inset 0 1px 0 var(--smoke-edge),0 4px 14px rgba(20,12,6,.42);padding:2px;touch-action:none;color:var(--on-smoke)}
-/* from a handle to the seam it shapes, ending in a dot */
-.seam-line{position:absolute;left:0;top:-1px;height:2px;transform-origin:0 50%;background:color-mix(in srgb,var(--seam-color) 45%,#fff);box-shadow:0 0 2px rgba(0,0,0,.6)}
-.seam-line::after{content:"";position:absolute;right:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:inherit}
-.seam-handle:focus-visible{outline:3px solid var(--accent-bright);outline-offset:2px}
-.seam-handle button{width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:var(--radius-sm);background:transparent;
-  color:var(--on-smoke);font-size:16px;line-height:1;display:flex;align-items:center;justify-content:center}
-.seam-handle button:hover{background:rgba(255,240,220,.2)}
-.seam-label{font-weight:700;font-size:13px;color:var(--on-smoke);padding:2px 8px;white-space:nowrap;cursor:ns-resize;user-select:none;touch-action:none}
-.seam-handle.dragging{box-shadow:0 6px 20px rgba(0,0,0,.7),0 0 0 2px var(--seam-color)}
-@media (prefers-reduced-motion:no-preference){.seam-handle button{transition:background-color var(--dur) var(--ease-out)}}
-@media (prefers-reduced-motion:reduce){.seam-handle,.seam-handle button{transition:none}.seam-handle button:active{transform:none}}
+/* brass to match the mirror's frame, with a dark edge so it reads on cream wool as well as on the bookshelves */
+.seam-art{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-linecap:round;stroke-linejoin:round;
+  filter:drop-shadow(0 1px 2px rgba(20,12,6,.55))}
+.seam-edge{stroke:#2A1A0C;stroke-width:4.5}
+.seam-stem{stroke:#F0C669;stroke-width:2}
+.seam-arrow{fill:url(#seamBrass);stroke:#2A1A0C;stroke-width:1.5}
+.seam-dot{fill:#FFE9B8;stroke:#2A1A0C;stroke-width:1.5}
+/* how far the arrow can go: shown while it is held or has the keyboard */
+.seam-track{stroke:#FFF3D6;stroke-width:3;stroke-dasharray:0 7;visibility:hidden}
+.seam-mark.active .seam-track{visibility:inherit}
+.seam-mark.active .seam-arrow{fill:#FFF0C4}
+.seam-handle{position:absolute;left:0;top:0;width:48px;height:48px;border-radius:50%;pointer-events:auto;touch-action:none;
+  cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.seam-handle.dragging{cursor:grabbing}
+.seam-handle:focus-within{outline:2px solid var(--on-smoke);box-shadow:0 0 0 4px var(--accent-bright)}
+.seam-range{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
+.seam-chip{position:absolute;left:0;top:0;padding:4px 12px;border-radius:999px;background:var(--smoke);border:1px solid var(--smoke-edge);
+  -webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);color:var(--on-smoke);font-weight:600;white-space:nowrap}

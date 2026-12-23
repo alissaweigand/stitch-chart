@@ -1,6 +1,8 @@
 /* ---------- the library work room ---------- */
-// The back wall in thirds: bookcases, then a panelled middle with the desk under the gold mirror, then bookcases.
-// Also the side walls, left window, floor, rug and work table; the yarn, cat, painting and chairs are room-extras.js. Where things stand comes from studioPlan.
+// The back wall from the middle out: the desk under the gold mirror, a bookcase each side, then the window on the left
+// and the painting on the right, and a last bookcase each side. Also the side walls, floor and rug. The ceiling is
+// room-ceiling.js, the work table room-table.js, the side-wall decor and painting room-decor.js, and the yarn, cat
+// and chairs come through room-extras.js. Where things stand comes from studioPlan.
 // World in cm, y up, origin at the table top's centre; the camera looks towards -z at the back wall.
 // Everything is drawn on canvases in code. Lighting is another file's job: no lights here.
 
@@ -91,18 +93,6 @@ function underShelfCanvas(){
   return c;
 }
 
-// one ceiling coffer: a sunk field inside stepped mouldings, with a small carved boss
-function cofferCanvas(size){
-  const c = woodCanvas('#4A2A16', null, size, 51), g = c.getContext('2d');
-  const ring = (inset, colour, w) => { g.strokeStyle = colour; g.lineWidth = w; g.strokeRect(inset, inset, size - 2 * inset, size - 2 * inset); };
-  ring(size * 0.14, 'rgba(0,0,0,.7)', size / 14); ring(size * 0.2, 'rgba(232,170,100,.6)', size / 40);
-  ring(size * 0.25, 'rgba(0,0,0,.55)', size / 30); ring(size * 0.29, 'rgba(232,170,100,.3)', size / 70);
-  for(const [r, colour] of [[0.12, 'rgba(0,0,0,.6)'], [0.09, 'rgba(214,158,82,.65)'], [0.045, 'rgba(60,28,10,.8)']]){
-    g.fillStyle = colour; g.beginPath(); g.arc(size / 2, size / 2, size * r, 0, 7); g.fill();
-  }
-  return c;
-}
-
 // adds a mesh at (x, y, z); cast = whether it throws a shadow
 function roomAdd(THREE, group, geo, mat, x, y, z, cast){
   const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = !!cast; m.receiveShadow = true; group.add(m); return m;
@@ -120,31 +110,36 @@ function roomBays(x0, x1){
   return Array.from({length: n}, (_, i) => [x0 + 5 + i * bay, x0 + (i + 1) * bay]);
 }
 
-// bookcases filling x0..x1 against the back wall: posts between bays, moulded cornice, plinth, shelves, books.
-// `cuts` = [{y, x0, x1}]: stretches of a shelf the books leave free for something else
-function bookWall(THREE, x0, x1, zBack, mats, seed, cuts){
-  const group = new THREE.Group(), w = x1 - x0, cx = (x0 + x1) / 2, top = 208;
+// bookcases filling each [x0, x1] of `runs` against the back wall: posts between bays, moulded cornice, plinth,
+// shelves, books. `cuts` = [{y, x0, x1}]: stretches of a shelf the books leave free for something else.
+// One call covers a whole side, so two cases cost no more draw calls than one.
+function bookWall(THREE, runs, zBack, mats, seed, cuts){
+  const group = new THREE.Group(), top = 208;
   const zMid = zBack + SHELF_DEPTH / 2, zFront = zBack + SHELF_DEPTH;
   const box = (bw, bh, bd, x, y, z, m, bevel) => roomAdd(THREE, group, roomBox(THREE, bw, bh, bd, bevel), m, x, y, z);
-  box(w, top - ROOM_FLOOR_Y, 1, cx, (top + ROOM_FLOOR_Y) / 2, zBack + 0.5, mats.deep);
-  const spans = roomBays(x0, x1), bays = spans.length, bay = (w - 5) / bays;
-  for(let i = 0; i <= bays; i++){
-    const x = x0 + 2.5 + i * bay;
-    box(5, top - ROOM_FLOOR_Y, SHELF_DEPTH + 1, x, (top + ROOM_FLOOR_Y) / 2, zMid + 0.5, mats.wood, 1);
-    box(1.6, top - ROOM_FLOOR_Y - 30, 1, x, (top + ROOM_FLOOR_Y) / 2, zFront + 1.2, mats.wood, 0.4);   // a raised bead down the post
+  const shelves = [];
+  for(const [x0, x1] of runs){
+    const w = x1 - x0, cx = (x0 + x1) / 2;
+    box(w, top - ROOM_FLOOR_Y, 1, cx, (top + ROOM_FLOOR_Y) / 2, zBack + 0.5, mats.deep);
+    const spans = roomBays(x0, x1), bays = spans.length, bay = (w - 5) / bays;
+    for(let i = 0; i <= bays; i++){
+      const x = x0 + 2.5 + i * bay;
+      box(5, top - ROOM_FLOOR_Y, SHELF_DEPTH + 1, x, (top + ROOM_FLOOR_Y) / 2, zMid + 0.5, mats.wood, 1);
+      box(1.6, top - ROOM_FLOOR_Y - 30, 1, x, (top + ROOM_FLOOR_Y) / 2, zFront + 1.2, mats.wood, 0.4);   // a raised bead down the post
+    }
+    box(w, 8, SHELF_DEPTH + 5, cx, top - 1, zMid + 2.5, mats.wood, 2);
+    box(w, 2, SHELF_DEPTH + 6.5, cx, top - 6, zMid + 3.25, mats.giltDull, 0.6);
+    box(w, 3, SHELF_DEPTH + 7, cx, top + 4, zMid + 3.5, mats.wood, 1.2);
+    box(w, 14, SHELF_DEPTH + 3, cx, ROOM_FLOOR_Y + 7, zMid + 1.5, mats.wood, 1.5);
+    const shadow = new THREE.PlaneGeometry(w - 4, 14);
+    for(let k = 0; k < 8; k++){
+      const y = ROOM_FLOOR_Y + 14 + k * SHELF_GAP;
+      box(w - 4, 3.4, SHELF_DEPTH + 1, cx, y, zMid + 0.5, mats.wood, 0.9);
+      roomAdd(THREE, group, shadow.clone(), mats.under, cx, y + SHELF_GAP - 8.6, zBack + SHELF_DEPTH - 1.4).receiveShadow = false;
+      for(const [from, to] of spans) shelves.push({x0: from, x1: to, y: y + 1.7, z: zBack + 1, depth: SHELF_DEPTH - 2, maxH: Math.min(29, SHELF_GAP - 4.5)});
+    }
+    shadow.dispose();
   }
-  box(w, 8, SHELF_DEPTH + 5, cx, top - 1, zMid + 2.5, mats.wood, 2);
-  box(w, 2, SHELF_DEPTH + 6.5, cx, top - 6, zMid + 3.25, mats.giltDull, 0.6);
-  box(w, 3, SHELF_DEPTH + 7, cx, top + 4, zMid + 3.5, mats.wood, 1.2);
-  box(w, 14, SHELF_DEPTH + 3, cx, ROOM_FLOOR_Y + 7, zMid + 1.5, mats.wood, 1.5);
-  const shelves = [], shadow = new THREE.PlaneGeometry(w - 4, 14);
-  for(let k = 0; k < 8; k++){
-    const y = ROOM_FLOOR_Y + 14 + k * SHELF_GAP;
-    box(w - 4, 3.4, SHELF_DEPTH + 1, cx, y, zMid + 0.5, mats.wood, 0.9);
-    roomAdd(THREE, group, shadow.clone(), mats.under, cx, y + SHELF_GAP - 8.6, zBack + SHELF_DEPTH - 1.4).receiveShadow = false;
-    for(const [from, to] of spans) shelves.push({x0: from, x1: to, y: y + 1.7, z: zBack + 1, depth: SHELF_DEPTH - 2, maxH: Math.min(29, SHELF_GAP - 4.5)});
-  }
-  shadow.dispose();
   roomMerge(THREE, group);
   let free = shelves;
   for(const c of cuts || []) free = free.flatMap(s => Math.abs(s.y - c.y) > 1 || c.x1 <= s.x0 || c.x0 >= s.x1 ? [s]
@@ -188,7 +183,7 @@ function roomDesk(THREE, plan, mats){
   return roomMerge(THREE, gr);
 }
 
-// a tall barred window in the left wall, facing +x
+// a tall barred window, built facing +x; buildRoom turns it to face out of the back wall
 function roomWindow(THREE, {centre, w, h}, mats){
   const gr = new THREE.Group();
   const box = (bx, by, bz, x, y, z, bevel) => roomAdd(THREE, gr, roomBox(THREE, bx, by, bz, bevel), mats.wood, x, y, z);
@@ -205,43 +200,25 @@ function roomWindow(THREE, {centre, w, h}, mats){
   return roomMerge(THREE, gr);
 }
 
-// A coffered, beamed ceiling. An upright screen sees it above the bookcases. No lamp reaches its underside,
-// so it carries its own dim golden glow. The studio hides it while the camera is above it, or it would cover the mat.
-const COFFER = 40;
-function roomCeiling(THREE, plan, mats, ts){
-  const gr = new THREE.Group(), {wallHalf, zBack, zFront} = plan, width = 2 * wallHalf, length = zFront - zBack;
-  const glow = (map, i) => new THREE.MeshStandardMaterial({map, emissiveMap: map, emissive: new THREE.Color('#FFC890').multiplyScalar(i), roughness: 0.8});
-  // the coffers line up with the beams: a beam edge every COFFER cm from the middle and from the back wall
-  const field = roomTex(THREE, cofferCanvas(ts), width / COFFER, length / COFFER);
-  field.offset.set((0.5 - wallHalf / COFFER) % 1, (-length / COFFER) % 1);
-  roomAdd(THREE, gr, new THREE.PlaneGeometry(width, length), glow(field, 0.45), 0, ROOM_CEIL_Y, (zBack + zFront) / 2).rotation.x = Math.PI / 2;
-  const beam = glow(mats.wood.map, 0.55);
-  const box = (bw, bh, bd, x, y, z, m, bevel) => roomAdd(THREE, gr, roomBox(THREE, bw, bh, bd, bevel), m, x, y, z);
-  for(let x = COFFER / 2; x < wallHalf; x += COFFER) for(const s of [-1, 1]){
-    box(7, 8, length, s * x, ROOM_CEIL_Y - 4, zBack + length / 2, beam, 1.6);
-    box(1.2, 0.8, length, s * x, ROOM_CEIL_Y - 8.2, zBack + length / 2, mats.giltDull, 0.3);
-  }
-  for(let z = zBack + COFFER; z < zFront; z += COFFER) box(width, 6, 7, 0, ROOM_CEIL_Y - 3, z, beam, 1.6);
-  return roomMerge(THREE, gr);
-}
-
-// floor, walls, the middle third's wainscot and the crown moulding
+// floor, walls, the back wall's wainscot and the crown moulding
 function roomShell(THREE, plan, mats, ts){
-  const gr = new THREE.Group(), {wallHalf, zBack, zFront, inner} = plan;
+  const gr = new THREE.Group(), {wallHalf, zBack, zFront} = plan, inner = wallHalf;
   const width = 2 * wallHalf, length = zFront - zBack, wallH = ROOM_CEIL_Y - ROOM_FLOOR_Y, midY = (ROOM_CEIL_Y + ROOM_FLOOR_Y) / 2, midZ = (zBack + zFront) / 2;
   const std = o => new THREE.MeshStandardMaterial(Object.assign({roughness: 0.85}, o));
   const paper = std({map: roomTex(THREE, paperCanvas(ts), 2 * inner / 44, wallH / 44), roughness: 0.95});
-  const sides = std({map: roomTex(THREE, woodCanvas('#2E1A10', 'panel', ts, 11), Math.round(length / 62), 2), roughness: 0.75});
+  // damask above a wood dado; no lamp reaches the side walls, so the paper carries a faint glow of its own
+  const sideMap = roomTex(THREE, paperCanvas(ts), length / 44, wallH / 44);
+  const sides = std({map: sideMap, emissiveMap: sideMap, emissive: new THREE.Color('#FFB47A').multiplyScalar(0.5), roughness: 0.95});
   const floorMat = std({map: roomTex(THREE, woodCanvas('#35200F', 'boards', ts, 21), length / 120, width / 90), roughness: 0.5});
   const add = (geo, m, x, y, z) => roomAdd(THREE, gr, geo, m, x, y, z);
   const box = (bw, bh, bd, x, y, z, m, bevel) => add(roomBox(THREE, bw, bh, bd, bevel), m, x, y, z);
 
   const floor = add(new THREE.PlaneGeometry(length, width), floorMat, 0, ROOM_FLOOR_Y, midZ);
   floor.name = 'floor'; floor.rotation.set(-Math.PI / 2, 0, Math.PI / 2);   // boards run towards the back wall
-  add(new THREE.PlaneGeometry(2 * inner, wallH), paper, 0, midY, zBack);   // only the middle shows: the bookcases cover the rest
+  add(new THREE.PlaneGeometry(2 * inner, wallH), paper, 0, midY, zBack);
   for(const s of [-1, 1]) add(new THREE.PlaneGeometry(length, wallH), sides, s * wallHalf, midY, midZ).rotation.y = -s * Math.PI / 2;
 
-  // middle third: wainscot with raised panels under a dado rail
+  // wainscot with raised panels under a dado rail
   box(2 * inner, 110, 2, 0, -21, zBack + 1, mats.wood, 0.5);
   box(2 * inner, 3.5, 5, 0, 35, zBack + 2.5, mats.wood, 1.4);
   box(2 * inner, 1.2, 4, 0, 32, zBack + 2, mats.giltDull, 0.4);
@@ -261,20 +238,7 @@ function roomShell(THREE, plan, mats, ts){
   for(const s of [-1, 1]){                                   // skirting and rail on the side walls
     box(3, 12, length, s * (wallHalf - 1.5), ROOM_FLOOR_Y + 6, midZ, mats.wood, 1);
     box(3, 3.5, length, s * (wallHalf - 1.5), 25, midZ, mats.wood, 1.2);
-  }
-  return roomMerge(THREE, gr);
-}
-
-function roomTable(THREE, tableW, tableD, mats){
-  const gr = new THREE.Group();
-  const box = (bw, bh, bd, x, y, z, m, bevel) => roomAdd(THREE, gr, roomBox(THREE, bw, bh, bd, bevel), m, x, y, z, true);
-  box(tableW, 5, tableD, 0, -2.5, 0, mats.top, 1.8);
-  box(tableW - 4, 1.8, tableD - 4, 0, -5.8, 0, mats.wood, 0.8);
-  box(tableW - 14, 9, tableD - 14, 0, -11, 0, mats.wood, 1);
-  for(const sx of [-1, 1]) for(const sz of [-1, 1]){
-    const x = sx * (tableW / 2 - 9), z = sz * (tableD / 2 - 9);
-    box(9, 12, 9, x, -13, z, mats.wood, 1.2);
-    roomAdd(THREE, gr, legGeometry(THREE, 3.6, -19 - ROOM_FLOOR_Y), mats.wood, x, ROOM_FLOOR_Y, z, true);
+    box(2, 101, length, s * (wallHalf - 1), -26, midZ, mats.wood, 0.5);
   }
   return roomMerge(THREE, gr);
 }
@@ -282,7 +246,7 @@ function roomTable(THREE, tableW, tableD, mats){
 function buildRoom(THREE, renderer, layout, quality){
   const phone = quality === 'phone', ts = phone ? 256 : 512;
   // depth, the thirds and the mirror's place come from the shared plan, so room, mirror and camera agree
-  const plan = studioPlan(layout), {zBack, wallHalf, inner} = plan;
+  const plan = studioPlan(layout), {zBack, wallHalf, inner, bayOut} = plan;
   const group = new THREE.Group(); group.name = 'room';
 
   const std = o => new THREE.MeshStandardMaterial(Object.assign({roughness: 0.8}, o));
@@ -306,11 +270,17 @@ function buildRoom(THREE, renderer, layout, quality){
   group.add(shell.getObjectByName('floor'));                  // the floor is its own part of the room
   put(shell, 'walls');
   const ceiling = put(roomCeiling(THREE, plan, mats, ts), 'ceiling');
-  const extras = buildRoomExtras(THREE, renderer, plan, quality); group.add(extras.group);
-  put(bookWall(THREE, -wallHalf, -inner, zBack, mats, 101, extras.cuts), 'backShelvesLeft');
-  put(bookWall(THREE, inner, wallHalf, zBack, mats, 118, extras.cuts), 'backShelvesRight');
+  // the yarn and the cat go on the bookcases beside the mirror, so to them those are the whole back wall
+  const extras = buildRoomExtras(THREE, renderer, {...plan, phone, wallHalf: bayOut}, quality); group.add(extras.group);
+  // the desk stands in front of the two shelves nearest its top, so no books there to poke through it
+  const cuts = [...extras.cuts, ...[1, 2].map(k => ({y: roomShelfY(k), x0: -plan.desk.w / 2 - 1, x1: plan.desk.w / 2 + 1}))];
+  const end = 176;                                            // past the window and the painting
+  const side = s => [[inner, bayOut], [end, wallHalf]].map(([a, b]) => s < 0 ? [-b, -a] : [a, b]).filter(([a, b]) => b - a > 14);
+  put(bookWall(THREE, side(-1), zBack, mats, 101, cuts), 'backShelvesLeft');
+  put(bookWall(THREE, side(1), zBack, mats, 118, cuts), 'backShelvesRight');
+  put(roomDecor(THREE, plan, mats), 'decor');
   put(roomDesk(THREE, plan, mats), 'desk');
-  put(roomWindow(THREE, plan.window, mats), 'window');
+  put(roomWindow(THREE, plan.window, mats), 'window').rotation.y = -Math.PI / 2;
   put(roomTable(THREE, layout.tableW, layout.tableD, mats), 'table');
 
   const rug = put(new THREE.Mesh(new THREE.PlaneGeometry(Math.min(2 * wallHalf - 30, layout.tableW + 100), layout.tableD + 130),
@@ -324,12 +294,13 @@ function buildRoom(THREE, renderer, layout, quality){
     group.remove(extras.group); extras.dispose();
     const seen = new Set();
     const kill = r => { if(r && !seen.has(r)){ seen.add(r); r.dispose(); } };
+    const killMaterial = m => { if(!seen.has(m)){ seen.add(m); disposeMaterial(m); } };
     group.traverse(o => {
       kill(o.geometry);
-      for(const m of [].concat(o.material || [])){ kill(m.map); kill(m); }   // not envMap: the gold's is cached per renderer
+      for(const m of [].concat(o.material || [])) killMaterial(m);
       if(o.isInstancedMesh) o.dispose();
     });
-    Object.values(mats).forEach(m => { kill(m.map); kill(m); });
+    Object.values(mats).forEach(killMaterial);
     renderer.renderLists && renderer.renderLists.dispose();
     group.clear();
   };

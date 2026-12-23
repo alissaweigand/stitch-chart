@@ -77,48 +77,60 @@ test('nostitch-transparent', async () => {
   assert.equal(a, 0);
 });
 
-// ---------- the knit V: two plump legs meeting at the bottom, a thin soft shadow between ----------
+// ---------- upright columns: the dark runs down between stitches, never across, and the V is only a hint ----------
 const stitchProbe = (aspectGsts, aspectGrows, colour = '#F3EBDD') => pg.evaluate(({ gs, gr, colour }) => {
   const p = { cols: 3, rows: 3, gsts: gs, grows: gr, palette: [], yarns: {}, cells: new Array(9).fill(colour) };
   const [t] = buildTextures(p, { side: 'front', knitType: 'single', ppr: 32 });
   const w = 32, h = t.canvas.height / 3, x0 = w, y0 = h;     // the middle stitch
   const cx = t.canvas.getContext('2d'), L = (px, py) => { const d = cx.getImageData(Math.round(px), Math.round(py), 1, 1).data; return srgbToLab(d[0], d[1], d[2])[0]; };
-  const row = fy => { const out = []; for(let i = 0; i < w; i++) out.push(L(x0 + i, y0 + fy * h)); return out; };
   const bx = t.bump && t.bump.getContext('2d'), B = (px, py) => bx ? bx.getImageData(Math.round(px), Math.round(py), 1, 1).data[0] : null;
-  return { w, h, colourL: (() => { const c = colour.match(/\w\w/g).map(v => parseInt(v, 16)); return srgbToLab(c[0], c[1], c[2])[0]; })(),
-    legL: (L(x0 + w * 0.265, y0 + h * 0.5) + L(x0 + w * 0.735, y0 + h * 0.5)) / 2,
-    bottom: L(x0 + w / 2, y0 + h * 0.85), top: L(x0 + w / 2, y0 + h * 0.1),
-    mid: row(0.5), r25: row(0.25), r75: row(0.75),
+  const rows = []; for(let j = 0; j < h; j++) rows.push({ edge: (L(x0, y0 + j) + L(x0 + w - 1, y0 + j)) / 2, legs: (L(x0 + w * 0.27, y0 + j) + L(x0 + w * 0.73, y0 + j)) / 2 });
+  return { rows, colourL: (() => { const c = colour.match(/\w\w/g).map(v => parseInt(v, 16)); return srgbToLab(c[0], c[1], c[2])[0]; })(),
     bumpSize: t.bump ? [t.bump.width, t.bump.height] : null, size: [t.canvas.width, t.canvas.height],
-    bumpLeg: B(x0 + w * 0.265, y0 + h * 0.5), bumpGroove: B(x0 + w / 2, y0 + h * 0.5) };
+    bumpLeg: B(x0 + w * 0.27, y0 + h * 0.5), bumpEdge: B(x0, y0 + h * 0.5) };
 }, { gs: aspectGsts, gr: aspectGrows, colour });
 
-test('v-meets-at-bottom', async () => {
-  const s = await stitchProbe(20, 20);
-  assert.ok(Math.abs(s.legL - s.colourL) < 8, `leg centres keep the yarn colour (${s.legL} vs ${s.colourL})`);
-  assert.ok(Math.abs(s.bottom - s.legL) < 10, `legs meet at the bottom (${s.bottom} vs ${s.legL})`);
-  assert.ok(s.top < s.legL - 10, `the V opens at the top (${s.top} vs ${s.legL})`);
+test('stitches join into upright columns', async () => {
+  for(const [gs, gr] of [[20, 28], [10, 20], [30, 20]]){
+    const s = await stitchProbe(gs, gr);
+    s.rows.forEach((r, j) => assert.ok(r.edge < r.legs - 10, `${gs}x${gr} pixel row ${j}: the edge ${r.edge} is darker than the legs ${r.legs}`));
+    const legs = s.rows.map(r => r.legs);
+    assert.ok(Math.max(...legs) - Math.min(...legs) < 8, `the columns do not break between rows (${Math.min(...legs)}..${Math.max(...legs)})`);
+    assert.ok(legs.reduce((a, v) => a + v, 0) / legs.length > s.colourL - 6, 'the legs keep the yarn colour');
+  }
 });
 
-test('centre-shadow-thin', async () => {
-  const s = await stitchProbe(20, 20);
-  const middle = s.mid.slice(Math.round(s.w * 0.3), Math.round(s.w * 0.7)), dark = middle.filter(l => l < s.legL - 15).length;
-  assert.ok(Math.min(...middle) <= s.legL - 15, `a shadow line runs down the middle (darkest ${Math.min(...middle)} vs legs ${s.legL})`);
-  assert.ok(dark <= s.w * 0.15, `and it is thin: ${dark} of ${s.w} px`);
-});
-
-test('v-follows-gauge', async () => {
-  // lean = how far the left leg's middle moves toward the centre between 25% and 75% of the stitch height, as a share of the stitch width.
-  // The V is drawn inside each stitch's own box, so a wide or a tall stitch stretches it: same share of the width, different angle.
-  const lean = s => { const c = r => { let a = 0, n = 0; r.slice(0, s.w / 2).forEach((l, i) => { const k = Math.max(0, l - (s.legL - 12)); a += i * k; n += k; }); return a / n; }; return (c(s.r75) - c(s.r25)) / s.w; };
-  const wide = await stitchProbe(10, 20), tall = await stitchProbe(30, 20);
-  assert.ok(lean(wide) >= 0.08 && lean(tall) >= 0.08, `the left leg leans in toward the bottom (${lean(wide)}, ${lean(tall)})`);
-  assert.ok(Math.abs(lean(wide) - lean(tall)) < 0.04, `the V stretches with the stitch box (${lean(wide)} vs ${lean(tall)})`);
-  assert.notEqual(wide.h, tall.h);
+// the chart must look the colour it was drawn in: a plain tile averages what it did before the columns (measured on the V sprite)
+test('a plain tile keeps its average colour', async () => {
+  const before = { '#2B2D42': [43.2, 42.27, 57.61], '#F6F1EB': [213.19, 206.35, 198.99], '#C8102E': [174.77, 18.14, 40.83], '#F2C14E': [209.89, 166.14, 67.72], '#2E8B57': [45.74, 120.94, 75.21] };
+  for(const [colour, want] of Object.entries(before)){
+    const got = await pg.evaluate(col => {
+      const p = { cols: 8, rows: 8, gsts: 20, grows: 28, palette: [], yarns: {}, cells: new Array(64).fill(col) };
+      const [t] = buildTextures(p, { side: 'front', knitType: 'single', ppr: 16 });
+      const d = t.canvas.getContext('2d').getImageData(0, 0, t.canvas.width, t.canvas.height).data, s = [0, 0, 0];
+      for(let i = 0; i < d.length; i += 4) for(let c = 0; c < 3; c++) s[c] += d[i + c];
+      return s.map(v => v / (d.length / 4));
+    }, colour);
+    got.forEach((v, c) => assert.ok(Math.abs(v - want[c]) <= 0.03 * want[c], `${colour} channel ${c}: ${v.toFixed(2)} vs ${want[c]}`));
+  }
 });
 
 test('bump-map-matches', async () => {
   const s = await stitchProbe(20, 20);
   assert.deepEqual(s.bumpSize, s.size);
-  assert.ok(s.bumpLeg > s.bumpGroove + 30, `legs stand up from the groove in the bump map (${s.bumpLeg} vs ${s.bumpGroove})`);
+  assert.ok(s.bumpLeg > s.bumpEdge + 30, `legs stand up from the gap between columns in the bump map (${s.bumpLeg} vs ${s.bumpEdge})`);
+});
+
+// ---------- ribbing: shading only, only on pieces that say so ----------
+test('rib shades only the marked bottom rows, and only for pieces marked with rib', async () => {
+  const r = await pg.evaluate(() => {
+    const p = { cols: 12, rows: 40, gsts: 20, grows: 28, palette: [], yarns: {}, cells: new Array(480).fill('#2E8B57') };
+    const data = piece => { const v = Object.create(p); v.piece = piece; const [t] = buildTextures(v, { side: 'front', knitType: 'single', ppr: 16 }); return { d: t.canvas.getContext('2d').getImageData(0, 0, t.canvas.width, t.canvas.height).data, h: t.canvas.height, w: t.canvas.width }; };
+    const plain = data({}), rib = data({ rib: 15 }), rowPx = plain.h / p.rows;
+    let above = 0, below = 0;
+    for(let i = 0; i < plain.d.length; i += 4){ if(plain.d[i] === rib.d[i] && plain.d[i + 1] === rib.d[i + 1]) continue; Math.floor(i / 4 / plain.w) < (p.rows - 15) * rowPx ? above++ : below++; }
+    return { above, below };
+  });
+  assert.equal(r.above, 0, 'nothing changes above the rib');
+  assert.ok(r.below > 1000, 'the rib rows are shaded ' + r.below);
 });

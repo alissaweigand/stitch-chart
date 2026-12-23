@@ -75,7 +75,10 @@ function draw(forExport){
     // sticks in place; on the design board it covers the whole visible mat, so the mat's lines run edge to edge.
     const stage = $('stage'), wrap = $('cvWrap'); dpr = window.devicePixelRatio||1;
     const table = !p.board;
+    const view0 = table && onTable ? viewPos() : null;   // read before the board changes size
     wrap.style.width = W+'px'; wrap.style.height = H+'px';
+    stage.style.scrollbarWidth = table ? 'none' : '';   // the range runs past the board for dragging, so bars would mislead
+    if(table) keepView(p, view0); else { wrap.style.margin = ''; onTable = false; }
     vw = table ? stage.clientWidth : Math.min(W, stage.clientWidth); vh = table ? stage.clientHeight : Math.min(H, stage.clientHeight);
     c.style.width = vw+'px'; c.style.height = vh+'px';
     c.style.position = table ? 'absolute' : ''; c.style.left = c.style.top = '';
@@ -176,10 +179,61 @@ function fitZoom(p){
   const room = matRoom(), b = piecesBox(p);
   return Math.min((room.w - 64) / (b.q1 - b.q0 + 1), (room.h - Math.min(150, room.h/4)) / ((b.r1 - b.r0 + 1) * aspect(p)));
 }
+/* ---------- where the board sits on the mat ---------- */
+// A "view" is the point of the board's wrapper at the mat's top-left corner, in px (negative: mat shows before
+// the board). The stage scrolls, so the wrapper gets margins that make the scroll range fit the limits below.
+function viewPos(){
+  const st = $('stage'), sr = st.getBoundingClientRect(), wr = $('cvWrap').getBoundingClientRect();
+  return {x: sr.left + st.clientLeft - wr.left, y: sr.top + st.clientTop - wr.top};
+}
+function centredView(p){
+  const b = piecesBox(p), m = M(), room = matRoom();
+  return {x: m.l + (b.q0 + b.q1 + 1) / 2 * cellW(p) - room.w / 2, y: m.t + (b.r0 + b.r1 + 1) / 2 * cellH(p) - room.h / 2};
+}
+// How far the view may be dragged: half the pieces' box each way (or half the mat, if that is less)
+// always shows, so a dragged board is never lost behind a phone's toolbar.
+function viewLimits(p){
+  const b = piecesBox(p), m = M(), room = matRoom();
+  const range = (a0, a1, size) => { const keep = Math.min(a1 - a0, size) / 2; return [a0 + keep - size, a1 - keep]; };
+  return {x: range(m.l + b.q0 * cellW(p), m.l + (b.q1 + 1) * cellW(p), room.w), y: range(m.t + b.r0 * cellH(p), m.t + (b.r1 + 1) * cellH(p), room.h)};
+}
+// Show this view. The range also reaches wherever the view already is, so nothing is ever yanked back.
+function placeView(x, y){
+  const st = $('stage'), wrap = $('cvWrap'), room = matRoom(), lim = viewLimits(cur);
+  const W = parseFloat(wrap.style.width), H = parseFloat(wrap.style.height), px = n => Math.max(0, Math.ceil(n));
+  const l = px(Math.max(-lim.x[0], -x)), t = px(Math.max(-lim.y[0], -y));
+  // under the reader's sheet on a phone, the stylesheet's own bottom margin lets any row scroll clear of it
+  const sheet = $('stage').closest('.app').classList.contains('reading') && matchMedia('(max-width:600px)').matches;
+  Object.assign(wrap.style, {marginLeft: l + 'px', marginTop: t + 'px', marginRight: px(Math.max(lim.x[1], x) + room.w - W) + 'px',
+    marginBottom: sheet ? '' : px(Math.max(lim.y[1], y) + room.h - H) + 'px'});
+  st.scrollLeft = l + x; st.scrollTop = t + y;
+}
+// Each redraw of the design board: hold the view through size changes, keep the middle in the middle when the
+// mat changes size, and come back to the same place after knitting.
+let onTable = false, spot = null;
+function keepView(p, held){
+  if(!$('stage').clientWidth) return;
+  const room = matRoom(), same = spot && spot.id===p.id;
+  // after the mat changes size, what's on screen may already be clamped (or gone, with no width at all): trust the last spot
+  const sized = same && (spot.w!==room.w || spot.h!==room.h);
+  const v = (!sized && held) || (same ? {x:spot.x, y:spot.y} : centredView(p));
+  if(same){ v.x -= (room.w - spot.w) / 2; v.y -= (room.h - spot.h) / 2; }
+  placeView(v.x, v.y); onTable = true;
+  spot = Object.assign(viewPos(), {id:p.id, w:room.w, h:room.h});
+}
+// Drag the view towards (x, y), stopping at the limits.
+function panTo(x, y){
+  const now = viewPos(), lim = viewLimits(cur), clamp = (v, [lo, hi], at) => Math.max(Math.min(lo, at), Math.min(Math.max(hi, at), v));
+  placeView(clamp(x, lim.x, now.x), clamp(y, lim.y, now.y));
+}
+// The board grew or shrank at its top or left by this many stitches: keep what's on screen where it was.
+function shiftView(dq, dr){
+  if(!dq && !dr) return;
+  const v = viewPos(); placeView(v.x + dq * cellW(cur), v.y + dr * cellH(cur)); draw();
+}
 function centreBoard(){
-  const st = $('stage'), wrap = $('cvWrap'), b = piecesBox(cur), m = M(), room = matRoom();
-  st.scrollLeft = wrap.offsetLeft + m.l + (b.q0 + b.q1 + 1) / 2 * cellW(cur) - room.w / 2;
-  st.scrollTop = wrap.offsetTop + m.t + (b.r0 + b.r1 + 1) / 2 * cellH(cur) - room.h / 2;
+  draw();
+  const v = centredView(cur); placeView(v.x, v.y);
   draw();
 }
 // How far out she can zoom: 2 px stitches, or less if it takes less to see the whole board (a sweater on a phone).
@@ -207,7 +261,7 @@ function cellAt(ev){
   const q = Math.floor((ev.clientX-rect.left-m.l)/cellW(cur)), r = Math.floor((ev.clientY-rect.top-m.t)/cellH(cur));
   if(q<0||r<0||q>=cur.cols||r>=cur.rows) return null; return {q,r};
 }
-function snap(){ return {reader:cur.importSource && JSON.parse(JSON.stringify({importSource:cur.importSource, gsts:cur.gsts, grows:cur.grows, preset:cur.preset})), cells:cur.cells.slice(), cols:cur.cols, rows:cur.rows, pieces:JSON.parse(JSON.stringify(cur.pieces||[])), pos:cur.images.map(I => [I.id, I.x, I.y]), palette:cur.palette.slice(), yarns:JSON.parse(JSON.stringify(cur.yarns || {}))}; }
+function snap(){ return {slid:gridShift(cur), reader:cur.importSource && JSON.parse(JSON.stringify({importSource:cur.importSource, gsts:cur.gsts, grows:cur.grows, preset:cur.preset})), cells:cur.cells.slice(), cols:cur.cols, rows:cur.rows, pieces:JSON.parse(JSON.stringify(cur.pieces||[])), pos:cur.images.map(I => [I.id, I.x, I.y]), palette:cur.palette.slice(), yarns:JSON.parse(JSON.stringify(cur.yarns || {}))}; }
 // Undo takes back cells and which pieces exist, never a name, knitting progress, round/flat or note: those
 // stay as they are now for every record that still exists. A record that was removed comes back as it was.
 const LIVE_FIELDS = ['name', 'knit', 'round', 'note', 'arm'];
@@ -219,7 +273,7 @@ function keepLiveFields(snapRecs, liveRecs){
     return o;
   });
 }
-function restore(s){ if(s.reader) Object.assign(cur, s.reader); cur.cells = s.cells; cur.cols = s.cols; cur.rows = s.rows; if(s.pieces){ cur.pieces = keepLiveFields(s.pieces, cur.pieces); forgetIslands(cur); refreshPieces(cur); } if(s.palette){ cur.palette = s.palette; cur.yarns = s.yarns; renderPalette(); } (s.pos||[]).forEach(([id,x,y]) => { const I = cur.images.find(i => i.id===id); if(I && x!=null){ I.x = x; I.y = y; } }); syncPieceFields(); }
+function restore(s){ if(s.reader) Object.assign(cur, s.reader); cur.cells = s.cells; cur.cols = s.cols; cur.rows = s.rows; gridSlid.set(cur, s.slid); if(s.pieces){ cur.pieces = keepLiveFields(s.pieces, cur.pieces); forgetIslands(cur); refreshPieces(cur); } if(s.palette){ cur.palette = s.palette; cur.yarns = s.yarns; renderPalette(); } (s.pos||[]).forEach(([id,x,y]) => { const I = cur.images.find(i => i.id===id); if(I && x!=null){ I.x = x; I.y = y; } }); syncPieceFields(); }
 function pushUndo(){ undo.push(snap()); const lim = Math.max(8, Math.min(60, Math.floor(4e6/(cur.cols*cur.rows)))); while(undo.length>lim) undo.shift(); redo = []; }
 function setCell(q,r,val){ const i = r*cur.cols+q; if(cur.cells[i]===NS && tool!=='shape') return false; if(cur.cells[i]!==val){ cur.cells[i]=val; return true; } return false; }
 function flood(q,r,val){
@@ -268,23 +322,69 @@ function startGesture(){
   else if(list.length===1){ const a=list[0]; gesture = {kind:'drag', x:a.x, y:a.y, ix:I.x, iy:I.y}; }
   else gesture = null;
 }
-// Zoom the chart so the stitch under (clientX, clientY) stays under it. zExact keeps the unrounded
-// zoom so tiny pinch steps still add up at small sizes (cur.zoom itself is rounded to 0.1).
+// Zoom to z so the stitch under `from` ends up under (clientX, clientY); `from` differs only while two
+// fingers move. The held stitch is remembered, so many small steps don't add up the scroll's rounding.
+let held = null;
+function setZoom(z, clientX, clientY, from = {x:clientX, y:clientY}){
+  const wrap = $('cvWrap'), m = M(), r0 = wrap.getBoundingClientRect();
+  const again = held && held.p===cur && held.zoom===cur.zoom && Math.hypot(held.x-from.x, held.y-from.y) < .5 && Math.hypot(held.left-r0.left, held.top-r0.top) < .5;
+  const sx = again ? held.sx : (from.x-r0.left-m.l)/cellW(cur), sy = again ? held.sy : (from.y-r0.top-m.t)/cellH(cur);
+  cur.zoom = z; syncControls(); draw();                  // draw resizes the wrapper
+  // how far the view must move to put the held stitch under a screen point
+  const r1 = wrap.getBoundingClientRect(), off = (cx, cy) => ({x: r1.left + m.l + sx*cellW(cur) - cx, y: r1.top + m.t + sy*cellH(cur) - cy});
+  const d = off(clientX, clientY);
+  if(cur.board){ const st = $('stage'); st.scrollLeft += d.x; st.scrollTop += d.y; }
+  else {
+    // With a stitch under the fingers, zooming holds it exactly and only the fingers' own travel stops at the
+    // limits. Over bare mat beside the board there is nothing to hold, so the limits decide.
+    const now = viewPos(), lim = viewLimits(cur), on = sx>=0 && sy>=0 && sx<=cur.cols && sy<=cur.rows, k = off(from.x, from.y);
+    const clamp = (v, [lo, hi], keep) => Math.max(Math.min(lo, keep), Math.min(Math.max(hi, keep), v));
+    placeView(clamp(now.x + d.x, lim.x, on ? now.x + k.x : now.x), clamp(now.y + d.y, lim.y, on ? now.y + k.y : now.y));
+  }
+  draw(); touch();
+  const r2 = wrap.getBoundingClientRect();
+  held = {p:cur, zoom:z, x:clientX, y:clientY, sx, sy, left:r2.left, top:r2.top};
+}
+// The slider and size field zoom about the middle of the mat that shows.
+function zoomToValue(z){
+  const st = $('stage'), sr = st.getBoundingClientRect(), room = matRoom();
+  setZoom(z, sr.left + st.clientLeft + room.w/2, sr.top + st.clientTop + room.h/2);
+}
+// zExact keeps the unrounded zoom so tiny pinch steps still add up at small sizes (cur.zoom is rounded to 0.1).
 let zExact = 0;
-function zoomChartAt(factor, clientX, clientY){
+function zoomChartAt(factor, clientX, clientY, from){
   if(!cur || !(factor>0)) return;
   if(Math.abs(Math.round(zExact*10)/10 - cur.zoom) > 0.001) zExact = cur.zoom;
   const next = Math.max(Math.min(zoomFloor(cur), zExact), Math.min(80, zExact*factor)), rounded = Math.round(next*10)/10;
   zExact = next;
-  if(rounded===cur.zoom) return;                       // at the clamp (or no visible change): nothing moves
-  const wrap = $('cvWrap'), stage = $('stage'), m = M(), r0 = wrap.getBoundingClientRect();
-  const sx = (clientX-r0.left-m.l)/cellW(cur), sy = (clientY-r0.top-m.t)/cellH(cur);   // stitch under the point
-  cur.zoom = rounded; syncControls(); draw();            // draw resizes the wrapper so the scroll range is right
-  const r1 = wrap.getBoundingClientRect();
-  stage.scrollLeft += (r1.left + m.l + sx*cellW(cur)) - clientX;
-  stage.scrollTop  += (r1.top  + m.t + sy*cellH(cur)) - clientY;
-  draw(); touch();
+  const still = !from || (from.x===clientX && from.y===clientY);
+  if(rounded===cur.zoom && still) return;              // at the clamp (or no visible change): nothing moves
+  setZoom(rounded, clientX, clientY, from);
 }
+// Dragging bare mat moves the view, and so does space + drag over anything. A press on the mat that never
+// travels is still a tap, and does what the tool in hand would have done.
+let pan = null, spaceHeld = false;
+function onMat(ev){
+  if(layer==='picture') return imageAt(ev) < 0;
+  const c = cellAt(ev); if(!c) return true;
+  if(tool==='shape') return false;                     // Shape draws new pieces on the mat
+  if(tool==='select' && sel && sel.lifted && inSel(c)) return false;
+  return cur.cells[c.r*cur.cols+c.q]===NS;
+}
+function setSpace(on){ spaceHeld = on; cv.style.cursor = on ? 'grab' : ''; }
+// Was the focused thing reached with the keyboard? :focus-visible can't say: Chrome turns it on for a mouse-clicked
+// button the moment space goes down.
+let lastKey = false, keyFocus = false;
+document.addEventListener('keydown', ev => { if(ev.code!=='Space') lastKey = true; }, true);
+document.addEventListener('pointerdown', () => { lastKey = keyFocus = false; }, true);
+document.addEventListener('focusin', () => { keyFocus = lastKey; });
+document.addEventListener('keydown', ev => {
+  if(ev.code!=='Space' || !cur || knit || !$('home').hidden || ev.target.closest('input,select,textarea,dialog,#pane3d,#studio')) return;
+  if(keyFocus && ev.target.matches('button,[tabindex],a')) return;   // keyboard users press things with space
+  ev.preventDefault(); if(!spaceHeld) setSpace(true);
+});
+document.addEventListener('keyup', ev => { if(ev.code==='Space' && spaceHeld){ ev.preventDefault(); setSpace(false); } });
+window.addEventListener('blur', () => setSpace(false));
 // Two fingers on the chart pinch-zoom it. A stroke the first finger already started is undone.
 const tps = new Map(); let pinch = null, strokeLive = false;
 function cancelStroke(){
@@ -294,16 +394,24 @@ function cancelStroke(){
 }
 cv.addEventListener('pointerdown', ev => {
   if(!cur || ev.button===2) return;
-  // a press on the bare mat round the board drops a selection, and starts nothing
-  if(!knit && tool==='select' && layer!=='picture'){ const r = $('cvWrap').getBoundingClientRect(); if(ev.clientX<r.left || ev.clientX>r.right || ev.clientY<r.top || ev.clientY>r.bottom){ commitSel(); return; } }
   try{ cv.setPointerCapture(ev.pointerId); }catch(e){}   // synthetic or already-gone pointers can't be captured
   if(ev.pointerType==='touch'){
     tps.set(ev.pointerId, {x:ev.clientX, y:ev.clientY});
     if(tps.size>=2 && !gesture){                          // a picture pinch over the picture keeps its own path
+      pan = null;
       if(!pinch){ cancelStroke(); const [a,b] = [...tps.values()]; pinch = {d:Math.hypot(a.x-b.x,a.y-b.y)||1, mx:(a.x+b.x)/2, my:(a.y+b.y)/2}; }
       return;
     }
   }
+  if(!knit && !cur.board && (spaceHeld || onMat(ev))){
+    pan = {id:ev.pointerId, x:ev.clientX, y:ev.clientY, view:viewPos(), moved:false, tap: spaceHeld ? null : ev};
+    return;
+  }
+  toolDown(ev);
+});
+function toolDown(ev){
+  // a tap on the bare mat round the board drops a selection, and starts nothing
+  if(!knit && tool==='select' && layer!=='picture'){ const r = $('cvWrap').getBoundingClientRect(); if(ev.clientX<r.left || ev.clientX>r.right || ev.clientY<r.top || ev.clientY>r.bottom){ commitSel(); return; } }
   if(knit){
     const rect = $('cvWrap').getBoundingClientRect(), m = M(), px = ev.clientX-rect.left, py = ev.clientY-rect.top, r = Math.floor((py-m.t)/cellH(cur));
     if(r>=0 && r<cur.rows){ if(px < m.l) toggleDone(rowNum(r)); else if(px < m.l + cur.cols*cellW(cur)){ cur.knit.row = rowNum(r); updateKnit(); } touch(); }
@@ -329,16 +437,21 @@ cv.addEventListener('pointerdown', ev => {
   if(tool==='bucket'){ flood(c.q,c.r,cur.palette[swatch]); strokeChanged = true; painting=false; }
   else strokeChanged = setCell(c.q,c.r, strokeVal) || strokeChanged;
   draw(); touch();
-});
+}
 cv.addEventListener('pointermove', ev => {
   if(!cur) return;
   if(pinch && tps.has(ev.pointerId)){
     tps.set(ev.pointerId, {x:ev.clientX, y:ev.clientY});
     const [a,b] = [...tps.values()], d = Math.hypot(a.x-b.x,a.y-b.y)||1, mx = (a.x+b.x)/2, my = (a.y+b.y)/2;
-    $('stage').scrollLeft -= mx-pinch.mx; $('stage').scrollTop -= my-pinch.my;   // two fingers also pan
-    zoomChartAt(d/pinch.d, mx, my); pinch.d = d; pinch.mx = mx; pinch.my = my; return;
+    zoomChartAt(d/pinch.d, mx, my, {x:pinch.mx, y:pinch.my}); pinch.d = d; pinch.mx = mx; pinch.my = my; return;
   }
   if(tps.has(ev.pointerId)) tps.set(ev.pointerId, {x:ev.clientX, y:ev.clientY});
+  if(pan && pan.id===ev.pointerId){
+    const dx = ev.clientX-pan.x, dy = ev.clientY-pan.y;
+    if(!pan.moved && Math.hypot(dx, dy) < (ev.pointerType==='touch' ? 8 : 4)) return;   // a wobbly tap is still a tap
+    pan.moved = true; cv.style.cursor = 'grabbing';
+    panTo(pan.view.x - dx, pan.view.y - dy); return;
+  }
   const c = cellAt(ev); $('stPos').textContent = c ? `Stitch ${cur.cols-c.q}, row ${rowNum(c.r)} \u00b7 ${sideOf(rowNum(c.r))} facing you when knitting` : '';
   if(layer==='picture'){
     cv.classList.toggle('over', overImage(ev) || !!gesture);
@@ -374,7 +487,7 @@ function announceCarve(changed){
   // Every Shape stroke that changed cells gets its mat border back (a piece grown or cut at the edge too).
   const cols = cur.cols, rows = cur.rows, sh = padBoard(cur);
   if(sel && (sh.dq || sh.dr)){ sel.x += sh.dq; sel.y += sh.dr; }
-  if(sh.dq || sh.dr || cur.cols!==cols || cur.rows!==rows){ draw(); touch(); }
+  if(sh.dq || sh.dr || cur.cols!==cols || cur.rows!==rows){ draw(); shiftView(sh.dq, sh.dr); touch(); }
   const fresh = cur.pieces.filter(r => !ids.has(r.id)); if(!fresh.length) return;
   const sz = rec => { const I = pieceIsland(cur, rec); return I ? I.n : 0; };
   const best = fresh.reduce((a, b) => sz(b) > sz(a) ? b : a);
@@ -383,6 +496,11 @@ function announceCarve(changed){
 const endStroke = ev => {
   if(tps.delete(ev.pointerId) && tps.size<2) pinch = null;
   if(pinch) return;
+  if(pan && pan.id===ev.pointerId){
+    const {moved, tap} = pan; pan = null; cv.style.cursor = spaceHeld ? 'grab' : '';
+    if(moved || !tap || ev.type!=='pointerup') return;
+    toolDown(tap);
+  }
   strokeLive = false;
   if(pieceDrag) piecesUp();
   if(selDrag){
@@ -422,8 +540,17 @@ $('stage').addEventListener('gesturechange', ev => {
 });
 $('stage').addEventListener('gestureend', ev => ev.preventDefault());
 
-function doUndo(){ if(!undo.length || cur.board) return; redo.push(snap()); restore(undo.pop()); if(cur.importSource) syncControls(); draw(); touch(); renderTree(); }
-function doRedo(){ if(!redo.length || cur.board) return; undo.push(snap()); restore(redo.pop()); if(cur.importSource) syncControls(); draw(); touch(); renderTree(); }
+// The restored grid may start higher or further left than this one: move the view with it, so nothing jumps.
+function stepBack(from, to){
+  if(!from.length || cur.board) return;
+  const was = gridShift(cur);
+  to.push(snap()); restore(from.pop());
+  if(cur.importSource) syncControls();
+  draw(); shiftView(gridShift(cur).q - was.q, gridShift(cur).r - was.r);
+  touch(); renderTree();
+}
+function doUndo(){ stepBack(undo, redo); }
+function doRedo(){ stepBack(redo, undo); }
 $('undoBtn').onclick = doUndo; $('redoBtn').onclick = doRedo;
 
 document.addEventListener('keydown', ev => {
@@ -446,8 +573,8 @@ document.querySelectorAll('.tools button[data-tool]').forEach(b => b.onclick = (
 $('layerBtn').onclick = () => { if(!cur || !cur.image){ toast('Add a picture first.'); return; } setLayer(layer==='picture' ? 'stitches' : 'picture'); if(layer==='picture') closeDrawer(); };
 
 /* ---------- side controls ---------- */
-$('zoom').oninput = () => { cur.zoom = +$('zoom').value; syncControls(); draw(); touch(); };
-$('cellWpx').onchange = () => { cur.zoom = Math.max(zoomFloor(cur), Math.min(80, +$('cellWpx').value || cur.zoom)); syncControls(); draw(); touch(); };
+$('zoom').oninput = () => zoomToValue(+$('zoom').value);
+$('cellWpx').onchange = () => zoomToValue(Math.max(zoomFloor(cur), Math.min(80, +$('cellWpx').value || cur.zoom)));
 $('cellHpx').onchange = () => { const h = Math.max(1, +$('cellHpx').value || 1), b = cur.board || cur; b.grows = +(b.gsts * b.zoom / h).toFixed(2); b.preset = 'custom'; syncControls(); draw(); touch(); };
 $('preset').onchange = () => { const v = $('preset').value, b = cur.board || cur; b.preset = v; if(PRESETS[v]){ [b.gsts, b.grows] = PRESETS[v]; $('gsts').value = b.gsts; $('grows').value = b.grows; } updateRatioInfo(); draw(); touch(); };
 const gaugeChange = () => { const b = cur.board || cur; b.gsts = Math.max(1, +$('gsts').value||1); b.grows = Math.max(1, +$('grows').value||1); b.preset = 'custom'; $('preset').value = 'custom'; updateRatioInfo(); draw(); touch(); };

@@ -165,3 +165,60 @@ test('a board that opens below 2 can be zoomed back down to it', async () => {
   assert.equal(await zoom(pg), z0, 'size field');
   assert.deepEqual(pg.errors, []); await pg.ctx.close();
 });
+
+// Where a board point (in stitches, fractions allowed) is on screen.
+const screenOf = (pg, s) => pg.evaluate(([q, r]) => { const w = $('cvWrap').getBoundingClientRect(), m = M(); return { x: w.left + m.l + q * cellW(cur), y: w.top + m.t + r * cellH(cur) }; }, [s.q, s.r]);
+const near = (a, b, what) => assert.ok(Math.abs(a.x - b.x) <= 2 && Math.abs(a.y - b.y) <= 2, `${what}: ${JSON.stringify(a)} -> ${JSON.stringify(b)}`);
+async function square(viewport) {
+  const pg = await scarf(viewport);
+  await pg.evaluate(() => openPattern(newPattern(null)));
+  await pg.waitForTimeout(200);
+  return pg;
+}
+// a point on the board, off centre
+const onBoard = pg => pg.evaluate(() => { const s = $('stage').getBoundingClientRect(), w = $('cvWrap').getBoundingClientRect(); return { x: Math.round(Math.max(w.left, s.left) + Math.min(w.width, s.width) * .3), y: Math.round(Math.max(w.top, s.top) + Math.min(w.height, s.height * .8) * .35) }; });
+
+for (const [name, viewport] of [['computer', undefined], ['phone', { width: 390, height: 844 }]]) {
+  test(`the stitch under the pointer stays put at every zoom, ${name}`, async () => {
+    const pg = await square(viewport);
+    const p = await onBoard(pg), s = await stitchAt(pg, p.x, p.y);
+    for (const dy of [...Array(8).fill(400), ...Array(30).fill(-40), ...Array(14).fill(-100), ...Array(30).fill(100)]) {
+      await pg.evaluate(([dy, x, y]) => $('cv').dispatchEvent(new WheelEvent('wheel', { deltaY: dy, ctrlKey: true, clientX: x, clientY: y, bubbles: true, cancelable: true })), [dy, p.x, p.y]);
+      near(p, await screenOf(pg, s), `zoom ${await zoom(pg)}`);
+    }
+    assert.deepEqual(pg.errors, []); await pg.ctx.close();
+  });
+}
+
+test('the stitch between two fingers follows them', async () => {
+  const pg = await square({ width: 390, height: 844 });
+  const p = await onBoard(pg), s = await stitchAt(pg, p.x, p.y);
+  await pg.evaluate(({ x, y }) => {
+    window.pev = (type, id, px, py) => $('cv').dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', isPrimary: id === 1, clientX: px, clientY: py, button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true }));
+    pev('pointerdown', 1, x - 30, y); pev('pointerdown', 2, x + 30, y);
+  }, p);
+  // spread, pinch in and drift, in small uneven steps
+  let c = { ...p }, half = 30;
+  for (let i = 0; i < 60; i++) {
+    half += i < 30 ? 2.3 : -2.7; c = { x: c.x + (i < 30 ? .7 : -.4), y: c.y + .6 };
+    await pg.evaluate(([x, y, h]) => { pev('pointermove', 1, x - h, y); pev('pointermove', 2, x + h, y); }, [c.x, c.y, Math.max(12, half)]);
+  }
+  near(c, await screenOf(pg, s), 'after the pinch');
+  await pg.ctx.close();
+});
+
+test('the slider and the size field keep the middle of the mat', async () => {
+  const pg = await square();
+  await pg.evaluate(() => { const st = $('stage'); st.scrollLeft += 60; st.scrollTop += 30; });
+  await openSettings(pg, 'size');
+  const p = await pg.evaluate(() => { const s = $('stage'), r = s.getBoundingClientRect(), room = matRoom(); return { x: r.left + s.clientLeft + room.w / 2, y: r.top + s.clientTop + room.h / 2 }; });
+  const s = await stitchAt(pg, p.x, p.y);
+  for (const v of [3, 40, 7, 2, 25]) {
+    await pg.evaluate(v => { $('zoom').value = v; $('zoom').dispatchEvent(new Event('input')); }, v);
+    assert.equal(await zoom(pg), v);
+    near(p, await screenOf(pg, s), `slider ${v}`);
+  }
+  await pg.fill('#cellWpx', '12'); await pg.press('#cellWpx', 'Tab');
+  near(p, await screenOf(pg, s), 'size field');
+  await pg.ctx.close();
+});

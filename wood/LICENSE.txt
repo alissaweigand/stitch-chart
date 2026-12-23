@@ -1,0 +1,5 @@
+mahogany-color.jpg, mahogany-normal.jpg
+
+From "Wood Table 001" by Poly Haven: https://polyhaven.com/a/wood_table_001
+Licence: CC0 1.0 (public domain), https://polyhaven.com/license
+The 1K colour and OpenGL normal maps, resized and re-saved for this app.

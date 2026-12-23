@@ -1,0 +1,2 @@
+const h = require('./test/helpers'); const s = require('./test/studio-helpers');
+module.exports = {...s, run: async fn => { const srv = await h.startServer(); try { await fn(); } finally { await h.closeBrowser(); await srv.close(); } process.exit(0); }, out:'/private/tmp/claude-501/s/820651149158/scratchpad/r4s', OUT:'/Users/alissaweigand/Desktop/Knit Design App/.claude/worktrees/graphics-round-3-b9cf24/docs/explore/round4/options/seams'};

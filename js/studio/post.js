@@ -79,7 +79,7 @@ function createPost(THREE, renderer, scene, camera, quality){
     const L = window.studio && studio.layout;
     const amount = post.blur && post.bloom && L ? Math.min(1, Math.max(0, (studio.t - STUDIO_STEP) / (1 - STUDIO_STEP))) : 0;
     // sharp up to just behind the table's far edge
-    const start = amount ? Math.hypot(camera.position.x, camera.position.y - L.hoverY, camera.position.z) + L.tableD / 2 + 15 : 0;
+    const start = amount ? Math.hypot(camera.position.x, camera.position.y - L.hoverY, camera.position.z) + L.tableD / 2 - Math.min(0, L.tableZ || 0) + 15 : 0;
     for(const u of [pick.uniforms, finish.uniforms]){ u.amount.value = amount; u.start.value = start; u.near.value = camera.near; u.far.value = camera.far; }
     if(!amount) return;
     draw(pick, c);

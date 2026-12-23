@@ -1,6 +1,6 @@
 /* The design screen's controls in liquid glass on the oak table: top buttons, bottom bar, Settings drawer,
    the selected piece's bubble. Tokens: --glass* and --smoke* in app.css. */
-:root{--top-h:72px;--edge:32px;--edge-bottom:28px;--bar-space:104px}
+:root{--top-h:72px;--edge:32px;--edge-bottom:28px;--bar-space:124px}
 .glass{background:var(--glass);color:var(--on-smoke);border:1px solid var(--smoke-edge);box-shadow:var(--glass-shadow);
   -webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)}
 button.glass:hover{background:rgba(58,40,26,.78);border-color:var(--smoke-edge);color:var(--on-smoke)}
@@ -27,7 +27,7 @@ button.glass:hover{background:rgba(58,40,26,.78);border-color:var(--smoke-edge);
 #knitBtn{margin-left:auto;min-height:46px;padding:0 var(--space-6);border-radius:999px;font-weight:600;white-space:nowrap}
 
 /* ---------- bottom bar ---------- */
-#toolbar{position:absolute;z-index:6;left:var(--edge);right:var(--edge);bottom:calc(var(--edge-bottom) + var(--space-4));display:flex;justify-content:center;pointer-events:none}
+#toolbar{position:absolute;z-index:6;left:var(--edge);right:var(--edge);bottom:calc(var(--edge-bottom) + 34px);display:flex;justify-content:center;pointer-events:none}
 .bottombar{pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:var(--space-2);max-width:100%;padding:6px;border-radius:22px}
 .bottombar .tools{display:flex;gap:var(--space-2)}
 .bottombar button{min-width:46px;min-height:52px;padding:4px 2px;border-color:transparent;background:transparent;color:var(--on-smoke);border-radius:var(--radius);
@@ -149,8 +149,8 @@ body.to-studio .bottombar{pointer-events:none}
   .statusbar{display:none}
 }
 @media (max-width:600px){
-  :root{--bar-space:140px}
-  #toolbar{left:calc(var(--edge) - 4px);right:calc(var(--edge) - 4px);bottom:calc(var(--edge-bottom) + var(--space-2))}
+  :root{--bar-space:158px}
+  #toolbar{left:calc(var(--edge) - 4px);right:calc(var(--edge) - 4px);bottom:calc(var(--edge-bottom) + 26px)}   /* above the bottom ruler */
   .bottombar{flex-wrap:wrap;gap:4px var(--space-2);padding:6px 4px;width:100%}
   .bottombar .tools{width:100%;justify-content:space-between;gap:var(--space-2);padding-bottom:4px;border-bottom:1px solid var(--smoke-edge)}
   .bottombar .tools button{flex:1;min-width:44px}

@@ -1,28 +1,14 @@
 /* ---------- from the mat on the screen to the mat on the table ---------- */
 // The design screen and the room are one place: the first 3D picture is the room seen from straight above, with the
 // mat, its lines and the pieces where the chart just had them. Screen points are measured from the studio's corner.
-const HANDOFF_SHARE = 0.88;    // of the table's width and depth the mat covers once the camera has stepped back
-// The camera is set to the height of the flat pieces, with the mat and oak a hair under them: zoomed far in the
+// The camera is set to the height of the flat pieces, with the mat and mahogany a hair under them: zoomed far in the
 // camera is close, and even 1.5 mm between them would slide the edges of the picture by several pixels.
 const HANDOFF_PIECE_Y = 0.25, HANDOFF_MAT_Y = 0.23;
-const HANDOFF_TILE = 10;       // cm: the mat's texture is one 10 cm square of lines, repeated from the board's corner
 
 // At t = 0 the picture has the design screen's own colours: an even light with no tone curve, grade or dark corners,
-// the screen's oak, and the pieces as charted. The room's golden light is all there by t = 0.6. 1 = flat, 0 = golden;
+// the screen's table and mat, and the pieces as charted. The room's golden light is all there by t = 0.6. 1 = flat, 0 = golden;
 // post.js and the materials below read it.
 const HANDOFF_GOLDEN_T = 0.6, studioFlat = {value: 0};
-// the oak of css/board-frame.css: one 19 px period of its stripes, four texels to a px
-const HANDOFF_STRIPE = 19, HANDOFF_ANGLE = 178 * Math.PI / 180;
-function studioOakStripes(){
-  const oak = getComputedStyle(document.documentElement).getPropertyValue('--oak').trim() || '#432C1C';
-  const c = document.createElement('canvas'); c.width = 4; c.height = HANDOFF_STRIPE * 4;
-  const x = c.getContext('2d');
-  [[0, 2, oak, '#000000', 0.18], [2, 8], [8, 10, oak, '#FFDCB4', 0.07], [10, 19]].forEach(([a, b, base = oak, over = '#000000', k = 0]) => {
-    x.globalAlpha = 1; x.fillStyle = base; x.fillRect(0, a * 4, 4, (b - a) * 4);
-    x.globalAlpha = k; x.fillStyle = over; x.fillRect(0, a * 4, 4, (b - a) * 4);
-  });
-  return c;
-}
 // a tile of one piece as the chart shows it at its present zoom: the stitches' own colours and the grid over them
 function studioFlatPiece(v, row0, rows){
   const cw = cellW(cur), ch = cellH(cur), s = Math.min(devicePixelRatio || 1, 4096 / (v.cols * cw), 4096 / (rows * ch));
@@ -46,16 +32,7 @@ function studioFlatPiece(v, row0, rows){
   x.lineWidth = cw >= 8 ? 1.5 : 1; x.strokeStyle = col('--grid-major'); x.stroke(major);
   return c;
 }
-// a 10 cm square of the mat as the chart draws it at its present zoom (its lines are 1 px wide, and which
-// show depends on the zoom); p = screen px per cm
-function studioFlatMat(p){
-  const dpr = Math.min(devicePixelRatio || 1, 2), side = HANDOFF_TILE * p, c = document.createElement('canvas');
-  c.width = c.height = Math.max(2, Math.min(2048, Math.round(side * dpr)));
-  const x = c.getContext('2d'); x.scale(c.width / side, c.width / side);
-  drawMat(x, cur, p * 10 / cur.gsts, p * 10 / cur.grows, {x0: 0, x1: side, y0: 0, y1: side});
-  return c;
-}
-// show `flatMap` in place of a material's own picture, as far as the look is flat
+// show `flatMap` in place of a material's own picture, as far as the look is flat (assembly.js, for the pieces)
 function studioFlatMix(material, flatMap){
   studioFlatMaterial(material, {flatMap, flatAmt: studioFlat}, null,
     {head: 'uniform sampler2D flatMap; uniform float flatAmt;\n', body: 'diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(flatMap, vMapUv).rgb, flatAmt);'});
@@ -85,99 +62,100 @@ function studioStartPose(){
   };
 }
 
-// The mat on the table and the oak round it. lay(t, start) puts both where they belong at point t of the move:
-// at t = 0 the mat is the box on screen and oak fills the rest; by t = 0.35 the mat is its share of the table and
-// the oak has drawn back to the table's own edge. The mat's corners move, never its scale, so 1 cm stays 1 cm.
+// Puts the table and the mat where the design screen's are (matFit's numbers), for this build of the room.
+function studioPlaceTable(layout, fit){
+  Object.assign(layout, {fit, mat: fit.matCm, matW: fit.matCm.x1 - fit.matCm.x0, matD: fit.matCm.z1 - fit.matCm.z0,
+    tableW: fit.table.w, tableD: fit.table.d, tableX: fit.table.x, tableZ: fit.table.z});
+}
+// The mat on the table. Neither ever changes size: lay(t, start) only moves the look from the design screen's flat
+// colours to the room's golden light, and the dark past the table's edge (only there on a screen wider than the table)
+// gives way to the room as the camera steps back.
 function studioMakeHandoff(THREE, renderer, scene, room, lights, layout, board){
-  const bw = board.cols * 10 / board.gsts, bd = board.rows * 10 / board.grows;
   const quad = (name, order, material) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), material);
+    // the mat lies on the table with nothing between them: painted over it in order, so nothing flickers from far away
+    Object.assign(material, {depthTest: false, depthWrite: false});
     m.name = name; m.renderOrder = order; m.frustumCulled = false; m.receiveShadow = true; scene.add(m); return m;
   };
-  const tex = new THREE.CanvasTexture(drawMatTexture(board, 25.6, {w: HANDOFF_TILE, h: HANDOFF_TILE}, {x: 0, y: 0}));
-  tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const mat = quad('mat', 101, new THREE.MeshStandardMaterial({map: tex, roughness: 1}));
-  const matFlat = {value: tex};
-  studioFlatMix(mat.material, matFlat);
-  let drawnAt = 0;
-  // the table top's own wood, read from the room: its highest mesh
-  let top = null, high = -Infinity;
-  room.group.getObjectByName('table').children.forEach(o => {
-    o.geometry.computeBoundingBox(); if(o.geometry.boundingBox.max.y > high){ high = o.geometry.boundingBox.max.y; top = o.material; }
-  });
-  // its own copy, so the grain can run on past the table's edge, mirrored, with no hard line where it repeats
-  const wood = top.clone(); wood.map = top.map.clone(); wood.map.wrapS = wood.map.wrapT = THREE.MirroredRepeatWrapping; wood.map.needsUpdate = true;
-  wood.depthTest = false;   // walls and shelves stand higher than the oak: it is painted over them while it is out
-  const oak = quad('oak-surround', 100, wood);
-  // over the table's wood, the design screen's own oak for as long as the oak is drawing back
-  oak.geometry.setAttribute('stripe', new THREE.BufferAttribute(new Float32Array(4), 1));
-  const stripes = new THREE.CanvasTexture(studioOakStripes()), screenOak = {value: 0};
-  stripes.colorSpace = THREE.SRGBColorSpace; stripes.wrapT = THREE.RepeatWrapping; stripes.anisotropy = tex.anisotropy;
-  studioFlatMaterial(wood, {stripeMap: {value: stripes}, screenOak},
-    {head: 'attribute float stripe; varying float vStripe;\n', body: 'vStripe = stripe;'},
-    {head: 'uniform sampler2D stripeMap; uniform float screenOak; varying float vStripe;\n',
-      body: 'diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(stripeMap, vec2(0.5, vStripe)).rgb, screenOak);'});
+  const phone = studio.quality === 'phone';
+  const texture = canvas => {
+    const t = new THREE.CanvasTexture(canvas); t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return t;
+  };
+  const mat = quad('mat', 101, new THREE.MeshStandardMaterial({roughness: 1, alphaTest: 0.5}));
+  const side = quad('matSide', 100, new THREE.MeshStandardMaterial({color: MAT_SIDE, roughness: 1}));
+  const shade = quad('matShadow', 99, new THREE.MeshBasicMaterial({blending: THREE.CustomBlending, toneMapped: false}));
+  let drawn = '';
+  // rect = [x0, z0, x1, z1] in cm; the texture covers it once
+  function set(mesh, [x0, z0, x1, z1], y){
+    const pos = mesh.geometry.attributes.position;
+    [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].forEach(([x, z], i) => pos.setXYZ(i, x, y, z));
+    pos.needsUpdate = true;
+    mesh.geometry.computeBoundingBox(); mesh.geometry.computeBoundingSphere();
+  }
+  // the mat's picture and place; drawn again only if the fitted view has moved since the room was built
+  function place(){
+    const f = layout.fit, m = layout.mat;
+    room.group.getObjectByName('table').position.set(layout.tableX, 0, layout.tableZ);
+    const key = [f.zoom, m.x0, m.z0, m.x1, m.z1].map(v => v.toFixed(2)).join();
+    if(key === drawn) return;
+    drawn = key;
+    const w = m.x1 - m.x0, d = m.z1 - m.z0, sw = w * f.p, sd = d * f.p;
+    const res = Math.min(Math.max(2, window.devicePixelRatio || 1), 3, (phone ? 2048 : 4096) / Math.max(sw, sd));
+    const sh = drawMatShadow(w, d), e = sh.edge * w;
+    for(const [mesh, art] of [[mat, drawMatTexture(board, f, m, res)], [shade, sh.canvas]]){
+      if(mesh.material.map) mesh.material.map.dispose();
+      mesh.material.map = texture(art); mesh.material.needsUpdate = true;
+    }
+    set(mat, [m.x0, m.z0, m.x1, m.z1], HANDOFF_MAT_Y);
+    set(side, [m.x0 + 0.4, m.z0 + 0.6, m.x1 - 0.4, m.z1 + 0.5], HANDOFF_MAT_Y - 0.12);
+    set(shade, [m.x0 - e, m.z0 - e, m.x1 + e, m.z1 + e], HANDOFF_MAT_Y - 0.16);
+  }
+  // everything beyond the table's edges, for the picture that starts wider than the table: the same floor as behind
+  // #tableWood on the design screen, fading into the room's own as the camera leaves
+  const around = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({transparent: true, depthTest: false, depthWrite: false, toneMapped: false}));
+  around.name = 'beyondTable'; around.renderOrder = 98; around.frustumCulled = false; around.visible = false; scene.add(around);
+  let floored = '';
+  function layFloor(){
+    const {screen: s, table: t} = layout.fit, key = [s.x0, s.z0, s.x1, s.z1, t.w, t.d, t.x, t.z].map(v => v.toFixed(2)).join();
+    if(key === floored) return;
+    floored = key;
+    // well past the screen, as the camera pulls back while this fades
+    const more = Math.max(s.x1 - s.x0, s.z1 - s.z0) / 2, r = {x0: s.x0 - more, z0: s.z0 - more, x1: s.x1 + more, z1: s.z1 + more};
+    const rect = (x0, z0, x1, z1) => [new THREE.Vector2(x0, z0), new THREE.Vector2(x1, z0), new THREE.Vector2(x1, z1), new THREE.Vector2(x0, z1)];
+    const shape = new THREE.Shape(rect(r.x0, r.z0, r.x1, r.z1));
+    shape.holes.push(new THREE.Path(rect(t.x - t.w / 2, t.z - t.d / 2, t.x + t.w / 2, t.z + t.d / 2).reverse()));
+    const g = new THREE.ShapeGeometry(shape), pos = g.attributes.position, uv = g.attributes.uv;
+    for(let i = 0; i < pos.count; i++){
+      const x = pos.getX(i), z = pos.getY(i);
+      pos.setXYZ(i, x, 0, z); uv.setXY(i, (x - r.x0) / (r.x1 - r.x0), 1 - (z - r.z0) / (r.z1 - r.z0));
+    }
+    around.geometry.dispose(); around.geometry = g;
+    if(around.material.map) around.material.map.dispose();
+    around.material.map = texture(floorArt(r, t, Math.min(layout.fit.p, (phone ? 1024 : 2048) / Math.max(r.x1 - r.x0, r.z1 - r.z0))));
+    around.material.side = THREE.DoubleSide; around.material.needsUpdate = true;
+  }
   // an even white light that shows colours exactly as they are, in place of the room's
   const even = new THREE.AmbientLight(0xffffff, 0); even.name = 'evenLight'; scene.add(even);
-  // see-through things (shelf shading, the window beam) are drawn last, over the oak: they come up as the room does
+  // see-through things (shelf shading, the window beam) come up as the room does: none lies over the table at the start
   const thin = new Set();
   for(const g of [room.group, lights.group]) g.traverse(o => { if(o.material && o.material.transparent) thin.add(o.material); });
 
-  // rect = [x0, z0, x1, z1] in cm; uv(x, z) says which part of the texture lies at a point
-  function set(mesh, rect, y, uv){
-    const pos = mesh.geometry.attributes.position, st = mesh.geometry.attributes.uv, [x0, z0, x1, z1] = rect;
-    [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].forEach(([x, z], i) => { pos.setXYZ(i, x, y, z); st.setXY(i, ...uv(x, z)); });
-    pos.needsUpdate = st.needsUpdate = true;
-    mesh.geometry.computeBoundingBox(); mesh.geometry.computeBoundingSphere();
-  }
-  const mix = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u);
-  const around = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
   function lay(t, start){
-    const k = Math.min(1, Math.max(0, t / STUDIO_STEP)), u = k * k * (3 - 2 * k);
-    const end = [-layout.matW / 2, -layout.matD / 2, layout.matW / 2, layout.matD / 2];
-    const table = [-layout.tableW / 2 + 2, -layout.tableD / 2 + 2, layout.tableW / 2 - 2, layout.tableD / 2 - 2];
-    let rect = end, cover = table;
-    if(start){
-      const {matRect: r, boardCentre: c, screen: s, pxPerCm: p} = start;
-      const world = (x, y, w, h) => [(x - c.x) / p, (y - c.y) / p, (x + w - c.x) / p, (y + h - c.y) / p];
-      // never smaller than the board, however far the chart is zoomed in
-      rect = mix(around(world(r.x, r.y, r.w, r.h), [-bw / 2, -bd / 2, bw / 2, bd / 2]), end, u);
-      // half a screen to spare on every side, so the oak's own edge never shows while the camera tips
-      cover = mix(around(world(-s.w / 2, -s.h / 2, 2 * s.w, 2 * s.h), table), table, u);
-    }
-    if(start && drawnAt !== start.pxPerCm){
-      drawnAt = start.pxPerCm;
-      if(matFlat.value !== tex) matFlat.value.dispose();
-      const flatTex = matFlat.value = new THREE.CanvasTexture(studioFlatMat(drawnAt));
-      flatTex.colorSpace = THREE.SRGBColorSpace; flatTex.wrapS = flatTex.wrapT = THREE.RepeatWrapping; flatTex.anisotropy = tex.anisotropy;
-    }
-    set(mat, rect, HANDOFF_MAT_Y, (x, z) => [(x + bw / 2) / HANDOFF_TILE, 1 - (z + bd / 2) / HANDOFF_TILE]);
-    set(oak, cover, HANDOFF_MAT_Y - 0.03, (x, z) => [(x + layout.tableW / 2) / layout.tableW, 1 - (z + layout.tableD / 2) / layout.tableD]);
-    // where each corner of the oak falls along the screen's stripes (the CSS gradient over .app)
-    if(start){
-      const {boardCentre: c, pxPerCm: p, app} = start, dx = Math.sin(HANDOFF_ANGLE), dy = -Math.cos(HANDOFF_ANGLE);
-      const half = (Math.abs(app.w * dx) + Math.abs(app.h * dy)) / 2, pos = oak.geometry.attributes.position, st = oak.geometry.attributes.stripe;
-      for(let i = 0; i < 4; i++){
-        const along = (c.x + pos.getX(i) * p - app.x - app.w / 2) * dx + (c.y + pos.getZ(i) * p - app.y - app.h / 2) * dy + half;
-        st.setX(i, 1 - along / HANDOFF_STRIPE);
-      }
-      st.needsUpdate = true;
-    }
-    screenOak.value = start ? 1 - u : 0;
+    const k = Math.min(1, Math.max(0, t / STUDIO_STEP)), u = start ? k * k * (3 - 2 * k) : 1;
+    place();
+    const out = !!start && pastTable(layout.fit.screen, layout.fit.table);
+    around.visible = out && u < 1; around.material.opacity = 1 - u;
+    if(around.visible) layFloor();
     const g = Math.min(1, Math.max(0, t / HANDOFF_GOLDEN_T)), flat = start ? 1 - g * g * (3 - 2 * g) : 0;
     studioFlat.value = flat;
     lights.group.traverse(o => { if(!o.isLight) return; if(o.userData.intensity === undefined) o.userData.intensity = o.intensity; o.intensity = o.userData.intensity * (1 - flat); });
     even.intensity = Math.PI * flat;   // pi: a surface then comes out in exactly its own colour
-    // while the oak is out it is painted over the whole room (desk, shelves), with the mat on top of it
-    oak.visible = !!start && u < 1;
-    mat.material.depthTest = !oak.visible;
-    thin.forEach(m => { if(m.userData.opacity === undefined) m.userData.opacity = m.opacity; m.opacity = m.userData.opacity * (start ? u : 1); });
+    thin.forEach(m => { if(m.userData.opacity === undefined) m.userData.opacity = m.opacity; m.opacity = m.userData.opacity * u; });
   }
   function dispose(){
-    scene.remove(mat, oak, even); stripes.dispose(); if(matFlat.value !== tex) matFlat.value.dispose();
-    mat.material.map.dispose(); mat.material.dispose(); mat.geometry.dispose();
-    wood.map.dispose(); wood.dispose(); oak.geometry.dispose();
+    scene.remove(mat, side, shade, around, even);
+    for(const m of [mat, side, shade, around]){ disposeMaterial(m.material); m.geometry.dispose(); }
   }
   return {lay, dispose};
 }
